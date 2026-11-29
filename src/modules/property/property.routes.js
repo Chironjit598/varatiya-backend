@@ -144,6 +144,30 @@ router.post(
 );
 
 /**
+ * @route   POST /api/properties/:id/unlock-rewarded-ad
+ * @desc    Unlock landlord contact phone by watching a Rewarded Video Ad (3 per day per device)
+ * @access  Optional Auth / Device based
+ */
+router.post(
+  '/:id/unlock-rewarded-ad',
+  optionalAuthenticate,
+  validateObjectId,
+  propertyController.unlockContactWithRewardedAd.bind(propertyController)
+);
+
+/**
+ * @route   GET /api/properties/:id/rewarded-ad-status
+ * @desc    Get Rewarded Ad unlock status for today on this device
+ * @access  Optional Auth / Device based
+ */
+router.get(
+  '/:id/rewarded-ad-status',
+  optionalAuthenticate,
+  validateObjectId,
+  propertyController.getRewardedAdStatus.bind(propertyController)
+);
+
+/**
  * @route   PATCH /api/properties/:id/reactivate
  * @desc    Reactivate property paused by community reports (Owner only)
  * @access  Protected (Owner only)

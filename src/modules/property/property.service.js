@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Property = require('./property.model');
 const PropertyReport = require('./propertyReport.model');
 const GuestDeviceTracking = require('./guestDeviceTracking.model');
+const DailyRewardedUnlock = require('./dailyRewardedUnlock.model');
 const paymentService = require('../payment/payment.service');
 const ManagedMess = require('../mess/mess.model');
 const alertService = require('../alert/alert.service');
@@ -1120,7 +1121,36 @@ class PropertyService {
       };
     }
 
-    // 2. Free / Quota check strictly against User Account (falls back to deviceId if not logged in)
+    // 2. Check if this property was already unlocked today on this device via Rewarded Ad!
+    const effectiveDevId = deviceId || (user ? `user_${user._id || user.id}` : null);
+    const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    let todayRewardedCount = 0;
+
+    if (effectiveDevId) {
+      const rewardedRecord = await DailyRewardedUnlock.findOne({ deviceId: effectiveDevId, dateStr });
+      if (rewardedRecord) {
+        todayRewardedCount = rewardedRecord.count;
+        const alreadyRewarded = rewardedRecord.unlockedPropertyIds.some(
+          (id) => id.toString() === property._id.toString()
+        );
+        if (alreadyRewarded) {
+          return {
+            unlocked: true,
+            isPaid: false,
+            isAlreadyUnlocked: true,
+            contactPhone: resolvedPhone,
+            landlordName: property.landlordName || 'বাড়িওয়ালা',
+            limitReached: false,
+            remaining: Math.max(0, 3 - todayRewardedCount),
+            remainingAdsToday: Math.max(0, 3 - todayRewardedCount),
+            canWatchAd: todayRewardedCount < 3,
+            message: 'এই বাসার নম্বর আজকের বিজ্ঞাপনে আনলক করা রয়েছে',
+          };
+        }
+      }
+    }
+
+    // 3. Free / Quota check strictly against User Account (falls back to deviceId if not logged in)
     const identifier = user ? `user_${user._id || user.id}` : (deviceId || null);
     if (!identifier) {
       const error = new Error('ইউজার আইডি বা ডিভাইস আইডি পাওয়া যায়নি');
@@ -1160,14 +1190,17 @@ class PropertyService {
       ? Number(user.customLimit)
       : ((tracking.customLimit !== undefined && tracking.customLimit !== null) ? Number(tracking.customLimit) : baseLimit);
 
-    // If free limit is 0 (or less), immediately enforce connection fee
+    // If free limit is 0 (or less), immediately enforce connection fee or rewarded ad
     if (maxLimit <= 0) {
+      const remainingAdsToday = Math.max(0, 3 - todayRewardedCount);
       return {
         unlocked: false,
         isPaid: false,
         limitReached: true,
         remaining: 0,
         contactPhone: null,
+        remainingAdsToday,
+        canWatchAd: remainingAdsToday > 0,
         message: 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।',
         currentMonthName: paymentService.getBengaliMonthName(),
       };
@@ -1193,6 +1226,7 @@ class PropertyService {
 
     // Quota exhausted
     if (tracking.count >= maxLimit) {
+      const remainingAdsToday = Math.max(0, 3 - todayRewardedCount);
       const quotaMsg = maxLimit > 0
         ? `আপনার এই মাসের ${maxLimit}টি ফ্রি নম্বর দেখার সুযোগ শেষ হয়েছে! পুরো মাস আনলিমিটেড দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিন।`
         : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।';
@@ -1202,6 +1236,8 @@ class PropertyService {
         limitReached: true,
         remaining: 0,
         contactPhone: null,
+        remainingAdsToday,
+        canWatchAd: remainingAdsToday > 0,
         message: quotaMsg,
         currentMonthName: paymentService.getBengaliMonthName(),
       };
@@ -1284,6 +1320,125 @@ class PropertyService {
     }
 
     return this.formatProperty(property);
+  }
+
+  /**
+   * Get Rewarded Ad unlock status for today on this device (Daily limit: 3)
+   */
+  async getRewardedAdStatus(propertyId, user = null, deviceId = null) {
+    const effectiveDevId = deviceId || (user ? `user_${user._id || user.id}` : null);
+    if (!effectiveDevId) {
+      return { count: 0, remainingToday: 3, canWatch: true, alreadyUnlocked: false };
+    }
+
+    const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const record = await DailyRewardedUnlock.findOne({ deviceId: effectiveDevId, dateStr });
+
+    const count = record ? record.count : 0;
+    const remainingToday = Math.max(0, 3 - count);
+    const alreadyUnlocked = record && propertyId
+      ? record.unlockedPropertyIds.some((id) => id.toString() === propertyId.toString())
+      : false;
+
+    return {
+      count,
+      remainingToday,
+      canWatch: remainingToday > 0,
+      alreadyUnlocked,
+      limitReached: remainingToday <= 0,
+    };
+  }
+
+  /**
+   * Unlock property contact via Rewarded Ad (Strict 3 per day per device)
+   */
+  async unlockContactWithRewardedAd(propertyId, user = null, deviceId = null) {
+    const effectiveDevId = deviceId || (user ? `user_${user._id || user.id}` : null);
+    if (!effectiveDevId || !effectiveDevId.trim()) {
+      const err = new Error('ডিভাইস আইডি পাওয়া যায়নি');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const property = await Property.findById(propertyId);
+    if (!property) {
+      const err = new Error('বিজ্ঞাপনটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const resolvedPhone = property.contactPhone || property.landlordPhone || '';
+    const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+
+    let record = await DailyRewardedUnlock.findOne({ deviceId: effectiveDevId, dateStr });
+
+    if (record) {
+      // 1. Check if this property was already unlocked today on this device
+      const alreadyUnlocked = record.unlockedPropertyIds.some(
+        (id) => id.toString() === property._id.toString()
+      );
+
+      if (alreadyUnlocked) {
+        return {
+          success: true,
+          unlocked: true,
+          alreadyUnlocked: true,
+          contactPhone: resolvedPhone,
+          landlordName: property.landlordName || 'বাড়িওয়ালা',
+          remainingToday: Math.max(0, 3 - record.count),
+          message: 'এই বাসার নম্বর আপনি আজকের বিজ্ঞাপনে ইতোমধ্যে আনলক করেছেন',
+        };
+      }
+
+      // 2. Check strict daily limit: 3 per day per device
+      if (record.count >= 3) {
+        const err = new Error('আজকের ৩টি ফ্রি বিজ্ঞাপন কোটা শেষ! আনলিমিটেড দেখতে মাত্র ৫০ টাকার কানেকশন প্যাক নিন।');
+        err.statusCode = 403;
+        err.limitReached = true;
+        throw err;
+      }
+
+      // 3. Increment count and record property
+      record.count += 1;
+      record.unlockedPropertyIds.push(property._id);
+      record.lastUnlockedAt = new Date();
+      if (user) {
+        record.userId = user._id || user.id;
+        if (user.phoneNumber && !record.phoneNumbers.includes(user.phoneNumber)) {
+          record.phoneNumbers.push(user.phoneNumber);
+        }
+      }
+      await record.save();
+
+      return {
+        success: true,
+        unlocked: true,
+        contactPhone: resolvedPhone,
+        landlordName: property.landlordName || 'বাড়িওয়ালা',
+        remainingToday: Math.max(0, 3 - record.count),
+        message: `বিজ্ঞাপন সফল হয়েছে! বাড়িওয়ালার নম্বর আনলক হয়েছে (আজ বাকি: ${Math.max(0, 3 - record.count)}/৩)`,
+      };
+    }
+
+    // First rewarded unlock today for this device!
+    record = await DailyRewardedUnlock.create({
+      deviceId: effectiveDevId,
+      dateStr,
+      count: 1,
+      unlockedPropertyIds: [property._id],
+      userId: user?._id || user?.id || null,
+      phoneNumbers: user?.phoneNumber ? [user.phoneNumber] : [],
+      lastUnlockedAt: new Date(),
+    });
+
+    return {
+      success: true,
+      unlocked: true,
+      contactPhone: resolvedPhone,
+      landlordName: property.landlordName || 'বাড়িওয়ালা',
+      remainingToday: 2,
+      message: 'বিজ্ঞাপন সফল হয়েছে! বাড়িওয়ালার নম্বর আনলক হয়েছে (আজ বাকি: ২/৩)',
+    };
   }
 }
 

@@ -3,11 +3,11 @@ const ApiResponse = require('../../utils/apiResponse');
 
 const DEFAULT_BANNERS = {
   entire_house:
-    'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1080&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1080&auto=format&fit=crop&q=80',
   mess:
-    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1080&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1582139329536-e7284fece509?w=1080&auto=format&fit=crop&q=80',
   single_room:
-    'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1080&auto=format&fit=crop&q=80',
+    'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1080&auto=format&fit=crop&q=80',
 };
 
 const DEFAULT_PROPERTY_IMAGE = DEFAULT_BANNERS.entire_house;

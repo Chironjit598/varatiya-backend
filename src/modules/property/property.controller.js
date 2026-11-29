@@ -198,6 +198,48 @@ class PropertyController {
   }
 
   /**
+   * Unlock Contact Phone by Watching a Rewarded Ad (Strict 3 per day per device)
+   * POST /api/properties/:id/unlock-rewarded-ad
+   */
+  async unlockContactWithRewardedAd(req, res, next) {
+    try {
+      const user = req.user || null;
+      const deviceId = req.headers['x-device-id'] || req.body.deviceId || null;
+
+      const result = await propertyService.unlockContactWithRewardedAd(req.params.id, user, deviceId);
+
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: result.message,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get Rewarded Ad status for today on this device
+   * GET /api/properties/:id/rewarded-ad-status
+   */
+  async getRewardedAdStatus(req, res, next) {
+    try {
+      const user = req.user || null;
+      const deviceId = req.headers['x-device-id'] || req.query.deviceId || null;
+
+      const result = await propertyService.getRewardedAdStatus(req.params.id, user, deviceId);
+
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'Rewarded Ad Status',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Reactivate Community-Paused Property (Protected, Owner Only)
    * PATCH /api/properties/:id/reactivate
    */
