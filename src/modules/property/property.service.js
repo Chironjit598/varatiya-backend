@@ -1201,7 +1201,9 @@ class PropertyService {
         contactPhone: null,
         remainingAdsToday,
         canWatchAd: remainingAdsToday > 0,
-        message: 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।',
+        message: remainingAdsToday > 0
+          ? `ফ্রি ভিডিও দেখে আজকের নম্বরটি দেখুন (আজ বাকি: ${remainingAdsToday}/৩) অথবা ৫০ টাকায় পুরো মাস আনলিমিটেড নিন।`
+          : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।',
         currentMonthName: paymentService.getBengaliMonthName(),
       };
     }
@@ -1227,9 +1229,11 @@ class PropertyService {
     // Quota exhausted
     if (tracking.count >= maxLimit) {
       const remainingAdsToday = Math.max(0, 3 - todayRewardedCount);
-      const quotaMsg = maxLimit > 0
-        ? `আপনার এই মাসের ${maxLimit}টি ফ্রি নম্বর দেখার সুযোগ শেষ হয়েছে! পুরো মাস আনলিমিটেড দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিন।`
-        : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।';
+      const quotaMsg = remainingAdsToday > 0
+        ? `ফ্রি ভিডিও দেখে আজকের নম্বরটি দেখুন (আজ বাকি: ${remainingAdsToday}/৩) অথবা ৫০ টাকায় পুরো মাস আনলিমিটেড নিন।`
+        : (maxLimit > 0
+            ? `আপনার এই মাসের ${maxLimit}টি ফ্রি নম্বর দেখার সুযোগ শেষ হয়েছে! পুরো মাস আনলিমিটেড দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিন।`
+            : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকার কানেকশন চার্জ দিয়ে পুরো মাস আনলিমিটেড এক্সেস নিন।');
       return {
         unlocked: false,
         isPaid: false,
