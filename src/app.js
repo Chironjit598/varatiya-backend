@@ -73,6 +73,12 @@ app.get(['/health', '/healthz'], (req, res) => {
   });
 });
 
+// Serve Google AdMob app-ads.txt for developer verification
+app.get('/app-ads.txt', (req, res) => {
+  res.type('text/plain');
+  res.send('google.com, pub-4061277982076651, DIRECT, f08c47fec0942fa0\n');
+});
+
 // Root welcome endpoint
 app.get('/', (req, res) => {
   return ApiResponse.success(res, {
