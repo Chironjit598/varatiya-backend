@@ -59,9 +59,8 @@ const houseFinderApplicationSchema = new mongoose.Schema(
     },
     nidNumber: {
       type: String,
-      required: [true, 'জাতীয় পরিচয়পত্র (NID) নম্বর প্রদান করা আবশ্যক'],
       trim: true,
-      match: [/^\d{10}$|^\d{17}$/, 'NID নম্বর অবশ্যই ১০ বা ১৭ ডিজিটের হতে হবে'],
+      default: '',
     },
     nidFrontPhoto: {
       type: String,

@@ -339,23 +339,6 @@
               </label>
             </div>
 
-            <!-- NID Card Number -->
-            <div>
-              <label for="nidNumber" class="block text-xs font-bold text-slate-700 mb-1.5">
-                জাতীয় পরিচয়পত্র (NID নম্বর) <span class="text-rose-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                  <i class="fa-solid fa-id-card"></i>
-                </span>
-                <input type="text" id="nidNumber" name="nidNumber" required maxlength="17"
-                  placeholder="১০ বা ১৭ ডিজিটের NID নম্বর লিখুন"
-                  oninput="validateNidNumber(this)"
-                  class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
-              </div>
-              <p id="nidError" class="text-rose-500 text-xs mt-1 hidden">NID নম্বর অবশ্যই ১০ বা ১৭ ডিজিটের সংখ্যা হতে হবে</p>
-            </div>
-
             <!-- NID Photos (Front & Back) -->
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-2">
@@ -590,22 +573,6 @@
       }
     }
 
-    // NID Number Validation
-    function validateNidNumber(input) {
-      const val = input.value.trim();
-      const isValid = /^\d{10}$|^\d{17}$/.test(val);
-      const err = document.getElementById('nidError');
-      if (val.length >= 10) {
-        if (isValid) {
-          err.classList.add('hidden');
-          input.classList.remove('border-rose-300');
-        } else if (val.length === 10 || val.length === 17) {
-          err.classList.remove('hidden');
-          input.classList.add('border-rose-300');
-        }
-      }
-    }
-
     // Image Upload & Preview Handler
     function handleFilePreview(input, previewId, boxId, textId) {
       const file = input.files[0];
@@ -656,7 +623,6 @@
 
       const form = document.getElementById('finderForm');
       const phoneInput = document.getElementById('phoneNumber');
-      const nidInput = document.getElementById('nidNumber');
       const nidFront = document.getElementById('nidFront');
       const nidBack = document.getElementById('nidBack');
 
@@ -664,13 +630,6 @@
       if (!/^01[3-9]\d{8}$/.test(phoneInput.value.trim())) {
         alert('অনুগ্রহ করে ১১ ডিজিটের সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 01XXXXXXXXX)');
         phoneInput.focus();
-        return;
-      }
-
-      // Validate NID
-      if (!/^\d{10}$|^\d{17}$/.test(nidInput.value.trim())) {
-        alert('জাতীয় পরিচয়পত্র (NID) নম্বর অবশ্যই ১০ বা ১৭ ডিজিটের হতে হবে');
-        nidInput.focus();
         return;
       }
 

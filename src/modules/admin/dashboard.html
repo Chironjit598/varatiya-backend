@@ -5693,16 +5693,15 @@
             <!-- Verification & NID -->
             <div class="bg-slate-50/50 border border-slate-100 rounded-xl p-2.5 flex items-center justify-between text-xs">
               <div class="space-y-0.5">
-                <span class="text-[10px] text-slate-400 font-bold block">জাতীয় পরিচয়পত্র (NID)</span>
-                <span class="font-mono font-bold text-slate-800 text-[11px]">${app.nidNumber}</span>
-                <div class="flex items-center gap-1 text-[10px] ${app.hasSmartphoneAndInternet ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
+                <span class="text-[10px] text-slate-400 font-bold block">জাতীয় পরিচয়পত্র (NID ভেরিফিকেশন)</span>
+                <div class="flex items-center gap-1 text-[11px] ${app.hasSmartphoneAndInternet ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
                   <i class="fa-solid fa-circle-check"></i> স্মার্টফোন ও নেট আছে
                 </div>
               </div>
               <div>
                 ${(nidFront || nidBack) ? `
                   <button onclick="openNidPreviewModal('${nidFront}', '${nidBack}', '${safeName}')" class="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-bold text-[11px] rounded-lg transition-all flex items-center gap-1">
-                    <i class="fa-solid fa-id-card"></i> NID দেখুন
+                    <i class="fa-solid fa-id-card"></i> NID কার্ডের ছবি দেখুন
                   </button>
                 ` : `
                   <span class="text-[10px] text-slate-400 italic">ছবি দেওয়া হয়নি</span>
