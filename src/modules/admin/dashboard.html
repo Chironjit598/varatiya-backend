@@ -5676,7 +5676,7 @@
                 <div class="font-bold text-slate-800 flex items-center gap-1">
                   <i class="fa-solid fa-location-dot text-teal-500"></i> ${app.currentArea}
                 </div>
-                ${app.preferredAreas ? `<div class="text-[10px] text-slate-500 truncate" title="${app.preferredAreas}">কাজ করতে চান: ${app.preferredAreas}</div>` : ''}
+                ${(app.preferredWorkingAreas || app.preferredAreas) ? `<div class="text-[10px] text-slate-500 line-clamp-2" title="${app.preferredWorkingAreas || app.preferredAreas}"><strong>কাজের এলাকা:</strong> ${app.preferredWorkingAreas || app.preferredAreas}</div>` : ''}
               </div>
 
               <div class="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 space-y-1">
