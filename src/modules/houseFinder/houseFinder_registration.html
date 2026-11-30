@@ -662,7 +662,11 @@
           formData.set('paymentNumber', phoneInput.value.trim());
         }
 
-        const response = await fetch('/api/house-finder/apply', {
+        const endpoint = window.location.origin.includes('onrender.com') || window.location.origin.includes('localhost')
+          ? '/api/house-finder/apply'
+          : 'https://varatiya-backend.onrender.com/api/house-finder/apply';
+
+        const response = await fetch(endpoint, {
           method: 'POST',
           body: formData,
         });
