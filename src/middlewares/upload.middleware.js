@@ -270,9 +270,40 @@ const uploadMultipleImages = (req, res, next) => {
   });
 };
 
+/**
+ * Middleware handling NID Front & Back photo upload
+ */
+const uploadNidImages = (req, res, next) => {
+  const uploadHandler = upload.fields([
+    { name: 'nidFront', maxCount: 1 },
+    { name: 'nidBack', maxCount: 1 },
+  ]);
+  uploadHandler(req, res, function (err) {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'প্রতিটি ছবির সাইজ সর্বোচ্চ ১০ মেগাবাইট (10MB) হতে পারবে',
+        });
+      }
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: `ছবি আপলোড ত্রুটি: ${err.message}`,
+      });
+    } else if (err) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: err.message,
+      });
+    }
+    next();
+  });
+};
+
 module.exports = {
   handlePropertyImageUpload,
   uploadSingleImage,
   uploadMultipleImages,
+  uploadNidImages,
   extractFileUrl,
 };

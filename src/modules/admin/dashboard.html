@@ -151,6 +151,11 @@
             <span>হোম সার্ভিস ও বাসা বদল</span>
             <span id="tabHomeServicesBadge" class="bg-sky-100 text-sky-800 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
           </button>
+          <button onclick="switchTab('houseFinders')" id="nav-houseFinders" class="tab-inactive px-3 py-2.5 rounded-lg flex items-center gap-2 whitespace-nowrap transition-all">
+            <i class="fa-solid fa-person-walking-arrow-right text-teal-600"></i>
+            <span>ফিল্ড এজেন্ট (House Finders)</span>
+            <span id="tabHouseFindersBadge" class="bg-teal-100 text-teal-800 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+          </button>
           <button onclick="switchTab('reports')" id="nav-reports" class="tab-inactive px-3 py-2.5 rounded-lg flex items-center gap-2 whitespace-nowrap transition-all">
             <i class="fa-solid fa-triangle-exclamation text-orange-500"></i>
             <span>রিপোর্ট ও অভিযোগ</span>
@@ -625,6 +630,111 @@
           <div class="flex gap-2">
             <button onclick="prevHomeServicePage()" id="btnPrevHomeServicePage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পূর্ববর্তী</button>
             <button onclick="nextHomeServicePage()" id="btnNextHomeServicePage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পরবর্তী</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <!-- TAB: FIELD AGENTS (HOUSE FINDERS) APPLICATIONS             -->
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <section id="view-houseFinders" class="space-y-4 hidden">
+        <!-- Header & Action -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse"></span>
+              <h2 class="text-base font-black text-slate-900">ফিল্ড এজেন্ট (House Finders) আবেদন ব্যবস্থাপনা</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">ঢাকায় পার্ট-টাইম বাসা খোঁজার ফিল্ড এজেন্টদের আবেদন যাচাই, সরাসরি কল/হোয়াটসঅ্যাপ ও নিয়োগ অনুমোদন</p>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <a href="/house-finder" target="_blank" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 shadow-2xs">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              <span>পাবলিক আবেদন ফর্ম</span>
+            </a>
+            <button onclick="fetchHouseFinders()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>রিফ্রেশ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 text-xs mb-1">
+              <span>মোট আবেদন</span>
+              <i class="fa-solid fa-users text-slate-400"></i>
+            </div>
+            <div id="statFinderTotal" class="text-2xl font-black text-slate-800 font-mono">0</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-xs">
+            <div class="flex items-center justify-between text-amber-700 text-xs mb-1 font-semibold">
+              <span>ভেরিফিকেশন বাকি</span>
+              <i class="fa-solid fa-clock text-amber-500"></i>
+            </div>
+            <div id="statFinderPending" class="text-2xl font-black text-amber-800 font-mono">0</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-sky-200 bg-sky-50/20 shadow-xs">
+            <div class="flex items-center justify-between text-sky-700 text-xs mb-1 font-semibold">
+              <span>যোগাযোগ সম্পন্ন</span>
+              <i class="fa-solid fa-phone text-sky-500"></i>
+            </div>
+            <div id="statFinderContacted" class="text-2xl font-black text-sky-800 font-mono">0</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-xs">
+            <div class="flex items-center justify-between text-emerald-700 text-xs mb-1 font-semibold">
+              <span>অনুমোদিত এজেন্ট</span>
+              <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            </div>
+            <div id="statFinderApproved" class="text-2xl font-black text-emerald-800 font-mono">0</div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap gap-2.5 items-center justify-between text-xs">
+          <div class="flex flex-wrap gap-1.5 items-center">
+            <span class="font-bold text-slate-600 mr-1">স্ট্যাটাস:</span>
+            <button onclick="filterHouseFinders('all')" id="btnFinderFilter-all" class="px-3 py-1.5 rounded-lg font-bold bg-teal-600 text-white shadow-xs transition-all">সকল</button>
+            <button onclick="filterHouseFinders('pending')" id="btnFinderFilter-pending" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">পেন্ডিং (Pending)</button>
+            <button onclick="filterHouseFinders('contacted')" id="btnFinderFilter-contacted" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">যোগাযোগ হয়েছে (Contacted)</button>
+            <button onclick="filterHouseFinders('approved')" id="btnFinderFilter-approved" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">অনুমোদিত (Approved)</button>
+            <button onclick="filterHouseFinders('rejected')" id="btnFinderFilter-rejected" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">বাতিল (Rejected)</button>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <select id="finderAreaSelect" onchange="filterHouseFindersByArea(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="all">সকল এলাকা (Dhaka All)</option>
+              <option value="মিরপুর">মিরপুর</option>
+              <option value="উত্তরা">উত্তরা</option>
+              <option value="ধানমন্ডি">ধানমন্ডি</option>
+              <option value="মোহাম্মদপুর">মোহাম্মদপুর</option>
+              <option value="বাড্ডা">বাড্ডা</option>
+              <option value="রামপুরা">রামপুরা / বনশ্রী</option>
+              <option value="বসুন্ধরা">বসুন্ধরা / ভাটারা</option>
+              <option value="গুলশান">গুলশান / বনানী</option>
+              <option value="মালিবাগ">মালিবাগ / মৌচাক</option>
+              <option value="ফার্মগেট">ফার্মগেট / তেজগাঁও</option>
+              <option value="যাত্রাবাড়ী">যাত্রাবাড়ী</option>
+              <option value="পুরান ঢাকা">পুরান ঢাকা</option>
+            </select>
+            <div class="relative w-full sm:w-56">
+              <input type="text" id="finderSearchInput" onkeyup="debounceFinderSearch()" placeholder="নাম, ফোন বা NID..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Applications Grid -->
+        <div id="houseFindersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Pagination -->
+        <div class="p-3 bg-white border border-slate-200 rounded-xl flex justify-between items-center text-xs text-slate-500">
+          <span id="houseFinderPaginationText">লোড হচ্ছে...</span>
+          <div class="flex gap-2">
+            <button onclick="prevHouseFinderPage()" id="btnPrevHouseFinderPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পূর্ববর্তী</button>
+            <button onclick="nextHouseFinderPage()" id="btnNextHouseFinderPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পরবর্তী</button>
           </div>
         </div>
       </section>
@@ -1959,6 +2069,90 @@
     </div>
   </div>
 
+  <!-- MODAL: NID CARD VIEWER -->
+  <div id="modalNidViewer" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+        <div>
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-id-card text-teal-600"></i>
+            <span>জাতীয় পরিচয়পত্র (NID) ভেরিফিকেশন</span>
+          </h3>
+          <p id="nidModalApplicantName" class="text-xs text-slate-500 font-semibold mt-0.5"></p>
+        </div>
+        <button onclick="closeNidModal()" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+            <i class="fa-solid fa-image text-teal-500"></i> সামনের অংশ (Front)
+          </span>
+          <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 min-h-[160px] flex items-center justify-center p-1">
+            <img id="nidFrontImg" src="" alt="NID Front" class="w-full object-contain max-h-64 rounded-lg hover:scale-105 transition-transform cursor-pointer" onclick="window.open(this.src, '_blank')">
+          </div>
+          <a id="nidFrontLink" href="#" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-teal-600 font-bold hover:underline">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> বড় আকারে দেখুন
+          </a>
+        </div>
+        <div class="space-y-1.5">
+          <span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+            <i class="fa-solid fa-image text-teal-500"></i> পেছনের অংশ (Back)
+          </span>
+          <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 min-h-[160px] flex items-center justify-center p-1">
+            <img id="nidBackImg" src="" alt="NID Back" class="w-full object-contain max-h-64 rounded-lg hover:scale-105 transition-transform cursor-pointer" onclick="window.open(this.src, '_blank')">
+          </div>
+          <a id="nidBackLink" href="#" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-teal-600 font-bold hover:underline">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> বড় আকারে দেখুন
+          </a>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-100">
+        <button onclick="closeNidModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">বন্ধ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UPDATE HOUSE FINDER STATUS & NOTES -->
+  <div id="modalFinderStatus" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-slate-100 animate-in fade-in zoom-in duration-150">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-user-check text-teal-600"></i>
+          <span>আবেদন স্ট্যাটাস ও নোট আপডেট</span>
+        </h3>
+        <button onclick="closeFinderStatusModal()" class="text-slate-400 hover:text-slate-600 text-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <input type="hidden" id="editFinderId" value="">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">আবেদনের স্ট্যাটাস *</label>
+          <select id="editFinderStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="pending">পেন্ডিং (Pending)</option>
+            <option value="contacted">যোগাযোগ করা হয়েছে (Contacted)</option>
+            <option value="approved">নিয়োগ অনুমোদন (Approved)</option>
+            <option value="rejected">বাতিল (Rejected)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">এডমিন নোট (Admin Notes)</label>
+          <textarea id="editFinderNotes" rows="3" placeholder="আবেদনকারীর সাথে কথা বলার ফলাফল বা জরুরি কোনো তথ্য লিখে রাখুন..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeFinderStatusModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">বাতিল</button>
+        <button onclick="submitFinderStatusUpdate()" id="btnSubmitFinderStatus" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-check"></i>
+          <span>আপডেট করুন</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═════════════════════════════════════════════════════════════ -->
   <!-- JAVASCRIPT: LOGIC & APIS                                    -->
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -2374,7 +2568,7 @@
     // ─────────────────────────────────────────────────────────────
     // TAB NAVIGATION
     // ─────────────────────────────────────────────────────────────
-    const tabs = ['overview', 'limits', 'users', 'properties', 'houseHunter', 'homeServices', 'reports', 'notifications', 'settings'];
+    const tabs = ['overview', 'limits', 'users', 'properties', 'houseHunter', 'homeServices', 'houseFinders', 'reports', 'notifications', 'settings'];
 
     function switchTab(target) {
       if (target === 'settings' && currentAdmin && currentAdmin.role === 'manager') {
@@ -2401,6 +2595,7 @@
       if (target === 'properties') fetchProperties();
       if (target === 'houseHunter') fetchHouseHunterRequests();
       if (target === 'homeServices') fetchHomeServices();
+      if (target === 'houseFinders') fetchHouseFinders();
       if (target === 'reports') fetchReports();
       if (target === 'notifications') {
         fetchAudienceCount();
@@ -5330,6 +5525,325 @@
       } catch (err) {
         container.innerHTML = `<div class="text-center py-4 text-rose-500 text-xs">${err.message}</div>`;
       }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // HOUSE FINDERS (FIELD AGENTS) MANAGEMENT
+    // ─────────────────────────────────────────────────────────────
+    let houseFinderPage = 1;
+    let houseFinderFilter = 'all';
+    let houseFinderAreaFilter = 'all';
+    let houseFinderSearch = '';
+    let finderSearchTimer = null;
+
+    async function fetchHouseFinders() {
+      const grid = document.getElementById('houseFindersGrid');
+      if (!grid) return;
+      grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400 text-xs"><i class="fa-solid fa-spinner animate-spin text-teal-600 text-lg mb-2"></i><p>ফিল্ড এজেন্টদের আবেদন লোড হচ্ছে...</p></div>';
+
+      try {
+        // Fetch stats in parallel
+        apiCall('/house-finders/stats').then(res => {
+          if (res && res.stats) {
+            const st = res.stats;
+            const elTotal = document.getElementById('statFinderTotal');
+            const elPending = document.getElementById('statFinderPending');
+            const elContacted = document.getElementById('statFinderContacted');
+            const elApproved = document.getElementById('statFinderApproved');
+            const elBadge = document.getElementById('tabHouseFindersBadge');
+            if (elTotal) elTotal.textContent = st.total || 0;
+            if (elPending) elPending.textContent = st.pending || 0;
+            if (elContacted) elContacted.textContent = st.contacted || 0;
+            if (elApproved) elApproved.textContent = st.approved || 0;
+            if (elBadge) elBadge.textContent = st.pending || 0;
+          }
+        }).catch(err => console.error('House finder stats error:', err));
+
+        let query = `/house-finders?page=${houseFinderPage}&limit=8`;
+        if (houseFinderFilter && houseFinderFilter !== 'all') {
+          query += `&status=${encodeURIComponent(houseFinderFilter)}`;
+        }
+        if (houseFinderAreaFilter && houseFinderAreaFilter !== 'all') {
+          query += `&area=${encodeURIComponent(houseFinderAreaFilter)}`;
+        }
+        if (houseFinderSearch.trim()) {
+          query += `&search=${encodeURIComponent(houseFinderSearch.trim())}`;
+        }
+
+        const res = await apiCall(query);
+        const applications = res.applications || [];
+        const pagination = res.pagination || { page: 1, totalPages: 1, total: 0 };
+
+        renderHouseFinders(applications, pagination);
+      } catch (err) {
+        console.error('fetchHouseFinders error:', err);
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-rose-500 text-xs"><i class="fa-solid fa-triangle-exclamation mb-1 text-base"></i><p>${err.message || 'আবেদন লোড করতে সমস্যা হয়েছে'}</p></div>`;
+      }
+    }
+
+    function renderHouseFinders(applications, pagination) {
+      const grid = document.getElementById('houseFindersGrid');
+      const pageText = document.getElementById('houseFinderPaginationText');
+      const btnPrev = document.getElementById('btnPrevHouseFinderPage');
+      const btnNext = document.getElementById('btnNextHouseFinderPage');
+
+      if (pageText) {
+        pageText.textContent = `মোট ${pagination.total || 0}টি আবেদন (পৃষ্ঠা ${pagination.page || 1} / ${pagination.totalPages || 1})`;
+      }
+      if (btnPrev) btnPrev.disabled = (pagination.page || 1) <= 1;
+      if (btnNext) btnNext.disabled = (pagination.page || 1) >= (pagination.totalPages || 1);
+
+      if (!applications.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+            <i class="fa-solid fa-person-circle-question text-slate-300 text-3xl"></i>
+            <h4 class="text-sm font-bold text-slate-700">কোনো আবেদন পাওয়া যায়নি</h4>
+            <p class="text-xs text-slate-400">ফিল্টার পরিবর্তন করে অথবা সার্চ ক্লিয়ার করে দেখুন</p>
+          </div>
+        `;
+        return;
+      }
+
+      const statusBadges = {
+        pending: { text: 'ভেরিফিকেশন বাকি (Pending)', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
+        contacted: { text: 'যোগাযোগ হয়েছে (Contacted)', bg: 'bg-sky-50 text-sky-700 border-sky-200' },
+        approved: { text: 'অনুমোদিত এজেন্ট (Approved)', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        rejected: { text: 'বাতিল (Rejected)', bg: 'bg-rose-50 text-rose-700 border-rose-200' },
+      };
+
+      const professionMap = {
+        student: 'ছাত্র / ছাত্রী (Student)',
+        job_holder: 'চাকরিজীবী (Job Holder)',
+        business: 'ব্যবসায়ী (Businessman)',
+        freelancer_other: 'অন্যান্য (Other)'
+      };
+
+      grid.innerHTML = applications.map(app => {
+        const badge = statusBadges[app.status] || statusBadges.pending;
+        const createdDate = new Date(app.createdAt).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
+        const createdTime = new Date(app.createdAt).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+        const whatsappNumber = app.phoneNumber.replace(/^0/, '880');
+        const professionLabel = professionMap[app.currentProfession] || app.currentProfession;
+        const safeNotes = (app.adminNotes || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const safeName = (app.fullName || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const nidFront = app.nidFrontImage ? app.nidFrontImage.url : '';
+        const nidBack = app.nidBackImage ? app.nidBackImage.url : '';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5 shadow-2xs hover:shadow-xs transition-all relative">
+            <!-- Header -->
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-black text-slate-900 text-sm">${app.fullName}</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.bg} border">${badge.text}</span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                  <span><i class="fa-solid fa-briefcase text-slate-400 mr-1"></i>${professionLabel}</span>
+                  <span>•</span>
+                  <span><i class="fa-solid fa-clock text-slate-400 mr-1"></i>${createdDate}, ${createdTime}</span>
+                </div>
+              </div>
+
+              <!-- Quick Delete -->
+              <button onclick="deleteHouseFinder('${app._id}', '${safeName}')" class="text-slate-300 hover:text-rose-500 text-xs p-1" title="মুছে ফেলুন">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+
+            <!-- Phone & Quick Actions -->
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-phone"></i>
+                </span>
+                <span class="font-mono font-bold text-slate-800 text-xs">${app.phoneNumber}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <a href="tel:${app.phoneNumber}" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all">
+                  <i class="fa-solid fa-phone text-emerald-600"></i> কল
+                </a>
+                <a href="https://wa.me/${whatsappNumber}" target="_blank" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all shadow-2xs">
+                  <i class="fa-brands fa-whatsapp"></i> হোয়াটসঅ্যাপ
+                </a>
+              </div>
+            </div>
+
+            <!-- Location & Schedule -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 space-y-1">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">বর্তমান এলাকা</span>
+                <div class="font-bold text-slate-800 flex items-center gap-1">
+                  <i class="fa-solid fa-location-dot text-teal-500"></i> ${app.currentArea}
+                </div>
+                ${app.preferredAreas ? `<div class="text-[10px] text-slate-500 truncate" title="${app.preferredAreas}">কাজ করতে চান: ${app.preferredAreas}</div>` : ''}
+              </div>
+
+              <div class="bg-slate-50/70 border border-slate-100 rounded-xl p-2.5 space-y-1">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">সময় ও প্রাপ্যতা</span>
+                <div class="font-bold text-slate-800 flex items-center gap-1">
+                  <i class="fa-solid fa-calendar-check text-indigo-500"></i> ${app.workingDaysPerWeek}
+                </div>
+                <div class="text-[10px] text-slate-500 flex items-center gap-1">
+                  <i class="fa-solid fa-hourglass-half text-slate-400"></i> প্রতিদিন: ${app.dailyTimeCommitment}
+                </div>
+              </div>
+            </div>
+
+            <!-- Verification & NID -->
+            <div class="bg-slate-50/50 border border-slate-100 rounded-xl p-2.5 flex items-center justify-between text-xs">
+              <div class="space-y-0.5">
+                <span class="text-[10px] text-slate-400 font-bold block">জাতীয় পরিচয়পত্র (NID)</span>
+                <span class="font-mono font-bold text-slate-800 text-[11px]">${app.nidNumber}</span>
+                <div class="flex items-center gap-1 text-[10px] ${app.hasSmartphoneAndInternet ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">
+                  <i class="fa-solid fa-circle-check"></i> স্মার্টফোন ও নেট আছে
+                </div>
+              </div>
+              <div>
+                ${(nidFront || nidBack) ? `
+                  <button onclick="openNidPreviewModal('${nidFront}', '${nidBack}', '${safeName}')" class="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-bold text-[11px] rounded-lg transition-all flex items-center gap-1">
+                    <i class="fa-solid fa-id-card"></i> NID দেখুন
+                  </button>
+                ` : `
+                  <span class="text-[10px] text-slate-400 italic">ছবি দেওয়া হয়নি</span>
+                `}
+              </div>
+            </div>
+
+            <!-- Payment Method -->
+            <div class="flex items-center justify-between text-xs px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-slate-400 font-bold">পেমেন্ট:</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${app.paymentMethod === 'bkash' ? 'bg-pink-100 text-pink-700' : 'bg-orange-100 text-orange-700'}">${app.paymentMethod}</span>
+                <span class="font-mono text-[11px] text-slate-700 font-semibold">${app.paymentNumber}</span>
+              </div>
+              <button onclick="openFinderStatusModal('${app._id}', '${app.status}', '${safeNotes}')" class="px-2.5 py-1 bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all">
+                <i class="fa-solid fa-sliders"></i> স্ট্যাটাস আপডেট
+              </button>
+            </div>
+
+            <!-- Admin Notes if present -->
+            ${app.adminNotes ? `
+              <div class="bg-amber-50/60 border border-amber-200/60 rounded-lg p-2 text-[11px] text-amber-900 flex items-start gap-1.5">
+                <i class="fa-solid fa-note-sticky text-amber-600 mt-0.5 shrink-0"></i>
+                <div class="line-clamp-2"><strong>নোট:</strong> ${app.adminNotes}</div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterHouseFinders(status) {
+      houseFinderFilter = status;
+      houseFinderPage = 1;
+      ['all', 'pending', 'contacted', 'approved', 'rejected'].forEach(s => {
+        const btn = document.getElementById(`btnFinderFilter-${s}`);
+        if (!btn) return;
+        if (s === status) {
+          btn.className = 'px-3 py-1.5 rounded-lg font-bold bg-teal-600 text-white shadow-xs transition-all';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all';
+        }
+      });
+      fetchHouseFinders();
+    }
+
+    function filterHouseFindersByArea(area) {
+      houseFinderAreaFilter = area;
+      houseFinderPage = 1;
+      fetchHouseFinders();
+    }
+
+    function debounceFinderSearch() {
+      if (finderSearchTimer) clearTimeout(finderSearchTimer);
+      finderSearchTimer = setTimeout(() => {
+        const input = document.getElementById('finderSearchInput');
+        houseFinderSearch = input ? input.value : '';
+        houseFinderPage = 1;
+        fetchHouseFinders();
+      }, 350);
+    }
+
+    function prevHouseFinderPage() {
+      if (houseFinderPage > 1) {
+        houseFinderPage--;
+        fetchHouseFinders();
+      }
+    }
+
+    function nextHouseFinderPage() {
+      houseFinderPage++;
+      fetchHouseFinders();
+    }
+
+    function openNidPreviewModal(frontUrl, backUrl, name) {
+      document.getElementById('nidModalApplicantName').textContent = `আবেদনকারী: ${name}`;
+      const imgFront = document.getElementById('nidFrontImg');
+      const imgBack = document.getElementById('nidBackImg');
+      const linkFront = document.getElementById('nidFrontLink');
+      const linkBack = document.getElementById('nidBackLink');
+
+      imgFront.src = frontUrl || 'https://via.placeholder.com/400x250?text=No+Front+Image';
+      imgBack.src = backUrl || 'https://via.placeholder.com/400x250?text=No+Back+Image';
+      linkFront.href = frontUrl || '#';
+      linkBack.href = backUrl || '#';
+
+      document.getElementById('modalNidViewer').classList.remove('hidden');
+    }
+
+    function closeNidModal() {
+      document.getElementById('modalNidViewer').classList.add('hidden');
+    }
+
+    function openFinderStatusModal(id, currentStatus, currentNotes) {
+      document.getElementById('editFinderId').value = id;
+      document.getElementById('editFinderStatus').value = currentStatus || 'pending';
+      document.getElementById('editFinderNotes').value = currentNotes || '';
+      document.getElementById('modalFinderStatus').classList.remove('hidden');
+    }
+
+    function closeFinderStatusModal() {
+      document.getElementById('modalFinderStatus').classList.add('hidden');
+    }
+
+    async function submitFinderStatusUpdate() {
+      const id = document.getElementById('editFinderId').value;
+      const status = document.getElementById('editFinderStatus').value;
+      const notes = document.getElementById('editFinderNotes').value.trim();
+      const btn = document.getElementById('btnSubmitFinderStatus');
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> সেভ হচ্ছে...';
+
+      try {
+        await apiCall(`/house-finders/${id}/status`, 'PATCH', { status, notes });
+        showToast('স্ট্যাটাস ও নোট সফলভাবে আপডেট হয়েছে');
+        closeFinderStatusModal();
+        fetchHouseFinders();
+      } catch (err) {
+        showToast(err.message || 'আপডেট করতে সমস্যা হয়েছে', true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i><span>আপডেট করুন</span>';
+      }
+    }
+
+    async function deleteHouseFinder(id, name) {
+      showCustomConfirm({
+        title: 'আবেদন মুছে ফেলবেন?',
+        message: `আপনি কি নিশ্চিত যে "${name}"-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`,
+        type: 'danger',
+        onConfirm: async () => {
+          try {
+            await apiCall(`/house-finders/${id}`, 'DELETE');
+            showToast('আবেদনটি মুছে ফেলা হয়েছে');
+            fetchHouseFinders();
+          } catch (err) {
+            showToast(err.message || 'মুছে ফেলতে ব্যর্থ হয়েছে', true);
+          }
+        }
+      });
     }
 
     // Initialize on page load

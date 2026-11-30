@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BasaBondhu — ফিল্ড এজেন্ট (House Finder) রেজিস্ট্রেশন</title>
+  
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts: Hind Siliguri & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Hind Siliguri"', 'sans-serif'],
+            mono: ['"Inter"', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              500: '#10B981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065F46',
+              900: '#064E3B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Hind Siliguri', sans-serif; }
+    .font-num { font-family: 'Inter', sans-serif; }
+    .radio-card:checked + label {
+      border-color: #059669;
+      background-color: #ECFDF5;
+      color: #065F46;
+    }
+    .radio-card:checked + label .check-icon {
+      opacity: 1;
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 via-emerald-50/25 to-slate-100 min-h-screen text-slate-800 antialiased selection:bg-brand-500 selection:text-white pb-16">
+
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <!-- TOP NAVIGATION / BRAND HEADER                                 -->
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-200/80 shadow-xs">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 flex items-center justify-center text-white text-xl shadow-md shadow-brand-500/20">
+          <i class="fa-solid fa-house-chimney"></i>
+        </div>
+        <div>
+          <span class="text-xl font-bold tracking-tight text-slate-900 block leading-tight">বাসাবন্ধু</span>
+          <span class="text-[11px] font-semibold text-brand-700 tracking-wider uppercase block">BasaBondhu Careers</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          নিয়োগ চলছে (ঢাকা)
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <!-- HERO BANNER                                                   -->
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <section class="max-w-3xl mx-auto px-4 pt-8 pb-4 text-center">
+    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-800 text-xs font-bold mb-4 shadow-xs">
+      <i class="fa-solid fa-person-walking-arrow-right text-brand-600"></i>
+      পার্ট-টাইম ফিল্ড এজেন্ট / House Finder
+    </div>
+    <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight mb-3">
+      BasaBondhu-তে কাজ করতে <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-700 to-teal-600">রেজিস্ট্রেশন করুন</span>
+    </h1>
+    <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+      নিচের তথ্যগুলো সঠিকভাবে পূরণ করুন, আমাদের টিম খুব শীঘ্রই আপনার সাথে যোগাযোগ করবে।
+    </p>
+
+    <!-- Quick Highlights -->
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mt-6 max-w-lg mx-auto">
+      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+        <div class="text-brand-600 font-bold text-base sm:text-lg">আকর্ষণীয় আয়</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">প্রতি বাসা ভেরিফাইড কালেকশনে</div>
+      </div>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+        <div class="text-brand-600 font-bold text-base sm:text-lg">ফ্লেক্সিবল সময়</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">নিজের সুবিধামতো দিনে ১-২ ঘণ্টা</div>
+      </div>
+      <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+        <div class="text-brand-600 font-bold text-base sm:text-lg">সরাসরি বিকাশ</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">দ্রুত পেমেন্ট সুবিধা</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <!-- MAIN REGISTRATION FORM                                        -->
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <main class="max-w-2xl mx-auto px-4 mt-4">
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/50 overflow-hidden">
+      
+      <!-- Form Progress Bar Header -->
+      <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-brand-500/20 text-brand-400 border border-brand-500/30 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-file-pen"></i>
+          </span>
+          <div>
+            <h2 class="text-sm font-bold">আবেদন ফর্ম</h2>
+            <p class="text-[11px] text-slate-400">সকল তথ্য গোপন ও সুরক্ষিত রাখা হবে</p>
+          </div>
+        </div>
+        <span class="text-xs text-brand-400 font-semibold bg-brand-950/60 border border-brand-800/40 px-2.5 py-1 rounded-full">
+          ঢাকা মেট্রোপলিটন
+        </span>
+      </div>
+
+      <form id="finderForm" onsubmit="handleFormSubmit(event)" class="p-6 sm:p-8 space-y-8">
+        
+        <!-- ======================================================== -->
+        <!-- SECTION 1: Personal & Contact Information               -->
+        <!-- ======================================================== -->
+        <div>
+          <div class="flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-bold font-num">১</span>
+            <h3 class="text-base font-bold text-slate-900">ব্যক্তিগত ও যোগাযোগের তথ্য</h3>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Full Name -->
+            <div>
+              <label for="fullName" class="block text-xs font-bold text-slate-700 mb-1.5">
+                পূর্ণ নাম (Full Name) <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-user"></i>
+                </span>
+                <input type="text" id="fullName" name="fullName" required
+                  placeholder="আপনার এনআইডি কার্ড অনুযায়ী নাম লিখুন"
+                  class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
+              </div>
+            </div>
+
+            <!-- Mobile Number -->
+            <div>
+              <label for="phoneNumber" class="block text-xs font-bold text-slate-700 mb-1.5">
+                মোবাইল নম্বর (WhatsApp থাকলে ভালো) <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-num text-sm font-semibold">
+                  +88
+                </span>
+                <input type="tel" id="phoneNumber" name="phoneNumber" required maxlength="11"
+                  placeholder="01XXXXXXXXX"
+                  oninput="validateBDPhone(this)"
+                  class="w-full pl-14 pr-10 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
+                <span id="phoneValidationIcon" class="absolute inset-y-0 right-0 pr-3.5 flex items-center hidden">
+                  <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                </span>
+              </div>
+              <p id="phoneError" class="text-rose-500 text-xs mt-1 hidden">অনুগ্রহ করে ১১ ডিজিটের সঠিক মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)</p>
+            </div>
+
+            <!-- Current Area in Dhaka -->
+            <div>
+              <label for="currentArea" class="block text-xs font-bold text-slate-700 mb-1.5">
+                বর্তমানে ঢাকার কোন এলাকায় থাকেন? <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-location-dot"></i>
+                </span>
+                <select id="currentArea" name="currentArea" required
+                  class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all appearance-none">
+                  <option value="" disabled selected>আপনার এলাকা নির্বাচন করুন</option>
+                  <option value="মিরপুর (Mirpur)">মিরপুর (Mirpur)</option>
+                  <option value="উত্তরা (Uttara)">উত্তরা (Uttara)</option>
+                  <option value="ধানমন্ডি (Dhanmondi)">ধানমন্ডি (Dhanmondi)</option>
+                  <option value="মোহাম্মদপুর (Mohammadpur)">মোহাম্মদপুর (Mohammadpur)</option>
+                  <option value="বাড্ডা (Badda)">বাড্ডা (Badda)</option>
+                  <option value="রামপুরা / বনশ্রী (Rampura / Banasree)">রামপুরা / বনশ্রী (Rampura / Banasree)</option>
+                  <option value="বসুন্ধরা / ভাটারা (Bashundhara / Bhatara)">বসুন্ধরা / ভাটারা (Bashundhara / Bhatara)</option>
+                  <option value="গুলশান / বনানী (Gulshan / Banani)">গুলশান / বনানী (Gulshan / Banani)</option>
+                  <option value="মালিবাগ / মৌচাক (Malibagh / Mouchak)">মালিবাগ / মৌচাক (Malibagh / Mouchak)</option>
+                  <option value="ফার্মগেট / তেজগাঁও (Farmgate / Tejgaon)">ফার্মগেট / তেজগাঁও (Farmgate / Tejgaon)</option>
+                  <option value="যাত্রাবাড়ী / সায়েদাবাদ (Jatrabari / Sayedabad)">যাত্রাবাড়ী / সায়েদাবাদ (Jatrabari / Sayedabad)</option>
+                  <option value="পুরান ঢাকা (Old Dhaka)">পুরান ঢাকা (Old Dhaka)</option>
+                  <option value="খিলগাঁও / বাসাবো (Khilgaon / Basabo)">খিলগাঁও / বাসাবো (Khilgaon / Basabo)</option>
+                  <option value="অন্যান্য (Other Area)">অন্যান্য (Other Area)</option>
+                </select>
+                <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 pointer-events-none">
+                  <i class="fa-solid fa-chevron-down text-xs"></i>
+                </span>
+              </div>
+            </div>
+
+            <!-- Preferred Working Areas -->
+            <div>
+              <label for="preferredWorkingAreas" class="block text-xs font-bold text-slate-700 mb-1.5">
+                কোন কোন এলাকায় কাজ করতে পারবেন? <span class="text-slate-400 font-normal">(ঐচ্ছিক)</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-map-location-dot"></i>
+                </span>
+                <input type="text" id="preferredWorkingAreas" name="preferredWorkingAreas"
+                  placeholder="যেমন: মিরপুর ১০, কাজীপাড়া, শেওড়াপাড়া"
+                  class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">আপনার বাসার আশেপাশের এলাকাগুলোতে কাজ করার অগ্রাধিকার পাবেন।</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- SECTION 2: Background & Availability                    -->
+        <!-- ======================================================== -->
+        <div>
+          <div class="flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-bold font-num">২</span>
+            <h3 class="text-base font-bold text-slate-900">পেশা ও কাজের সময়সীমা</h3>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Profession -->
+            <div>
+              <label for="profession" class="block text-xs font-bold text-slate-700 mb-1.5">
+                বর্তমান পেশা (Current Profession) <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-briefcase"></i>
+                </span>
+                <select id="profession" name="profession" required
+                  class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all appearance-none">
+                  <option value="" disabled selected>আপনার পেশা নির্বাচন করুন</option>
+                  <option value="ছাত্র/ছাত্রী (Student)">ছাত্র/ছাত্রী (Student)</option>
+                  <option value="চাকরিজীবী (Job Holder)">চাকরিজীবী (Job Holder)</option>
+                  <option value="ব্যবসায়ী (Businessman)">ব্যবসায়ী (Businessman)</option>
+                  <option value="ফ্রিল্যান্সার / অন্যান্য (Other)">ফ্রিল্যান্সার / অন্যান্য (Other)</option>
+                </select>
+                <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 pointer-events-none">
+                  <i class="fa-solid fa-chevron-down text-xs"></i>
+                </span>
+              </div>
+            </div>
+
+            <!-- Working Days -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-2">
+                সপ্তাহে কতদিন কাজ করতে পারবেন? <span class="text-rose-500">*</span>
+              </label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <input type="radio" id="days1" name="workingDays" value="২-৩ দিন" class="hidden radio-card" required checked>
+                  <label for="days1" class="flex items-center justify-between p-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span>২-৩ দিন</span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" id="days2" name="workingDays" value="৪-৫ দিন" class="hidden radio-card">
+                  <label for="days2" class="flex items-center justify-between p-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span>৪-৫ দিন</span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" id="days3" name="workingDays" value="প্রতিদিন (৭ দিন)" class="hidden radio-card">
+                  <label for="days3" class="flex items-center justify-between p-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span>প্রতিদিন (৭ দিন)</span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" id="days4" name="workingDays" value="শুধুমাত্র ছুটির দিনে (শুক্র-শনি)" class="hidden radio-card">
+                  <label for="days4" class="flex items-center justify-between p-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span>শুধুমাত্র ছুটির দিনে</span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Daily Hours -->
+            <div>
+              <label for="dailyHours" class="block text-xs font-bold text-slate-700 mb-1.5">
+                প্রতিদিন কত ঘণ্টা সময় দিতে পারবেন? <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-regular fa-clock"></i>
+                </span>
+                <select id="dailyHours" name="dailyHours" required
+                  class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all appearance-none">
+                  <option value="" disabled selected>সময়সীমা নির্বাচন করুন</option>
+                  <option value="১-২ ঘণ্টা">১-২ ঘণ্টা (পার্ট-টাইম)</option>
+                  <option value="২-৪ ঘণ্টা">২-৪ ঘণ্টা (সাধারণ)</option>
+                  <option value="৪+ ঘণ্টা">৪+ ঘণ্টা (ফুল-টাইম ফোকাস)</option>
+                </select>
+                <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 pointer-events-none">
+                  <i class="fa-solid fa-chevron-down text-xs"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- SECTION 3: Verification & Device Check                  -->
+        <!-- ======================================================== -->
+        <div>
+          <div class="flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-bold font-num">৩</span>
+            <h3 class="text-base font-bold text-slate-900">ভেরিফিকেশন ও স্মার্টফোন চেক</h3>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Smartphone & Internet Checkbox -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+              <input type="checkbox" id="hasSmartphoneAndInternet" name="hasSmartphoneAndInternet" checked required
+                class="mt-1 w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500">
+              <label for="hasSmartphoneAndInternet" class="text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
+                আমার একটি সচল স্মার্টফোন এবং ইন্টারনেট সংযোগ আছে (বাসার ছবি ও ভিডিও করার জন্য)। <span class="text-rose-500">*</span>
+              </label>
+            </div>
+
+            <!-- NID Card Number -->
+            <div>
+              <label for="nidNumber" class="block text-xs font-bold text-slate-700 mb-1.5">
+                জাতীয় পরিচয়পত্র (NID নম্বর) <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-id-card"></i>
+                </span>
+                <input type="text" id="nidNumber" name="nidNumber" required maxlength="17"
+                  placeholder="১০ বা ১৭ ডিজিটের NID নম্বর লিখুন"
+                  oninput="validateNidNumber(this)"
+                  class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-slate-900 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
+              </div>
+              <p id="nidError" class="text-rose-500 text-xs mt-1 hidden">NID নম্বর অবশ্যই ১০ বা ১৭ ডিজিটের সংখ্যা হতে হবে</p>
+            </div>
+
+            <!-- NID Photos (Front & Back) -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-2">
+                NID কার্ডের ছবি (সামনের ও পেছনের অংশ) <span class="text-rose-500">*</span>
+              </label>
+              
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Front Side -->
+                <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center hover:border-brand-500 hover:bg-brand-50/20 transition-all relative group" id="boxNidFront">
+                  <input type="file" id="nidFront" name="nidFront" accept="image/*,.pdf" class="hidden" onchange="handleFilePreview(this, 'previewNidFront', 'boxNidFront', 'textNidFront')" required>
+                  
+                  <div id="previewNidFront" class="hidden mb-2 relative">
+                    <img src="" alt="NID Front" class="max-h-36 mx-auto rounded-lg shadow-xs object-cover border border-slate-200">
+                    <button type="button" onclick="removeFile('nidFront', 'previewNidFront', 'boxNidFront', 'textNidFront')" 
+                      class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow-md hover:bg-rose-600 transition-all">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+
+                  <div id="textNidFront" onclick="document.getElementById('nidFront').click()" class="cursor-pointer py-3">
+                    <div class="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-brand-100 group-hover:text-brand-600 text-slate-500 flex items-center justify-center mx-auto mb-2 text-base transition-all">
+                      <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="text-xs font-bold text-slate-700">সামনের অংশ আপলোড</div>
+                    <div class="text-[10.5px] text-slate-400 mt-0.5">JPG, PNG (সর্বোচ্চ 10MB)</div>
+                  </div>
+                </div>
+
+                <!-- Back Side -->
+                <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center hover:border-brand-500 hover:bg-brand-50/20 transition-all relative group" id="boxNidBack">
+                  <input type="file" id="nidBack" name="nidBack" accept="image/*,.pdf" class="hidden" onchange="handleFilePreview(this, 'previewNidBack', 'boxNidBack', 'textNidBack')" required>
+                  
+                  <div id="previewNidBack" class="hidden mb-2 relative">
+                    <img src="" alt="NID Back" class="max-h-36 mx-auto rounded-lg shadow-xs object-cover border border-slate-200">
+                    <button type="button" onclick="removeFile('nidBack', 'previewNidBack', 'boxNidBack', 'textNidBack')" 
+                      class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow-md hover:bg-rose-600 transition-all">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+
+                  <div id="textNidBack" onclick="document.getElementById('nidBack').click()" class="cursor-pointer py-3">
+                    <div class="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-brand-100 group-hover:text-brand-600 text-slate-500 flex items-center justify-center mx-auto mb-2 text-base transition-all">
+                      <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="text-xs font-bold text-slate-700">পেছনের অংশ আপলোড</div>
+                    <div class="text-[10.5px] text-slate-400 mt-0.5">JPG, PNG (সর্বোচ্চ 10MB)</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Security Trust Badge -->
+              <div class="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl bg-slate-50 text-[11px] text-slate-500 border border-slate-100">
+                <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                <span>🔒 আপনার তথ্য সম্পূর্ণ নিরাপদ এবং শুধুমাত্র BasaBondhu ফিল্ড এজেন্ট ভেরিফিকেশনের জন্য ব্যবহৃত হবে।</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- SECTION 4: Payment & Agreement                          -->
+        <!-- ======================================================== -->
+        <div>
+          <div class="flex items-center gap-2 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-bold font-num">৪</span>
+            <h3 class="text-base font-bold text-slate-900">পেমেন্ট মেথড ও চুক্তি</h3>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Payment Method Radio -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-2">
+                পেমেন্ট নেওয়ার মাধ্যম (Preferred Payment Method) <span class="text-rose-500">*</span>
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <input type="radio" id="payBkash" name="paymentMethod" value="bKash" class="hidden radio-card" required checked>
+                  <label for="payBkash" class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-full bg-[#E2136E]"></span>
+                      bKash (বিকাশ)
+                    </span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" id="payNagad" name="paymentMethod" value="Nagad" class="hidden radio-card">
+                  <label for="payNagad" class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-50 transition-all">
+                    <span class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-full bg-[#F7941D]"></span>
+                      Nagad (নগদ)
+                    </span>
+                    <i class="fa-solid fa-circle-check text-brand-600 opacity-0 check-icon transition-all"></i>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Same as phone number checkbox -->
+            <div class="space-y-2">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" id="sameAsPhone" checked onchange="togglePaymentNumberInput(this)"
+                  class="w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500">
+                <label for="sameAsPhone" class="text-xs font-semibold text-slate-700 cursor-pointer">
+                  উপরের মোবাইল নম্বরটিই আমার ব্যক্তিগত বিকাশ/নগদ নম্বর
+                </label>
+              </div>
+
+              <!-- Dedicated Payment Number (Shown if unchecked) -->
+              <div id="paymentNumberContainer" class="hidden pt-1">
+                <label for="paymentNumber" class="block text-xs font-bold text-slate-700 mb-1">
+                  বিকাশ/নগদ পার্সোনাল নম্বর <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-num text-sm font-semibold">
+                    +88
+                  </span>
+                  <input type="tel" id="paymentNumber" name="paymentNumber" maxlength="11"
+                    placeholder="01XXXXXXXXX"
+                    class="w-full pl-14 pr-4 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all placeholder:text-slate-400">
+                </div>
+              </div>
+            </div>
+
+            <!-- Terms and conditions checkbox -->
+            <div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-start gap-3">
+              <input type="checkbox" id="termsAccepted" name="termsAccepted" required checked
+                class="mt-1 w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500">
+              <label for="termsAccepted" class="text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer leading-relaxed">
+                আমি BasaBondhu-এর সকল নিয়মাবলী মেনে কাজ করতে আগ্রহী এবং অঙ্গীকার করছি যে প্রদত্ত সকল তথ্য ও ডকুমেন্টস সম্পূর্ণ সঠিক। <span class="text-rose-500">*</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- SUBMIT BUTTON                                            -->
+        <!-- ======================================================== -->
+        <div class="pt-2">
+          <button type="submit" id="btnSubmit"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-brand-700 via-brand-600 to-teal-600 hover:from-brand-800 hover:to-teal-700 text-white font-bold text-base shadow-lg shadow-brand-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <span id="btnSubmitText">আবেদন জমা দিন (Submit Application)</span>
+            <i id="btnSubmitIcon" class="fa-solid fa-arrow-right text-sm"></i>
+            <span id="btnSubmitSpinner" class="hidden">
+              <i class="fa-solid fa-circle-notch fa-spin text-base"></i>
+            </span>
+          </button>
+          <p class="text-center text-[11px] text-slate-400 mt-3">
+            কোনো প্রশ্ন বা সহায়তার জন্য WhatsApp করুন: <a href="https://wa.me/8801312757668" target="_blank" class="text-brand-600 font-semibold underline font-num">01312757668</a>
+          </p>
+        </div>
+
+      </form>
+    </div>
+  </main>
+
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <!-- SUCCESS CONFIRMATION MODAL                                    -->
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <div id="successModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 hidden">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 text-center animate-in fade-in zoom-in duration-300 border border-slate-100">
+      
+      <!-- Celebration Icon -->
+      <div class="w-16 h-16 rounded-full bg-emerald-100 text-brand-600 flex items-center justify-center text-3xl mx-auto mb-4 shadow-inner">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+
+      <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2">
+        ধন্যবাদ! আপনার আবেদনটি সফলভাবে জমা হয়েছে
+      </h3>
+      
+      <p class="text-slate-600 text-sm leading-relaxed mb-6">
+        ভেরিফিকেশন শেষে আমাদের BasaBondhu প্রতিনিধি খুব শীঘ্রই আপনার দেওয়া মোবাইল নম্বরে কল করবেন।
+      </p>
+
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left text-xs space-y-2 mb-6">
+        <div class="flex justify-between text-slate-500">
+          <span>আবেদনকারীর নাম:</span>
+          <span id="modalApplicantName" class="font-bold text-slate-800"></span>
+        </div>
+        <div class="flex justify-between text-slate-500">
+          <span>মোবাইল নম্বর:</span>
+          <span id="modalApplicantPhone" class="font-bold font-mono text-slate-800"></span>
+        </div>
+        <div class="flex justify-between text-slate-500">
+          <span>এলাকা:</span>
+          <span id="modalApplicantArea" class="font-bold text-slate-800"></span>
+        </div>
+        <div class="flex justify-between text-slate-500">
+          <span>স্ট্যাটাস:</span>
+          <span class="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded-full text-[11px]">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> পেন্ডিং ভেরিফিকেশন
+          </span>
+        </div>
+      </div>
+
+      <button type="button" onclick="closeSuccessModal()"
+        class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition-all shadow-md">
+        ঠিক আছে
+      </button>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <!-- JAVASCRIPT VALIDATION & SUBMISSION HANDLERS                   -->
+  <!-- ═════════════════════════════════════════════════════════════ -->
+  <script>
+    // BD Mobile Phone Live Validation
+    function validateBDPhone(input) {
+      const val = input.value.trim();
+      const isValid = /^01[3-9]\d{8}$/.test(val);
+      const icon = document.getElementById('phoneValidationIcon');
+      const err = document.getElementById('phoneError');
+
+      if (val.length === 11) {
+        if (isValid) {
+          icon.classList.remove('hidden');
+          err.classList.add('hidden');
+          input.classList.remove('border-rose-300', 'focus:ring-rose-500');
+          input.classList.add('border-emerald-300', 'focus:ring-brand-500');
+        } else {
+          icon.classList.add('hidden');
+          err.classList.remove('hidden');
+          input.classList.add('border-rose-300', 'focus:ring-rose-500');
+          input.classList.remove('border-emerald-300');
+        }
+      } else {
+        icon.classList.add('hidden');
+        if (val.length > 0 && val.length < 11) {
+          err.classList.add('hidden');
+        }
+      }
+    }
+
+    // NID Number Validation
+    function validateNidNumber(input) {
+      const val = input.value.trim();
+      const isValid = /^\d{10}$|^\d{17}$/.test(val);
+      const err = document.getElementById('nidError');
+      if (val.length >= 10) {
+        if (isValid) {
+          err.classList.add('hidden');
+          input.classList.remove('border-rose-300');
+        } else if (val.length === 10 || val.length === 17) {
+          err.classList.remove('hidden');
+          input.classList.add('border-rose-300');
+        }
+      }
+    }
+
+    // Image Upload & Preview Handler
+    function handleFilePreview(input, previewId, boxId, textId) {
+      const file = input.files[0];
+      if (!file) return;
+
+      if (file.size > 10 * 1024 * 1024) {
+        alert('ছবির সাইজ ১০ মেগাবাইট (10MB) এর চেয়ে কম হতে হবে');
+        input.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const previewContainer = document.getElementById(previewId);
+        const img = previewContainer.querySelector('img');
+        img.src = e.target.result;
+        previewContainer.classList.remove('hidden');
+        document.getElementById(textId).classList.add('hidden');
+        document.getElementById(boxId).classList.add('border-emerald-500', 'bg-emerald-50/20');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeFile(inputId, previewId, boxId, textId) {
+      document.getElementById(inputId).value = '';
+      document.getElementById(previewId).classList.add('hidden');
+      document.getElementById(textId).classList.remove('hidden');
+      document.getElementById(boxId).classList.remove('border-emerald-500', 'bg-emerald-50/20');
+    }
+
+    // Payment Number Toggle
+    function togglePaymentNumberInput(checkbox) {
+      const container = document.getElementById('paymentNumberContainer');
+      const input = document.getElementById('paymentNumber');
+      if (checkbox.checked) {
+        container.classList.add('hidden');
+        input.removeAttribute('required');
+      } else {
+        container.classList.remove('hidden');
+        input.setAttribute('required', 'true');
+        input.focus();
+      }
+    }
+
+    // Submit Handler
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const form = document.getElementById('finderForm');
+      const phoneInput = document.getElementById('phoneNumber');
+      const nidInput = document.getElementById('nidNumber');
+      const nidFront = document.getElementById('nidFront');
+      const nidBack = document.getElementById('nidBack');
+
+      // Validate Phone
+      if (!/^01[3-9]\d{8}$/.test(phoneInput.value.trim())) {
+        alert('অনুগ্রহ করে ১১ ডিজিটের সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 01XXXXXXXXX)');
+        phoneInput.focus();
+        return;
+      }
+
+      // Validate NID
+      if (!/^\d{10}$|^\d{17}$/.test(nidInput.value.trim())) {
+        alert('জাতীয় পরিচয়পত্র (NID) নম্বর অবশ্যই ১০ বা ১৭ ডিজিটের হতে হবে');
+        nidInput.focus();
+        return;
+      }
+
+      // Validate NID files
+      if (!nidFront.files || nidFront.files.length === 0) {
+        alert('NID কার্ডের সামনের অংশের ছবি আপলোড করা আবশ্যক');
+        return;
+      }
+      if (!nidBack.files || nidBack.files.length === 0) {
+        alert('NID কার্ডের পেছনের অংশের ছবি আপলোড করা আবশ্যক');
+        return;
+      }
+
+      // Button loading state
+      const btn = document.getElementById('btnSubmit');
+      const btnText = document.getElementById('btnSubmitText');
+      const btnIcon = document.getElementById('btnSubmitIcon');
+      const btnSpinner = document.getElementById('btnSubmitSpinner');
+
+      btn.disabled = true;
+      btnText.textContent = 'আবেদন জমা হচ্ছে...';
+      btnIcon.classList.add('hidden');
+      btnSpinner.classList.remove('hidden');
+
+      try {
+        const formData = new FormData(form);
+
+        // If same as phone is checked, ensure paymentNumber is populated
+        if (document.getElementById('sameAsPhone').checked) {
+          formData.set('paymentNumber', phoneInput.value.trim());
+        }
+
+        const response = await fetch('/api/house-finder/apply', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+          // Show Modal
+          document.getElementById('modalApplicantName').textContent = form.fullName.value;
+          document.getElementById('modalApplicantPhone').textContent = form.phoneNumber.value;
+          document.getElementById('modalApplicantArea').textContent = form.currentArea.value;
+
+          document.getElementById('successModal').classList.remove('hidden');
+          form.reset();
+          removeFile('nidFront', 'previewNidFront', 'boxNidFront', 'textNidFront');
+          removeFile('nidBack', 'previewNidBack', 'boxNidBack', 'textNidBack');
+        } else {
+          alert(result.message || 'আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        }
+      } catch (err) {
+        alert('ইন্টারনেট বা সার্ভারে সমস্যা হয়েছে: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'আবেদন জমা দিন (Submit Application)';
+        btnIcon.classList.remove('hidden');
+        btnSpinner.classList.add('hidden');
+      }
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('successModal').classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>

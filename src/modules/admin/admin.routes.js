@@ -1,5 +1,6 @@
 const express = require('express');
 const adminController = require('./admin.controller');
+const houseFinderController = require('../houseFinder/houseFinder.controller');
 const { requireAdminAuth, requireSuperAdminAuth } = require('./admin.middleware');
 const { uploadMultipleImages, extractFileUrl } = require('../../middlewares/upload.middleware');
 const ApiResponse = require('../../utils/apiResponse');
@@ -64,6 +65,13 @@ router.post('/api/reports/:id/resolve', adminController.resolveReport.bind(admin
 router.get('/api/house-hunter', adminController.getHouseHunterRequests.bind(adminController));
 router.patch('/api/house-hunter/:id', adminController.updateHouseHunterRequest.bind(adminController));
 router.delete('/api/house-hunter/:id', adminController.deleteHouseHunterRequest.bind(adminController));
+
+// House Finders (Field Agent Applications) Management
+router.get('/api/house-finders', houseFinderController.getAll.bind(houseFinderController));
+router.get('/api/house-finders/stats', houseFinderController.getStats.bind(houseFinderController));
+router.get('/api/house-finders/:id', houseFinderController.getById.bind(houseFinderController));
+router.patch('/api/house-finders/:id/status', houseFinderController.updateStatus.bind(houseFinderController));
+router.delete('/api/house-finders/:id', houseFinderController.deleteApplication.bind(houseFinderController));
 
 // Home Services & Shifting Bookings Management
 router.get('/api/home-services', adminController.getHomeServiceBookings.bind(adminController));
