@@ -3,495 +3,54 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BasaBondhu (বাসাবন্ধু) - ফিল্ড এজেন্ট (House Finders) রেজিস্ট্রেশন</title>
-    <meta name="description" content="বাসাবন্ধু (BasaBondhu)-তে ফিল্ড এজেন্ট হিসেবে কাজ করতে রেজিস্ট্রেশন করুন। পার্ট-টাইম সময়ে বাসা-ভাড়ার তথ্য ও ভিডিও শেয়ার করে ইনকাম করুন।">
+    <title>BasaBondhu (বাসাবন্ধু) - ফিল্ড এজেন্ট রেজিস্ট্রেশন</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --primary: #0d9488;
             --primary-dark: #0f766e;
-            --primary-light: #ccfbf1;
-            --secondary: #0f172a;
             --text-main: #1e293b;
             --text-muted: #64748b;
             --bg-light: #f8fafc;
-            --white: #ffffff;
             --border: #e2e8f0;
         }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: 'Hind Siliguri', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
             color: var(--text-main);
-            background: linear-gradient(180deg, #f0fdfa 0%, #f8fafc 40%, #ffffff 100%);
-            line-height: 1.6;
+            background: #f8fafc;
+            line-height: 1.5;
             min-height: 100vh;
         }
-
-        .container {
-            width: 100%;
-            max-width: 860px;
-            margin: 0 auto;
-            padding: 30px 20px 60px;
-        }
-
-        .top-navbar {
+        .container { max-width: 580px; margin: 0 auto; padding: 20px 14px 40px; }
+        .top-nav {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 16px 0 28px;
-            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-            margin-bottom: 30px;
+            margin-bottom: 16px;
         }
-
-        .brand-logo-area {
+        .brand-link {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 8px;
             text-decoration: none;
-        }
-
-        .brand-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
-        }
-
-        .brand-title {
-            font-size: 20px;
-            font-weight: 800;
             color: var(--primary);
-            line-height: 1.1;
+            font-weight: 800;
+            font-size: 17px;
         }
-
-        .brand-sub {
-            font-size: 11px;
-            color: var(--text-muted);
-            font-weight: 600;
-        }
-
-        .back-link {
-            text-decoration: none;
-            color: var(--text-muted);
-            font-size: 13.5px;
+        .back-btn {
+            font-size: 12px;
             font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: 10px;
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 5px 10px;
+            border-radius: 8px;
             border: 1px solid var(--border);
             background: #ffffff;
-            transition: all 0.2s ease;
         }
-
-        .back-link:hover {
-            color: var(--primary);
-            border-color: var(--primary);
-            background: var(--bg-light);
-        }
-
-        .page-header {
-            text-align: center;
-            margin-bottom: 32px;
-        }
-
-        .hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 14px;
-            background: #ccfbf1;
-            color: #0f766e;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 800;
-            margin-bottom: 14px;
-            border: 1px solid rgba(13, 148, 136, 0.2);
-        }
-
-        .page-title {
-            font-size: 28px;
-            font-weight: 800;
-            color: var(--secondary);
-            margin-bottom: 10px;
-            letter-spacing: -0.5px;
-        }
-
-        .page-subtitle {
-            font-size: 15px;
-            color: var(--text-muted);
-            max-width: 640px;
-            margin: 0 auto;
-        }
-
-        @media (max-width: 640px) {
-            .page-title { font-size: 22px; }
-            .page-subtitle { font-size: 13.5px; }
-            .container { padding: 16px 14px 40px; }
-        }
-
-        .finder-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 24px;
-            box-shadow: 0 20px 45px -15px rgba(13, 148, 136, 0.12), 0 4px 15px rgba(0, 0, 0, 0.03);
-            padding: 38px;
-        }
-
-        @media (max-width: 640px) {
-            .finder-card { padding: 22px 16px; border-radius: 18px; }
-        }
-
-        .step-box {
-            background: #fafafa;
-            border: 1px solid #f1f5f9;
-            border-radius: 18px;
-            padding: 24px;
-            margin-bottom: 22px;
-            transition: all 0.2s ease;
-        }
-
-        .step-box:focus-within {
-            background: #ffffff;
-            border-color: #cbd5e1;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-        }
-
-        .step-header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 18px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        .step-badge {
-            width: 32px;
-            height: 32px;
-            border-radius: 10px;
-            background: #ccfbf1;
-            color: #0f766e;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
-            font-weight: 800;
-            flex-shrink: 0;
-        }
-
-        .step-header h3 {
-            font-size: 16px;
-            font-weight: 800;
-            color: #0f172a;
-            margin: 0;
-        }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-        }
-
-        @media (max-width: 640px) {
-            .form-row { grid-template-columns: 1fr; gap: 14px; }
-        }
-
-        .field-group {
-            margin-bottom: 16px;
-        }
-
-        .field-group:last-child {
-            margin-bottom: 0;
-        }
-
-        .field-label {
-            display: block;
-            font-size: 13px;
-            font-weight: 700;
-            color: #334155;
-            margin-bottom: 6px;
-        }
-
-        .field-input, .field-select, .field-textarea {
-            width: 100%;
-            padding: 12px 14px;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 12px;
-            font-size: 14px;
-            color: #0f172a;
-            background: #ffffff;
-            font-family: inherit;
-            transition: all 0.2s ease;
-            box-sizing: border-box;
-        }
-
-        .field-input:focus, .field-select:focus, .field-textarea:focus {
-            outline: none;
-            border-color: #0d9488;
-            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
-        }
-
-        /* Main Areas Grid */
-        .main-areas-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-            gap: 9px;
-            margin-top: 8px;
-        }
-
-        .main-area-chip {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 10px 12px;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 12px;
-            background: #ffffff;
-            color: #334155;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            text-align: center;
-            user-select: none;
-        }
-
-        .main-area-chip:hover {
-            border-color: #99f6e4;
-            background: #f0fdfa;
-        }
-
-        .main-area-chip.active {
-            border-color: #0d9488;
-            background: #0d9488;
-            color: #ffffff;
-            font-weight: 700;
-            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
-        }
-
-        /* Subareas Panel */
-        .subareas-panel {
-            margin-top: 18px;
-            padding: 18px;
-            background: #f0fdfa;
-            border: 1.5px solid #99f6e4;
-            border-radius: 16px;
-            animation: fadeInSub 0.25s ease-out;
-        }
-
-        @keyframes fadeInSub {
-            from { opacity: 0; transform: translateY(-6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .subarea-group-box {
-            margin-bottom: 16px;
-            padding-bottom: 14px;
-            border-bottom: 1px dashed #ccfbf1;
-        }
-
-        .subarea-group-box:last-child {
-            margin-bottom: 0;
-            padding-bottom: 0;
-            border-bottom: none;
-        }
-
-        .subarea-group-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 9px;
-        }
-
-        .subarea-group-title {
-            font-size: 13.5px;
-            font-weight: 800;
-            color: #0f766e;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .subarea-select-all-btn {
-            font-size: 11px;
-            font-weight: 700;
-            color: #0d9488;
-            background: #ffffff;
-            border: 1px solid #99f6e4;
-            padding: 3px 9px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .subarea-select-all-btn:hover {
-            background: #0d9488;
-            color: #ffffff;
-        }
-
-        .subareas-flex {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px;
-        }
-
-        .subarea-pill {
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            background: #ffffff;
-            border: 1.5px solid #ccfbf1;
-            color: #1e293b;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-        }
-
-        .subarea-pill:hover {
-            border-color: #0d9488;
-            background: #e6fffa;
-        }
-
-        .subarea-pill.active {
-            background: #0d9488;
-            border-color: #0d9488;
-            color: #ffffff;
-            font-weight: 700;
-        }
-
-        .selected-summary-box {
-            margin-top: 12px;
-            padding: 10px 14px;
-            background: #ffffff;
-            border: 1px solid #99f6e4;
-            border-radius: 10px;
-            font-size: 12px;
-            color: #0f766e;
-            font-weight: 600;
-        }
-
-        /* Choice Cards Grid */
-        .choice-cards-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        @media (max-width: 500px) {
-            .choice-cards-grid { grid-template-columns: 1fr; }
-        }
-
-        .choice-card-item {
-            position: relative;
-        }
-
-        .choice-card-item input[type="radio"] {
-            position: absolute;
-            opacity: 0;
-        }
-
-        .choice-card-label {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 14px;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 12px;
-            background: #ffffff;
-            font-size: 13px;
-            font-weight: 600;
-            color: #334155;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .choice-card-item input[type="radio"]:checked + .choice-card-label {
-            border-color: #0d9488;
-            background: #f0fdfa;
-            color: #0f766e;
-            font-weight: 700;
-        }
-
-        /* Upload Area */
-        .upload-dropzone {
-            border: 2px dashed #cbd5e1;
-            border-radius: 14px;
-            padding: 18px 14px;
-            text-align: center;
-            background: #ffffff;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .upload-dropzone:hover {
-            border-color: #0d9488;
-            background: #f0fdfa;
-        }
-
-        .upload-dropzone.has-file {
-            border-color: #10b981;
-            background: #ecfdf5;
-        }
-
-        .upload-preview-img {
-            max-height: 140px;
-            max-width: 100%;
-            border-radius: 8px;
-            margin: 0 auto 8px;
-            display: block;
-            object-fit: contain;
-            border: 1px solid #e2e8f0;
-        }
-
-        /* Submit Button */
-        .btn-submit-finder {
-            width: 100%;
-            padding: 15px 24px;
-            background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-            color: #ffffff;
-            border: none;
-            border-radius: 14px;
-            font-size: 16px;
-            font-weight: 800;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            box-shadow: 0 6px 20px rgba(13, 148, 136, 0.35);
-            transition: all 0.25s ease;
-        }
-
-        .btn-submit-finder:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(13, 148, 136, 0.45);
-        }
-
-        .btn-submit-finder:disabled {
-            opacity: 0.7;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        /* Modal Overlay */
-        .modal-overlay {
+        .finder-modal-overlay {
             position: fixed;
             inset: 0;
             z-index: 9999;
@@ -502,593 +61,689 @@
             justify-content: center;
             padding: 20px;
         }
-
-        .modal-box {
+        .finder-modal-box {
             background: #ffffff;
-            border-radius: 24px;
-            max-width: 460px;
+            border-radius: 18px;
+            max-width: 380px;
             width: 100%;
-            padding: 32px 28px;
+            padding: 22px 18px;
             text-align: center;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-            animation: modalZoom 0.25s ease-out;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+        
+        /* ═══════════════════════════════════════════════════════════ */
+        /* ULTRA-CLEAN APP-LIKE MOBILE FORM STYLES                     */
+        /* ═══════════════════════════════════════════════════════════ */
+        .clean-form-card {
+            max-width: 580px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 24px 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+        }
+        @media (max-width: 500px) {
+            .clean-form-card { padding: 18px 14px; border-radius: 16px; }
         }
 
-        @keyframes modalZoom {
-            from { opacity: 0; transform: scale(0.92); }
-            to { opacity: 1; transform: scale(1); }
+        .c-group { margin-bottom: 14px; }
+        .c-label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 5px;
         }
+        .c-sub { font-size: 11px; color: #64748b; font-weight: normal; }
+        .req { color: #ef4444; }
+
+        .c-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 13.5px;
+            color: #0f172a;
+            background: #ffffff;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+        }
+        .c-input:focus {
+            outline: none;
+            border-color: #0d9488;
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+        }
+
+        /* Quick Pills Row */
+        .quick-pills-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+        .q-pill {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #475569;
+            background: #f1f5f9;
+            padding: 4px 9px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+        .q-pill:hover, .q-pill.active {
+            background: #0d9488;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Main Chips Flex */
+        .main-chips-flex {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .m-chip {
+            padding: 7px 11px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+        .m-chip:hover { border-color: #99f6e4; background: #f0fdfa; }
+        .m-chip.active {
+            background: #0d9488;
+            border-color: #0d9488;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Subareas Panel */
+        .sub-panel {
+            margin-top: 10px;
+            padding: 12px;
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            border-radius: 12px;
+        }
+        .sub-panel-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f766e;
+            margin-bottom: 8px;
+        }
+        .c-badge {
+            background: #0d9488;
+            color: #ffffff;
+            font-size: 10px;
+            padding: 2px 7px;
+            border-radius: 10px;
+        }
+        .s-group {
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #ccfbf1;
+        }
+        .s-group:last-child { margin-bottom: 0; padding-bottom: 0; border: none; }
+        .s-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #0f766e;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .s-toggle-btn {
+            font-size: 10px;
+            background: #ffffff;
+            border: 1px solid #99f6e4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #0d9488;
+            cursor: pointer;
+        }
+        .s-pills-flex { display: flex; flex-wrap: wrap; gap: 5px; }
+        .s-pill {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            background: #ffffff;
+            border: 1px solid #ccfbf1;
+            color: #1e293b;
+            cursor: pointer;
+            transition: all 0.12s ease;
+        }
+        .s-pill.active {
+            background: #0d9488;
+            color: #ffffff;
+            border-color: #0d9488;
+            font-weight: 700;
+        }
+        .c-summary {
+            font-size: 11px;
+            color: #0f766e;
+            margin-top: 8px;
+            background: #ffffff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #ccfbf1;
+        }
+
+        /* Tap Chips Row */
+        .tap-chips-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .t-chip {
+            padding: 7px 12px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+        .t-chip:hover { border-color: #0d9488; }
+        .t-chip.active {
+            background: #0d9488;
+            border-color: #0d9488;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Upload Grid */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .u-card {
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .u-card:hover { border-color: #0d9488; background: #f0fdfa; }
+        .u-card.has-file { border-color: #10b981; background: #ecfdf5; }
+        .u-title { font-size: 11.5px; font-weight: 700; color: #0f172a; margin-top: 3px; }
+        .u-sub { font-size: 10px; color: #64748b; }
+        .u-preview { max-height: 90px; max-width: 100%; border-radius: 6px; margin: 0 auto 4px; display: block; }
+        .u-done { font-size: 10px; color: #10b981; font-weight: 700; }
+
+        .c-checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12px;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+        }
+        .c-checkbox-item input { accent-color: #0d9488; width: 16px; height: 16px; }
+
+        .c-submit-btn {
+            width: 100%;
+            padding: 13px 18px;
+            background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 4px 14px rgba(13, 148, 136, 0.3);
+            transition: all 0.2s ease;
+        }
+        .c-submit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(13, 148, 136, 0.4);
+        }
+        .c-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
     </style>
 </head>
 <body>
-
     <div class="container">
-        <!-- Top Navigation -->
-        <header class="top-navbar">
-            <a href="/" class="brand-logo-area">
-                <div class="brand-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                        <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="brand-title">BasaBondhu (বাসাবন্ধু)</h1>
-                    <span class="brand-sub">ফিল্ড এজেন্ট রেজিস্ট্রেশন পোর্টাল</span>
-                </div>
+        <div class="top-nav">
+            <a href="/" class="brand-link">
+                <span style="font-size: 20px;">🏠</span>
+                <span>BasaBondhu (বাসাবন্ধু)</span>
             </a>
-            <a href="/" class="back-link">
-                <span>←</span>
-                <span>মূল ওয়েবসাইটে ফিরে যান</span>
-            </a>
-        </header>
-
-        <!-- Header -->
-        <div class="page-header">
-            <div class="hero-badge">
-                <span>💼</span> পার্ট-টাইম ইনকামের সুযোগ • ঢাকা শহর
+            <a href="/" class="back-btn">← হোমপেজ</a>
+        </div>
+        
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- FIELD AGENT RECRUITMENT (ULTRA CLEAN & MOBILE OPTIMIZED)    -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <section id="house-finder" class="finder-section">
+        <div class="container">
+            <div style="text-align: center; margin-bottom: 22px;">
+                <span class="hero-badge" style="margin-bottom: 6px;">💼 পার্ট-টাইম কাজ • ঢাকা</span>
+                <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">BasaBondhu-তে পার্ট-টাইম কাজ</h2>
+                <p style="font-size: 13px; color: #64748b;">বাসা-ভাড়ার তথ্য ও ভিডিও শেয়ার করে আয় করুন। তথ্যগুলো দিন:</p>
             </div>
-            <h2 class="page-title">BasaBondhu-তে কাজ করতে রেজিস্ট্রেশন করুন</h2>
-            <p class="page-subtitle">
-                নিচের তথ্যগুলো সঠিকভাবে পূরণ করুন, আমাদের টিম খুব শীঘ্রই আপনার সাথে যোগাযোগ করবে।
-            </p>
-        </div>
 
-        <div class="finder-card">
-            <form id="finderForm" onsubmit="handleFormSubmit(event)">
-                
-                <!-- STEP 1: Personal & Contact Information -->
-                <div class="step-box">
-                    <div class="step-header">
-                        <span class="step-badge">১</span>
-                        <h3>ব্যক্তিগত ও যোগাযোগের তথ্য</h3>
+            <div class="clean-form-card">
+                <form id="finderForm" onsubmit="handleFormSubmit(event)">
+                    
+                    <!-- ১. নাম ও মোবাইল -->
+                    <div class="c-group">
+                        <label class="c-label">আপনার পূর্ণ নাম <span class="req">*</span></label>
+                        <input type="text" id="fullName" name="fullName" required placeholder="এনআইডি অনুযায়ী নাম" class="c-input">
                     </div>
 
-                    <div class="form-row">
-                        <div class="field-group">
-                            <label class="field-label" for="fullName">
-                                পূর্ণ নাম (Full Name) <span style="color: #ef4444;">*</span>
-                            </label>
-                            <input type="text" id="fullName" name="fullName" required 
-                                placeholder="আপনার এনআইডি কার্ড অনুযায়ী নাম লিখুন" 
-                                class="field-input">
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label" for="phoneNumber">
-                                মোবাইল নম্বর (WhatsApp থাকলে ভালো) <span style="color: #ef4444;">*</span>
-                            </label>
-                            <input type="tel" id="phoneNumber" name="phoneNumber" required maxlength="11"
-                                placeholder="01XXXXXXXXX" 
-                                class="field-input" style="font-family: monospace; letter-spacing: 0.5px;">
-                            <span id="phoneNotice" style="font-size: 11px; color: #64748b; margin-top: 4px; display: block;">১১ ডিজিটের বাংলাদেশি নম্বর (যেমন: 017XXXXXXXX)</span>
-                        </div>
+                    <div class="c-group">
+                        <label class="c-label">মোবাইল নম্বর (WhatsApp) <span class="req">*</span></label>
+                        <input type="tel" id="phoneNumber" name="phoneNumber" required maxlength="11" placeholder="01XXXXXXXXX" class="c-input font-mono">
                     </div>
 
-                    <div class="field-group" style="margin-top: 14px;">
-                        <label class="field-label" for="currentArea">
-                            বর্তমানে ঢাকার কোন এলাকায় থাকেন? <span style="color: #ef4444;">*</span>
-                        </label>
-                        <select id="currentArea" name="currentArea" required class="field-select">
-                                <option value="" disabled selected>আপনার বর্তমান এলাকা নির্বাচন করুন</option>
-                                <option value="মিরপুর">মিরপুর (Mirpur)</option>
-                                <option value="মহাখালী ও বনানী">মহাখালী ও বনানী (Mohakhali & Banani)</option>
-                                <option value="উত্তরা">উত্তরা (Uttara)</option>
-                                <option value="ধানমন্ডি">ধানমন্ডি (Dhanmondi)</option>
-                                <option value="মোহাম্মদপুর">মোহাম্মদপুর (Mohammadpur)</option>
-                                <option value="গুলশান ও নিকেতন">গুলশান ও নিকেতন (Gulshan & Niketan)</option>
-                                <option value="বাড্ডা ও আফতাবনগর">বাড্ডা ও আফতাবনগর (Badda & Aftabnagar)</option>
-                                <option value="রামপুরা ও বনশ্রী">রামপুরা ও বনশ্রী (Rampura & Banasree)</option>
-                                <option value="বসুন্ধরা ও ভাটারা">বসুন্ধরা ও ভাটারা (Bashundhara & Bhatara)</option>
-                                <option value="ফার্মগেট ও তেজগাঁও">ফার্মগেট ও তেজগাঁও (Farmgate & Tejgaon)</option>
-                                <option value="মালিবাগ ও মগবাজার">মালিবাগ ও মগবাজার (Malibagh & Moghbazar)</option>
-                                <option value="আজিমপুর ও এলিফ্যান্ট রোড">আজিমপুর ও এলিফ্যান্ট রোড (Azimpur & Elephant Road)</option>
-                                <option value="খিলগাঁও ও বাসাবো">খিলগাঁও ও বাসাবো (Khilgaon & Basabo)</option>
-                                <option value="খিলক্ষেত ও নিকুঞ্জ">খিলক্ষেত ও নিকুঞ্জ (Khilkhet & Nikunja)</option>
-                                <option value="ক্যান্টনমেন্ট ও ইসিবি">ক্যান্টনমেন্ট ও ইসিবি (Cantonment & ECB)</option>
-                                <option value="কল্যাণপুর ও গাবতলী">কল্যাণপুর ও গাবতলী (Kallyanpur & Gabtoli)</option>
-                                <option value="মতিঝিল ও পল্টন">মতিঝিল ও পল্টন (Motijheel & Paltan)</option>
-                                <option value="যাত্রাবাড়ী ও সায়েদাবাদ">যাত্রাবাড়ী ও সায়েদাবাদ (Jatrabari & Sayedabad)</option>
-                                <option value="পুরান ঢাকা">পুরান ঢাকা (Old Dhaka)</option>
-                                <option value="কেরানীগঞ্জ ও কামরাঙ্গীরচর">কেরানীগঞ্জ ও কামরাঙ্গীরচর (Keraniganj & Kamrangirchar)</option>
-                                <option value="অন্যান্য এলাকা">অন্যান্য এলাকা (Other Area)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- STEP 2: Interactive Location & Sub-locations Selection -->
-                <div class="step-box">
-                    <div class="step-header">
-                        <span class="step-badge">২</span>
-                        <div>
-                            <h3>কোন কোন এলাকায় কাজ করতে পারবেন?</h3>
-                            <p style="font-size: 12px; color: #64748b; margin-top: 2px;">প্রথমে এক বা একাধিক মূল এলাকা নির্বাচন করুন, এরপর পছন্দের সাব-লোকেশনগুলো সিলেক্ট করুন</p>
-                        </div>
-                    </div>
-
-                    <!-- Main Areas Multi-Select Grid -->
-                    <div class="field-group">
-                        <label class="field-label">১. মূল এলাকা নির্বাচন করুন (একাধিক সিলেক্ট করতে পারেন):</label>
-                        <div id="mainAreasContainer" class="main-areas-grid">
-                            <!-- Populated dynamically by JS -->
-                        </div>
-                    </div>
-
-                    <!-- Dynamic Sub-Areas Panel -->
-                    <div id="subAreasPanel" class="subareas-panel" style="display: none;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                            <label class="field-label" style="color: #0f766e; margin-bottom: 0;">
-                                ২. নির্দিষ্ট সাব-লোকেশন নির্বাচন করুন (যেখানে যেখানে আপনি সহজে যেতে পারবেন):
-                            </label>
-                            <span id="selectedCountBadge" style="font-size: 11px; background: #0d9488; color: #ffffff; padding: 2px 8px; border-radius: 12px; font-weight: 700;">০টি নির্বাচিত</span>
-                        </div>
-
-                        <div id="subAreasGroupsContainer">
-                            <!-- Dynamic groups of subareas generated by JS -->
-                        </div>
-
-                        <div class="selected-summary-box">
-                            <span id="summaryText">কোনো সাব-লোকেশন সিলেক্ট করা হয়নি</span>
-                        </div>
-                    </div>
-
-                    <!-- Specific Road or Block Note -->
-                    <div class="field-group" style="margin-top: 16px;">
-                        <label class="field-label" for="customRoadInput">নির্দিষ্ট কোনো রোড, ব্লক বা গলি থাকলে লিখুন (ঐচ্ছিক):</label>
-                        <input type="text" id="customRoadInput" placeholder="যেমন: ৫ নং রোড, ব্লক-ডি, ইব্রাহিমপুর" class="field-input" oninput="updateLocationPayload()">
-                    </div>
-
-                    <!-- Hidden Field for Submission Payload -->
-                    <input type="hidden" id="preferredWorkingAreas" name="preferredWorkingAreas" value="">
-                </div>
-
-                <!-- STEP 3: Profession & Availability -->
-                <div class="step-box">
-                    <div class="step-header">
-                        <span class="step-badge">৩</span>
-                        <h3>পেশা ও কাজের সময়সীমা</h3>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="field-group">
-                            <label class="field-label" for="profession">
-                                বর্তমান পেশা (Current Profession) <span style="color: #ef4444;">*</span>
-                            </label>
-                            <select id="profession" name="profession" required class="field-select">
-                                <option value="" disabled selected>আপনার পেশা নির্বাচন করুন</option>
-                                <option value="ছাত্র/ছাত্রী (Student)">ছাত্র/ছাত্রী (Student)</option>
-                                <option value="চাকরিজীবী (Job Holder)">চাকরিজীবী (Job Holder)</option>
-                                <option value="ব্যবসায়ী (Businessman)">ব্যবসায়ী (Businessman)</option>
-                                <option value="ফ্রিল্যান্সার / অন্যান্য (Other)">ফ্রিল্যান্সার / অন্যান্য (Other)</option>
-                            </select>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label" for="dailyHours">
-                                প্রতিদিন কত ঘণ্টা সময় দিতে পারবেন? <span style="color: #ef4444;">*</span>
-                            </label>
-                            <select id="dailyHours" name="dailyHours" required class="field-select">
-                                <option value="" disabled selected>সময়সীমা নির্বাচন করুন</option>
-                                <option value="১-২ ঘণ্টা">১-২ ঘণ্টা (পার্ট-টাইম)</option>
-                                <option value="২-৪ ঘণ্টা">২-৪ ঘণ্টা (সাধারণ)</option>
-                                <option value="৪+ ঘণ্টা">৪+ ঘণ্টা (ফুল-টাইম ফোকাস)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="field-group" style="margin-top: 14px;">
-                        <label class="field-label">সপ্তাহে কতদিন কাজ করতে পারবেন? <span style="color: #ef4444;">*</span></label>
-                        <div class="choice-cards-grid">
-                            <div class="choice-card-item">
-                                <input type="radio" id="wd1" name="workingDays" value="২-৩ দিন" checked required>
-                                <label for="wd1" class="choice-card-label">
-                                    <span>২-৩ দিন</span>
-                                    <span style="font-size: 11px; color: #0d9488;">✓</span>
-                                </label>
-                            </div>
-                            <div class="choice-card-item">
-                                <input type="radio" id="wd2" name="workingDays" value="৪-৫ দিন">
-                                <label for="wd2" class="choice-card-label">
-                                    <span>৪-৫ দিন</span>
-                                    <span style="font-size: 11px; color: #0d9488;">✓</span>
-                                </label>
-                            </div>
-                            <div class="choice-card-item">
-                                <input type="radio" id="wd3" name="workingDays" value="প্রতিদিন (৭ দিন)">
-                                <label for="wd3" class="choice-card-label">
-                                    <span>প্রতিদিন (৭ দিন)</span>
-                                    <span style="font-size: 11px; color: #0d9488;">✓</span>
-                                </label>
-                            </div>
-                            <div class="choice-card-item">
-                                <input type="radio" id="wd4" name="workingDays" value="শুধুমাত্র ছুটির দিনে (শুক্র-শনি)">
-                                <label for="wd4" class="choice-card-label">
-                                    <span>ছুটির দিনে (শুক্র-শনি)</span>
-                                    <span style="font-size: 11px; color: #0d9488;">✓</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- STEP 4: Verification & Device Check -->
-                <div class="step-box">
-                    <div class="step-header">
-                        <span class="step-badge">৪</span>
-                        <h3>ভেরিফিকেশন ও NID কার্ড আপলোড</h3>
-                    </div>
-
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 18px; display: flex; align-items: flex-start; gap: 10px;">
-                        <input type="checkbox" id="hasSmartphoneAndInternet" name="hasSmartphoneAndInternet" value="true" checked required 
-                            style="width: 18px; height: 18px; accent-color: #0d9488; margin-top: 2px;">
-                        <label for="hasSmartphoneAndInternet" style="font-size: 13px; font-weight: 600; color: #334155; cursor: pointer; line-height: 1.5;">
-                            আমার একটি সচল স্মার্টফোন এবং ভালো ইন্টারনেট সংযোগ আছে (বাসার ভেতরের ছবি ও ভিডিও করার জন্য)। <span style="color: #ef4444;">*</span>
-                        </label>
-                    </div>
-
-                    <div class="field-group">
-                        <label class="field-label">NID কার্ডের ছবি (সামনের ও পেছনের অংশ) <span style="color: #ef4444;">*</span></label>
+                    <!-- ২. বর্তমানে ঢাকার কোন এলাকায় থাকেন? -->
+                    <div class="c-group">
+                        <label class="c-label">বর্তমানে ঢাকার কোন এলাকায় থাকেন? <span class="req">*</span></label>
+                        <input type="text" id="currentArea" name="currentArea" required list="currentAreaList" 
+                            placeholder="এলাকার নাম লিখুন বা ট্যাপ করুন (যেমন: মহাখালী)..." class="c-input" autocomplete="off">
                         
-                        <div class="form-row">
-                            <!-- Front Side -->
-                            <div class="upload-dropzone" id="dropzoneFront" onclick="document.getElementById('nidFront').click()">
-                                <input type="file" id="nidFront" name="nidFront" accept="image/*,.pdf" style="display: none;" 
-                                    onchange="previewImage(this, 'previewFrontImg', 'dropzoneFront', 'frontText')">
-                                <div id="frontText">
-                                    <div style="font-size: 26px; margin-bottom: 6px;">📷</div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0f172a;">সামনের অংশ (Front)</div>
-                                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">ছবি সিলেক্ট করতে ক্লিক করুন</div>
-                                </div>
-                                <div id="previewFrontImg" style="display: none;">
-                                    <img src="" alt="NID Front" class="upload-preview-img">
-                                    <span style="font-size: 11px; color: #0d9488; font-weight: 700;">✓ ছবি নির্বাচন হয়েছে (বদল করতে ক্লিক করুন)</span>
-                                </div>
-                            </div>
+                        <datalist id="currentAreaList">
+                            <option value="মহাখালী">
+                            <option value="বনানী">
+                            <option value="মিরপুর">
+                            <option value="উত্তরা">
+                            <option value="ধানমন্ডি">
+                            <option value="মোহাম্মদপুর">
+                            <option value="গুলশান">
+                            <option value="বাড্ডা">
+                            <option value="আফতাবনগর">
+                            <option value="রামপুরা">
+                            <option value="বনশ্রী">
+                            <option value="বসুন্ধরা">
+                            <option value="ভাটারা">
+                            <option value="ফার্মগেট">
+                            <option value="তেজগাঁও">
+                            <option value="মালিবাগ">
+                            <option value="মগবাজার">
+                            <option value="আজিমপুর">
+                            <option value="এলিফ্যান্ট রোড">
+                            <option value="খিলক্ষেত">
+                            <option value="নিকুঞ্জ">
+                            <option value="ক্যান্টনমেন্ট">
+                            <option value="কল্যাণপুর">
+                            <option value="গাবতলী">
+                            <option value="মতিঝিল">
+                            <option value="খিলগাঁও">
+                            <option value="যাত্রাবাড়ী">
+                            <option value="পুরান ঢাকা">
+                        </datalist>
 
-                            <!-- Back Side -->
-                            <div class="upload-dropzone" id="dropzoneBack" onclick="document.getElementById('nidBack').click()">
-                                <input type="file" id="nidBack" name="nidBack" accept="image/*,.pdf" style="display: none;" 
-                                    onchange="previewImage(this, 'previewBackImg', 'dropzoneBack', 'backText')">
-                                <div id="backText">
-                                    <div style="font-size: 26px; margin-bottom: 6px;">📷</div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #0f172a;">পেছনের অংশ (Back)</div>
-                                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">ছবি সিলেক্ট করতে ক্লিক করুন</div>
-                                </div>
-                                <div id="previewBackImg" style="display: none;">
-                                    <img src="" alt="NID Back" class="upload-preview-img">
-                                    <span style="font-size: 11px; color: #0d9488; font-weight: 700;">✓ ছবি নির্বাচন হয়েছে (বদল করতে ক্লিক করুন)</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <p style="font-size: 11.5px; color: #64748b; margin-top: 10px; display: flex; align-items: center; gap: 6px;">
-                            <span>🔒</span> আপনার পরিচয়পত্র সম্পূর্ণ সুরক্ষিত এবং শুধুমাত্র ভেরিফিকেশনের কাজে ব্যবহার করা হবে।
-                        </p>
-                    </div>
-                </div>
-
-                <!-- STEP 5: Payment Method & Agreement -->
-                <div class="step-box">
-                    <div class="step-header">
-                        <span class="step-badge">৫</span>
-                        <h3>পেমেন্ট গ্রহণ ও শর্তাবলী</h3>
-                    </div>
-
-                    <div class="field-group">
-                        <label class="field-label">পেমেন্ট নেওয়ার মাধ্যম (Payment Method) <span style="color: #ef4444;">*</span></label>
-                        <div class="choice-cards-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 12px;">
-                            <div class="choice-card-item">
-                                <input type="radio" id="payBkash" name="paymentMethod" value="bKash" checked required onchange="togglePaymentNumberUI()">
-                                <label for="payBkash" class="choice-card-label">
-                                    <span style="font-weight: 800; color: #d946ef;">bKash (বিকাশ)</span>
-                                    <span>✓</span>
-                                </label>
-                            </div>
-                            <div class="choice-card-item">
-                                <input type="radio" id="payNagad" name="paymentMethod" value="Nagad" onchange="togglePaymentNumberUI()">
-                                <label for="payNagad" class="choice-card-label">
-                                    <span style="font-weight: 800; color: #ea580c;">Nagad (নগদ)</span>
-                                    <span>✓</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom: 12px;">
-                            <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #334155; cursor: pointer;">
-                                <input type="checkbox" id="samePhoneCheckbox" checked onchange="togglePaymentNumberUI()" 
-                                    style="accent-color: #0d9488; width: 16px; height: 16px;">
-                                <span>উপরের মোবাইল নম্বরটিই আমার বিকাশ / নগদ নম্বর</span>
-                            </label>
-                        </div>
-
-                        <div id="customPaymentContainer" style="display: none;">
-                            <label class="field-label" for="paymentNumber">বিকাশ / নগদ পার্সোনাল নম্বর:</label>
-                            <input type="tel" id="paymentNumber" name="paymentNumber" placeholder="01XXXXXXXXX" 
-                                class="field-input" style="font-family: monospace;">
+                        <!-- Quick Select Pills -->
+                        <div class="quick-pills-row">
+                            <span class="q-pill" onclick="selectCurrentArea('মহাখালী', this)">মহাখালী</span>
+                            <span class="q-pill" onclick="selectCurrentArea('বনানী', this)">বনানী</span>
+                            <span class="q-pill" onclick="selectCurrentArea('মিরপুর', this)">মিরপুর</span>
+                            <span class="q-pill" onclick="selectCurrentArea('উত্তরা', this)">উত্তরা</span>
+                            <span class="q-pill" onclick="selectCurrentArea('ধানমন্ডি', this)">ধানমন্ডি</span>
+                            <span class="q-pill" onclick="selectCurrentArea('মোহাম্মদপুর', this)">মোহাম্মদপুর</span>
+                            <span class="q-pill" onclick="selectCurrentArea('গুলশান', this)">গুলশান</span>
+                            <span class="q-pill" onclick="selectCurrentArea('বাড্ডা', this)">বাড্ডা</span>
+                            <span class="q-pill" onclick="selectCurrentArea('বনশ্রী', this)">বনশ্রী</span>
+                            <span class="q-pill" onclick="selectCurrentArea('বসুন্ধরা', this)">বসুন্ধরা</span>
+                            <span class="q-pill" onclick="selectCurrentArea('ফার্মগেট', this)">ফার্মগেট</span>
+                            <span class="q-pill" onclick="selectCurrentArea('খিলক্ষেত', this)">খিলক্ষেত</span>
                         </div>
                     </div>
 
-                    <!-- Agreement Checkbox -->
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-top: 14px;">
-                        <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; color: #334155; cursor: pointer; line-height: 1.5;">
-                            <input type="checkbox" id="termsAccepted" name="termsAccepted" value="true" required 
-                                style="accent-color: #0d9488; width: 18px; height: 18px; margin-top: 2px;">
-                            <span>আমি <strong>BasaBondhu (বাসাবন্ধু)</strong>-এর নিয়মনীতি মেনে সততার সাথে কাজ করতে আগ্রহী এবং প্রদত্ত সকল তথ্য সঠিক ও সত্য। <span style="color: #ef4444;">*</span></span>
+                    <!-- ৩. কোন কোন এলাকায় কাজ করতে পারবেন? -->
+                    <div class="c-group" style="padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                        <label class="c-label">কোন কোন এলাকায় কাজ করতে পারবেন? <span class="c-sub">(একাধিক সিলেক্ট করুন)</span></label>
+                        <div id="mainAreasContainer" class="main-chips-flex">
+                            <!-- Injected by JS -->
+                        </div>
+
+                        <!-- Dynamic Subarea Selector -->
+                        <div id="subAreasPanel" class="sub-panel" style="display: none;">
+                            <div class="sub-panel-top">
+                                <span>সাব-লোকেশন নির্বাচন করুন:</span>
+                                <span id="selectedCountBadge" class="c-badge">০টি সিলেক্টেড</span>
+                            </div>
+                            <div id="subAreasGroupsContainer"></div>
+                            <div id="summaryText" class="c-summary"></div>
+                        </div>
+
+                        <input type="text" id="customRoadInput" placeholder="নির্দিষ্ট কোনো রোড বা গলি থাকলে লিখুন (ঐচ্ছিক)" class="c-input" style="margin-top: 8px;" oninput="updateLocationPayload()">
+                        <input type="hidden" id="preferredWorkingAreas" name="preferredWorkingAreas" value="">
+                    </div>
+
+                    <!-- ৪. পেশা ও সময় -->
+                    <div class="c-group" style="padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                        <label class="c-label">আপনার পেশা <span class="req">*</span></label>
+                        <div class="tap-chips-row" id="professionRow">
+                            <span class="t-chip active" onclick="setChipValue('profession', 'ছাত্র/ছাত্রী (Student)', this)">ছাত্র/ছাত্রী</span>
+                            <span class="t-chip" onclick="setChipValue('profession', 'চাকরিজীবী (Job Holder)', this)">চাকরিজীবী</span>
+                            <span class="t-chip" onclick="setChipValue('profession', 'ব্যবসায়ী (Businessman)', this)">ব্যবসায়ী</span>
+                            <span class="t-chip" onclick="setChipValue('profession', 'ফ্রিল্যান্সার / অন্যান্য (Other)', this)">অন্যান্য</span>
+                        </div>
+                        <input type="hidden" id="profession" name="profession" value="ছাত্র/ছাত্রী (Student)">
+                    </div>
+
+                    <div class="c-group">
+                        <label class="c-label">সপ্তাহে কতদিন সময় দিতে পারবেন? <span class="req">*</span></label>
+                        <div class="tap-chips-row" id="daysRow">
+                            <span class="t-chip active" onclick="setChipValue('workingDays', '২-৩ দিন', this)">২-৩ দিন</span>
+                            <span class="t-chip" onclick="setChipValue('workingDays', '৪-৫ দিন', this)">৪-৫ দিন</span>
+                            <span class="t-chip" onclick="setChipValue('workingDays', 'প্রতিদিন (৭ দিন)', this)">প্রতিদিন</span>
+                            <span class="t-chip" onclick="setChipValue('workingDays', 'শুধুমাত্র ছুটির দিনে (শুক্র-শনি)', this)">ছুটির দিন</span>
+                        </div>
+                        <input type="hidden" id="workingDays" name="workingDays" value="২-৩ দিন">
+                    </div>
+
+                    <div class="c-group">
+                        <label class="c-label">প্রতিদিন কত ঘণ্টা? <span class="req">*</span></label>
+                        <div class="tap-chips-row" id="hoursRow">
+                            <span class="t-chip active" onclick="setChipValue('dailyHours', '১-২ ঘণ্টা', this)">১-২ ঘণ্টা</span>
+                            <span class="t-chip" onclick="setChipValue('dailyHours', '২-৪ ঘণ্টা', this)">২-৪ ঘণ্টা</span>
+                            <span class="t-chip" onclick="setChipValue('dailyHours', '৪+ ঘণ্টা', this)">৪+ ঘণ্টা</span>
+                        </div>
+                        <input type="hidden" id="dailyHours" name="dailyHours" value="১-২ ঘণ্টা">
+                    </div>
+
+                    <!-- ৫. স্মার্টফোন ও NID কার্ড ছবি -->
+                    <div class="c-group" style="padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                        <label class="c-checkbox-item">
+                            <input type="checkbox" id="hasSmartphoneAndInternet" name="hasSmartphoneAndInternet" value="true" checked required>
+                            <span>স্মার্টফোন ও ইন্টারনেট সংযোগ আছে (ছবি ও ভিডিও করার জন্য) <span class="req">*</span></span>
                         </label>
                     </div>
-                </div>
 
-                <!-- Submit CTA Button -->
-                <button type="submit" id="submitFinderBtn" class="btn-submit-finder">
-                    <span id="submitBtnText">আবেদন জমা দিন (Submit Application)</span>
-                    <span id="submitBtnSpinner" style="display: none;">⏳ অপেক্ষা করুন...</span>
-                </button>
-            </form>
+                    <div class="c-group">
+                        <label class="c-label">NID কার্ডের ছবি আপলোড করুন <span class="req">*</span></label>
+                        <div class="upload-grid">
+                            <!-- Front -->
+                            <div class="u-card" id="uCardFront" onclick="document.getElementById('nidFront').click()">
+                                <input type="file" id="nidFront" name="nidFront" accept="image/*,.pdf" style="display: none;" onchange="previewCardImg(this, 'frontImg', 'frontEmpty', 'uCardFront')">
+                                <div id="frontEmpty">
+                                    <div style="font-size: 18px;">📷</div>
+                                    <div class="u-title">সামনের ছবি</div>
+                                    <div class="u-sub">সিলেক্ট করুন</div>
+                                </div>
+                                <div id="frontImg" style="display: none;">
+                                    <img src="" class="u-preview">
+                                    <span class="u-done">✓ আপলোড হয়েছে</span>
+                                </div>
+                            </div>
+
+                            <!-- Back -->
+                            <div class="u-card" id="uCardBack" onclick="document.getElementById('nidBack').click()">
+                                <input type="file" id="nidBack" name="nidBack" accept="image/*,.pdf" style="display: none;" onchange="previewCardImg(this, 'backImg', 'backEmpty', 'uCardBack')">
+                                <div id="backEmpty">
+                                    <div style="font-size: 18px;">📷</div>
+                                    <div class="u-title">পেছনের ছবি</div>
+                                    <div class="u-sub">সিলেক্ট করুন</div>
+                                </div>
+                                <div id="backImg" style="display: none;">
+                                    <img src="" class="u-preview">
+                                    <span class="u-done">✓ আপলোড হয়েছে</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ৬. পেমেন্ট ও সাবমিট -->
+                    <div class="c-group" style="padding-top: 8px; border-top: 1px solid #f1f5f9;">
+                        <label class="c-label">পেমেন্ট মেথড <span class="req">*</span></label>
+                        <div class="tap-chips-row" style="margin-bottom: 8px;">
+                            <span class="t-chip active" id="payChipBkash" onclick="setPaymentMethod('bKash')">bKash (বিকাশ)</span>
+                            <span class="t-chip" id="payChipNagad" onclick="setPaymentMethod('Nagad')">Nagad (নগদ)</span>
+                        </div>
+                        <input type="hidden" id="paymentMethod" name="paymentMethod" value="bKash">
+
+                        <label class="c-checkbox-item" style="margin-bottom: 6px;">
+                            <input type="checkbox" id="samePhoneCheckbox" checked onchange="toggleCustomPayInput()">
+                            <span>আমার মোবাইল নম্বরটিই বিকাশ/নগদ নম্বর</span>
+                        </label>
+
+                        <div id="customPayBox" style="display: none; margin-top: 6px;">
+                            <input type="tel" id="paymentNumber" name="paymentNumber" placeholder="বিকাশ/নগদ নম্বর (01XXXXXXXXX)" class="c-input font-mono">
+                        </div>
+                    </div>
+
+                    <div class="c-group">
+                        <label class="c-checkbox-item">
+                            <input type="checkbox" id="termsAccepted" name="termsAccepted" value="true" checked required>
+                            <span>আমি নিয়মানুযায়ী কাজ করতে আগ্রহী এবং প্রদত্ত তথ্য সঠিক। <span class="req">*</span></span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="submitFinderBtn" class="c-submit-btn">
+                        <span id="submitBtnText">আবেদন জমা দিন</span>
+                        <span id="submitBtnSpinner" style="display: none;">অপেক্ষা করুন...</span>
+                    </button>
+                </form>
+            </div>
         </div>
-    </div>
+    </section>
 
     <!-- Success Modal -->
-    <div id="finderSuccessModal" class="modal-overlay" style="display: none;">
-        <div class="modal-box">
-            <div style="width: 64px; height: 64px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 16px;">
-                ✓
-            </div>
-            <h3 style="font-size: 20px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">আবেদন সফলভাবে গৃহীত হয়েছে!</h3>
-            <p style="font-size: 14px; color: #475569; line-height: 1.6; margin-bottom: 24px;">
-                ধন্যবাদ! আপনার আবেদনটি সফলভাবে জমা হয়েছে। আমাদের ভেরিফিকেশন টিম খুব শীঘ্রই আপনার মোবাইল নম্বরে যোগাযোগ করে কাজের প্রক্রিয়া বুঝিয়ে দেবে।
+    <div id="finderSuccessModal" class="finder-modal-overlay" style="display: none;">
+        <div class="finder-modal-box">
+            <div style="width: 50px; height: 50px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 10px;">✓</div>
+            <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">আবেদন সফলভাবে গৃহীত হয়েছে!</h3>
+            <p style="font-size: 13px; color: #475569; margin-bottom: 16px;">
+                ধন্যবাদ! আমাদের টিম শীঘ্রই আপনার নম্বরে কল করে কাজের বিস্তারিত জানিয়ে দেবে।
             </p>
-            <button onclick="closeSuccessModal()" class="btn-submit-finder" style="width: 100%; justify-content: center; padding: 12px 20px;">
-                ঠিক আছে, ধন্যবাদ
+            <button onclick="closeSuccessModal()" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px 14px; font-size: 13.5px;">
+                ঠিক আছে
             </button>
         </div>
     </div>
 
+    </div>
+    
+    <!-- Clean Minimal Field Agent Script -->
     <script>
     const DHAKA_LOCATIONS = {
-        "মিরপুর": [
-                "মিরপুর ১",
-                "মিরপুর ২",
-                "মিরপুর ৬",
-                "মিরপুর ৭",
-                "মিরপুর ১০",
-                "মিরপুর ১১",
-                "মিরপুর ১১.৫",
-                "মিরপুর ১২",
-                "মিরপুর ১৩",
-                "মিরপুর ১৪",
-                "কাজীপাড়া",
-                "শেওড়াপাড়া",
-                "পল্লবী",
-                "রূপনগর",
-                "পাইকপাড়া",
-                "পীরেরবাগ",
-                "সেনপাড়া পর্বতা",
-                "মনিপুর",
-                "মিরপুর ডিওএইচএস"
-        ],
-        "মহাখালী ও বনানী": [
-                "মহাখালী ওয়্যারলেস",
-                "মহাখালী টিবি গেট",
-                "আমতলী",
-                "মহাখালী ডিওএইচএস",
-                "বনানী (ব্লক এ-এফ)",
-                "বনানী ১১ নং রোড",
-                "চেয়ারম্যান বাড়ি",
-                "কাকলী",
-                "রসুলবাগ"
-        ],
-        "উত্তরা": [
-                "সেক্টর ১-৫",
-                "সেক্টর ৬-৯",
-                "সেক্টর ১০-১৪",
-                "সেক্টর ১৫-১৮",
-                "আজমপুর",
-                "রাজলক্ষ্মী",
-                "জসীমউদ্দীন",
-                "দিয়াবাড়ী",
-                "আব্দুল্লাহপুর",
-                "উত্তরা ডিওএইচএস"
-        ],
-        "ধানমন্ডি": [
-                "ধানমন্ডি (১-১৫ নং রোড)",
-                "ধানমন্ডি (১৬-৩২ নং রোড)",
-                "জিগাতলা",
-                "শংকর",
-                "শুক্রাবাদ",
-                "সোবহানবাগ",
-                "কলাবাগান",
-                "সায়েন্সল্যাব",
-                "রায়েরবাজার"
-        ],
-        "মোহাম্মদপুর": [
-                "জাপান গার্ডেন সিটি",
-                "তাজমহল রোড",
-                "বাবর রোড",
-                "নুরজাহান রোড",
-                "হুমায়ুন রোড",
-                "রিং রোড",
-                "বসিলা",
-                "মোহাম্মদিয়া হাউজিং",
-                "শিয়া মসজিদ",
-                "জেনেভা ক্যাম্প",
-                "শেখেরটেক"
-        ],
-        "গুলশান ও নিকেতন": [
-                "গুলশান ১",
-                "গুলশান ২",
-                "নিকেতন",
-                "পুলিশ প্লাজা এলাকা",
-                "গুলশান এভিনিউ"
-        ],
-        "বাড্ডা ও আফতাবনগর": [
-                "উত্তর বাড্ডা",
-                "মধ্য বাড্ডা",
-                "দক্ষিণ বাড্ডা",
-                "মেরুল বাড্ডা",
-                "আফতাবনগর (ব্লক এ-এফ)",
-                "বাড্ডা লিংক রোড",
-                "গোপীবাগ"
-        ],
-        "রামপুরা ও বনশ্রী": [
-                "বনশ্রী (ব্লক এ-ডি)",
-                "বনশ্রী (ব্লক ই-এম)",
-                "রামপুরা ব্রিজ",
-                "ওয়াপদা রোড",
-                "মহানগর প্রজেক্ট",
-                "উলন",
-                "পূর্ব রামপুরা",
-                "টিভি সেন্টার এলাকা"
-        ],
-        "বসুন্ধরা ও ভাটারা": [
-                "বসুন্ধরা (ব্লক এ-ডি)",
-                "বসুন্ধরা (ব্লক ই-আই)",
-                "বসুন্ধরা (ব্লক জে-পি)",
-                "ভাটারা",
-                "কুড়িল বিশ্বরোড",
-                "নতুন বাজার",
-                "নর্দা",
-                "জগন্নাথপুর",
-                "ছোলমাইদ"
-        ],
-        "ফার্মগেট ও তেজগাঁও": [
-                "ফার্মগেট",
-                "গ্রিন রোড",
-                "পান্থপথ",
-                "ইন্দিরা রোড",
-                "মণিপুরী পাড়া",
-                "তেজগাঁও শিল্পাঞ্চল",
-                "তেজকুনিপাড়া",
-                "কারওয়ান বাজার",
-                "নাখালপাড়া"
-        ],
-        "মালিবাগ ও মগবাজার": [
-                "মালিবাগ চৌধুরীপাড়া",
-                "মৌচাক",
-                "শান্তিনগর",
-                "সিদ্ধেশ্বরী",
-                "মগবাজার ওয়্যারলেস",
-                "ইস্কাটন",
-                "দিলু রোড",
-                "মধুবাগ"
-        ],
-        "আজিমপুর ও এলিফ্যান্ট রোড": [
-                "আজিমপুর এস্টেট",
-                "পলাশী",
-                "নিউমার্কেট",
-                "নীলক্ষেত",
-                "এলিফ্যান্ট রোড",
-                "ঢাকা বিশ্ববিদ্যালয় এলাকা",
-                "বকশিবাজার",
-                "কাটাবন"
-        ],
-        "খিলগাঁও ও বাসাবো": [
-                "খিলগাঁও সিপাহীবাগ",
-                "খিলগাঁও তিলপাপাড়া",
-                "খিলগাঁও রেলগেট",
-                "গোড়ান",
-                "বাসাবো",
-                "মাদারটেক",
-                "কদমতলা"
-        ],
-        "খিলক্ষেত ও নিকুঞ্জ": [
-                "খিলক্ষেত তানপাড়া",
-                "নিকুঞ্জ ১",
-                "নিকুঞ্জ ২",
-                "কাওলা",
-                "বিমানবন্দর এলাকা",
-                "বরুয়া"
-        ],
-        "ক্যান্টনমেন্ট ও ইসিবি": [
-                "ঢাকা ক্যান্টনমেন্ট",
-                "মাটিকাটা",
-                "মানিকদী",
-                "বাউনিয়া",
-                "ইসিবি চত্বর",
-                "কালশী"
-        ],
-        "কল্যাণপুর ও গাবতলী": [
-                "কল্যাণপুর",
-                "টেকনিক্যাল মোড়",
-                "গাবতলী",
-                "দারুসসালাম",
-                "টোলারবাগ"
-        ],
-        "মতিঝিল ও পল্টন": [
-                "মতিঝিল",
-                "পুরানা পল্টন",
-                "নয়াপল্টন",
-                "ফকিরাপুল",
-                "আরামবাগ",
-                "সেগুনবাগিচা",
-                "বিজয়নগর",
-                "কাকরাইল"
-        ],
-        "যাত্রাবাড়ী ও সায়েদাবাদ": [
-                "যাত্রাবাড়ী মোড়",
-                "কাজলা",
-                "দোলাইরপাড়",
-                "ধলপুর",
-                "মাতুয়াইল",
-                "সায়েদাবাদ",
-                "শনির আখড়া",
-                "রায়েরবাগ",
-                "ডেমরা"
-        ],
-        "পুরান ঢাকা": [
-                "লালবাগ",
-                "চকবাজার",
-                "ওয়ারী",
-                "সূত্রাপুর",
-                "বংশাল",
-                "কোতোয়ালি",
-                "আরমানিটোলা",
-                "সদরঘাট",
-                "নারিন্দা",
-                "ধোলাইখাল",
-                "গেন্ডারিয়া"
-        ],
-        "কেরানীগঞ্জ ও কামরাঙ্গীরচর": [
-                "জিনজিরা",
-                "খোলামোড়া",
-                "কদমতলী",
-                "কামরাঙ্গীরচর",
-                "হাসনাবাদ"
-        ]
+    "মহাখালী": [
+        "মহাখালী ওয়্যারলেস",
+        "মহাখালী টিবি গেট",
+        "আমতলী",
+        "মহাখালী ডিওএইচএস",
+        "রসুলবাগ",
+        "ব্র্যাক ইউনিভার্সিটি মোড়"
+    ],
+    "বনানী": [
+        "বনানী (ব্লক এ-এফ)",
+        "বনানী ১১ নং রোড",
+        "চেয়ারম্যান বাড়ি",
+        "কাকলী"
+    ],
+    "মিরপুর": [
+        "মিরপুর ১",
+        "মিরপুর ২",
+        "মিরপুর ৬",
+        "মিরপুর ১০",
+        "মিরপুর ১১",
+        "মিরপুর ১২",
+        "মিরপুর ১৪",
+        "কাজীপাড়া",
+        "শেওড়াপাড়া",
+        "পল্লবী",
+        "রূপনগর",
+        "মিরপুর ডিওএইচএস"
+    ],
+    "উত্তরা": [
+        "সেক্টর ১-৫",
+        "সেক্টর ৬-৯",
+        "সেক্টর ১০-১৪",
+        "সেক্টর ১৫-১৮",
+        "আজমপুর",
+        "দিয়াবাড়ী",
+        "আব্দুল্লাহপুর"
+    ],
+    "ধানমন্ডি": [
+        "ধানমন্ডি (১-১৫ নং রোড)",
+        "ধানমন্ডি (১৬-৩২ নং রোড)",
+        "জিগাতলা",
+        "শংকর",
+        "শুক্রাবাদ",
+        "কলাবাগান",
+        "সায়েন্সল্যাব"
+    ],
+    "মোহাম্মদপুর": [
+        "জাপান গার্ডেন সিটি",
+        "তাজমহল রোড",
+        "বাবর রোড",
+        "নুরজাহান রোড",
+        "রিং রোড",
+        "বসিলা",
+        "শিয়া মসজিদ",
+        "শেখেরটেক"
+    ],
+    "গুলশান": [
+        "গুলশান ১",
+        "গুলশান ২",
+        "নিকেতন",
+        "পুলিশ প্লাজা"
+    ],
+    "বাড্ডা ও আফতাবনগর": [
+        "উত্তর বাড্ডা",
+        "মধ্য বাড্ডা",
+        "দক্ষিণ বাড্ডা",
+        "মেরুল বাড্ডা",
+        "আফতাবনগর"
+    ],
+    "রামপুরা ও বনশ্রী": [
+        "বনশ্রী (ব্লক এ-ডি)",
+        "বনশ্রী (ব্লক ই-এম)",
+        "রামপুরা ব্রিজ",
+        "ওয়াপদা রোড",
+        "মহানগর প্রজেক্ট"
+    ],
+    "বসুন্ধরা ও ভাটারা": [
+        "বসুন্ধরা (ব্লক এ-ডি)",
+        "বসুন্ধরা (ব্লক ই-আই)",
+        "বসুন্ধরা (ব্লক জে-পি)",
+        "ভাটারা",
+        "কুড়িল",
+        "নতুন বাজার",
+        "নর্দা"
+    ],
+    "ফার্মগেট ও তেজগাঁও": [
+        "ফার্মগেট",
+        "গ্রিন রোড",
+        "পান্থপথ",
+        "ইন্দিরা রোড",
+        "মণিপুরী পাড়া",
+        "তেজগাঁও",
+        "কারওয়ান বাজার"
+    ],
+    "মালিবাগ ও মগবাজার": [
+        "মালিবাগ",
+        "মৌচাক",
+        "শান্তিনগর",
+        "সিদ্ধেশ্বরী",
+        "মগবাজার",
+        "ইস্কাটন"
+    ],
+    "আজিমপুর ও নিউমার্কেট": [
+        "আজিমপুর",
+        "পলাশী",
+        "নিউমার্কেট",
+        "নীলক্ষেত",
+        "এলিফ্যান্ট রোড",
+        "ঢাকা বিশ্ববিদ্যালয়"
+    ],
+    "খিলক্ষেত ও নিকুঞ্জ": [
+        "খিলক্ষেত",
+        "নিকুঞ্জ ১",
+        "নিকুঞ্জ ২",
+        "কাওলা",
+        "বিমানবন্দর এলাকা"
+    ],
+    "ক্যান্টনমেন্ট ও ইসিবি": [
+        "ঢাকা ক্যান্টনমেন্ট",
+        "মাটিকাটা",
+        "মানিকদী",
+        "ইসিবি চত্বর",
+        "কালশী"
+    ],
+    "কল্যাণপুর ও গাবতলী": [
+        "কল্যাণপুর",
+        "টেকনিক্যাল",
+        "গাবতলী",
+        "দারুসসালাম"
+    ],
+    "মতিঝিল ও পল্টন": [
+        "মতিঝিল",
+        "পুরানা পল্টন",
+        "নয়াপল্টন",
+        "ফকিরাপুল",
+        "সেগুনবাগিচা"
+    ],
+    "খিলগাঁও ও বাসাবো": [
+        "খিলগাঁও",
+        "সিপাহীবাগ",
+        "গোড়ান",
+        "বাসাবো"
+    ],
+    "যাত্রাবাড়ী ও সায়েদাবাদ": [
+        "যাত্রাবাড়ী",
+        "কাজলা",
+        "দোলাইরপাড়",
+        "সায়েদাবাদ",
+        "শনির আখড়া"
+    ],
+    "পুরান ঢাকা": [
+        "লালবাগ",
+        "চকবাজার",
+        "ওয়ারী",
+        "সূত্রাপুর",
+        "বংশাল",
+        "সদরঘাট"
+    ]
 };
-
     const selectedMainAreas = new Set();
     const selectedSubAreas = new Set();
+
+    function selectCurrentArea(val, el) {
+        document.getElementById('currentArea').value = val;
+        document.querySelectorAll('.q-pill').forEach(function(p) { p.classList.remove('active'); });
+        if (el) el.classList.add('active');
+    }
 
     function initMainAreas() {
         const container = document.getElementById('mainAreasContainer');
         if (!container) return;
-        
-        container.innerHTML = Object.keys(DHAKA_LOCATIONS).map(area => `
-            <div class="main-area-chip" onclick="toggleMainArea('${area}', this)">
-                <span>📍</span>
-                <span>${area}</span>
-            </div>
-        `).join('');
+        container.innerHTML = Object.keys(DHAKA_LOCATIONS).map(function(area) {
+            return '<span class="m-chip" onclick="toggleMainArea(\'' + area + '\', this)">' + area + '</span>';
+        }).join('');
     }
 
     function toggleMainArea(area, el) {
@@ -1096,16 +751,15 @@
             selectedMainAreas.delete(area);
             el.classList.remove('active');
             if (DHAKA_LOCATIONS[area]) {
-                DHAKA_LOCATIONS[area].forEach(sub => selectedSubAreas.delete(`${area}: ${sub}`));
+                DHAKA_LOCATIONS[area].forEach(function(sub) { selectedSubAreas.delete(area + ': ' + sub); });
             }
         } else {
             selectedMainAreas.add(area);
             el.classList.add('active');
             if (DHAKA_LOCATIONS[area]) {
-                DHAKA_LOCATIONS[area].forEach(sub => selectedSubAreas.add(`${area}: ${sub}`));
+                DHAKA_LOCATIONS[area].forEach(function(sub) { selectedSubAreas.add(area + ': ' + sub); });
             }
         }
-
         renderSubAreasPanel();
         updateLocationPayload();
     }
@@ -1119,37 +773,30 @@
             panel.style.display = 'none';
             return;
         }
-
         panel.style.display = 'block';
 
-        groupsContainer.innerHTML = Array.from(selectedMainAreas).map(area => {
+        const htmlArr = [];
+        selectedMainAreas.forEach(function(area) {
             const sublist = DHAKA_LOCATIONS[area] || [];
-            return `
-                <div class="subarea-group-box">
-                    <div class="subarea-group-header">
-                        <div class="subarea-group-title">
-                            <span>🏢</span>
-                            <span>${area}</span>
-                        </div>
-                        <button type="button" class="subarea-select-all-btn" onclick="toggleAllSubareasForArea('${area}')">
-                            সবগুলো নির্বাচন / বাদ দিন
-                        </button>
-                    </div>
-                    <div class="subareas-flex">
-                        ${sublist.map(sub => {
-                            const key = `${area}: ${sub}`;
-                            const isSelected = selectedSubAreas.has(key);
-                            return `
-                                <div class="subarea-pill ${isSelected ? 'active' : ''}" 
-                                     onclick="toggleSubArea('${key}', this)">
-                                    ${sub}
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                </div>
-            `;
-        }).join('');
+            let pillsHtml = '';
+            sublist.forEach(function(sub) {
+                const key = area + ': ' + sub;
+                const isSelected = selectedSubAreas.has(key);
+                pillsHtml += '<span class="s-pill ' + (isSelected ? 'active' : '') + '" onclick="toggleSubArea(\'' + key + '\', this)">' + sub + '</span>';
+            });
+
+            htmlArr.push(
+                '<div class="s-group">' +
+                    '<div class="s-title">' +
+                        '<span>' + area + '</span>' +
+                        '<button type="button" class="s-toggle-btn" onclick="toggleAllSub(\'' + area + '\')">সব সিলেক্ট/বাদ</button>' +
+                    '</div>' +
+                    '<div class="s-pills-flex">' + pillsHtml + '</div>' +
+                '</div>'
+            );
+        });
+
+        groupsContainer.innerHTML = htmlArr.join('');
     }
 
     function toggleSubArea(key, el) {
@@ -1163,19 +810,14 @@
         updateLocationPayload();
     }
 
-    function toggleAllSubareasForArea(area) {
+    function toggleAllSub(area) {
         const sublist = DHAKA_LOCATIONS[area] || [];
-        const allSelected = sublist.every(sub => selectedSubAreas.has(`${area}: ${sub}`));
-
-        sublist.forEach(sub => {
-            const key = `${area}: ${sub}`;
-            if (allSelected) {
-                selectedSubAreas.delete(key);
-            } else {
-                selectedSubAreas.add(key);
-            }
+        const allSelected = sublist.every(function(sub) { return selectedSubAreas.has(area + ': ' + sub); });
+        sublist.forEach(function(sub) {
+            const key = area + ': ' + sub;
+            if (allSelected) selectedSubAreas.delete(key);
+            else selectedSubAreas.add(key);
         });
-
         renderSubAreasPanel();
         updateLocationPayload();
     }
@@ -1186,78 +828,79 @@
         const hiddenInput = document.getElementById('preferredWorkingAreas');
         const customRoad = document.getElementById('customRoadInput') ? document.getElementById('customRoadInput').value.trim() : '';
 
-        const count = selectedSubAreas.size;
-        if (badge) badge.textContent = `${count}টি নির্বাচিত`;
+        if (badge) badge.textContent = selectedSubAreas.size + 'টি সিলেক্টেড';
 
         const grouped = {};
-        selectedSubAreas.forEach(key => {
-            const [m, s] = key.split(': ');
+        selectedSubAreas.forEach(function(key) {
+            const parts = key.split(': ');
+            const m = parts[0];
+            const s = parts[1];
             if (!grouped[m]) grouped[m] = [];
             grouped[m].push(s);
         });
 
         const parts = [];
-        for (const [m, subs] of Object.entries(grouped)) {
-            parts.push(`${m} (${subs.join(', ')})`);
+        for (const m in grouped) {
+            parts.push(m + ' (' + grouped[m].join(', ') + ')');
         }
-        if (customRoad) {
-            parts.push(`নির্দিষ্ট গলি/ব্লক: ${customRoad}`);
-        }
+        if (customRoad) parts.push('রোড/গলি: ' + customRoad);
 
         const payload = parts.join(' | ');
         if (hiddenInput) hiddenInput.value = payload;
 
         if (summaryText) {
-            if (parts.length > 0) {
-                summaryText.innerHTML = `<strong>নির্বাচিত এলাকা:</strong> ${parts.join('; ')}`;
-            } else {
-                summaryText.textContent = 'কোনো সাব-লোকেশন সিলেক্ট করা হয়নি';
-            }
+            summaryText.innerHTML = parts.length > 0 ? '<strong>কাজের এলাকা:</strong> ' + parts.join('; ') : 'কোনো সাব-লোকেশন নির্বাচন করা হয়নি';
         }
     }
 
-    function previewImage(input, previewId, dropzoneId, textId) {
+    function setChipValue(inputId, val, el) {
+        document.getElementById(inputId).value = val;
+        el.parentElement.querySelectorAll('.t-chip').forEach(function(c) { c.classList.remove('active'); });
+        el.classList.add('active');
+    }
+
+    function setPaymentMethod(method) {
+        document.getElementById('paymentMethod').value = method;
+        document.getElementById('payChipBkash').classList.toggle('active', method === 'bKash');
+        document.getElementById('payChipNagad').classList.toggle('active', method === 'Nagad');
+    }
+
+    function toggleCustomPayInput() {
+        const same = document.getElementById('samePhoneCheckbox').checked;
+        const box = document.getElementById('customPayBox');
+        const inp = document.getElementById('paymentNumber');
+        box.style.display = same ? 'none' : 'block';
+        if (same) inp.removeAttribute('required');
+        else inp.setAttribute('required', 'true');
+    }
+
+    function previewCardImg(input, imgBoxId, emptyBoxId, cardId) {
         const file = input.files[0];
         if (!file) return;
-
-        if (file.size > 10 * 1024 * 1024) {
-            alert('ছবির সাইজ ১০MB-এর কম হতে হবে');
-            input.value = '';
-            return;
-        }
-
         const reader = new FileReader();
         reader.onload = function(e) {
-            const previewBox = document.getElementById(previewId);
-            const dropzone = document.getElementById(dropzoneId);
-            const textEl = document.getElementById(textId);
-
-            previewBox.querySelector('img').src = e.target.result;
-            previewBox.style.display = 'block';
-            textEl.style.display = 'none';
-            dropzone.classList.add('has-file');
+            const imgBox = document.getElementById(imgBoxId);
+            imgBox.querySelector('img').src = e.target.result;
+            imgBox.style.display = 'block';
+            document.getElementById(emptyBoxId).style.display = 'none';
+            document.getElementById(cardId).classList.add('has-file');
         };
         reader.readAsDataURL(file);
     }
 
-    function togglePaymentNumberUI() {
-        const sameCheckbox = document.getElementById('samePhoneCheckbox');
-        const container = document.getElementById('customPaymentContainer');
-        const input = document.getElementById('paymentNumber');
-
-        if (sameCheckbox && sameCheckbox.checked) {
-            container.style.display = 'none';
-            input.removeAttribute('required');
-        } else {
-            container.style.display = 'block';
-            input.setAttribute('required', 'true');
-            input.focus();
-        }
+    function toggleMobileNav() {
+        const drawer = document.getElementById('mobileNavMenu');
+        const ham = document.getElementById('hamburgerSvg');
+        const close = document.getElementById('closeSvg');
+        if (!drawer) return;
+        const isOpen = drawer.classList.contains('open');
+        drawer.classList.toggle('open');
+        if (ham) ham.style.display = isOpen ? 'block' : 'none';
+        if (close) close.style.display = isOpen ? 'none' : 'block';
     }
 
     async function handleFormSubmit(e) {
         e.preventDefault();
-
         const form = document.getElementById('finderForm');
         const phone = document.getElementById('phoneNumber').value.trim();
         const nidFront = document.getElementById('nidFront');
@@ -1267,17 +910,17 @@
         const btnSpinner = document.getElementById('submitBtnSpinner');
 
         if (!/^01[3-9]\d{8}$/.test(phone)) {
-            alert('অনুগ্রহ করে ১১ ডিজিটের সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)');
+            alert('১১ ডিজিটের সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)');
             document.getElementById('phoneNumber').focus();
             return;
         }
 
         if (!nidFront.files || nidFront.files.length === 0) {
-            alert('অনুগ্রহ করে NID কার্ডের সামনের অংশের ছবি আপলোড করুন');
+            alert('NID কার্ডের সামনের ছবি আপলোড করুন');
             return;
         }
         if (!nidBack.files || nidBack.files.length === 0) {
-            alert('অনুগ্রহ করে NID কার্ডের পেছনের অংশের ছবি আপলোড করুন');
+            alert('NID কার্ডের পেছনের ছবি আপলোড করুন');
             return;
         }
 
@@ -1287,7 +930,6 @@
 
         try {
             const formData = new FormData(form);
-
             if (document.getElementById('samePhoneCheckbox').checked) {
                 formData.set('paymentNumber', phone);
             }
@@ -1302,7 +944,6 @@
             });
 
             const result = await response.json();
-
             if (!response.ok || !result.success) {
                 throw new Error(result.message || 'আবেদন জমা দিতে সমস্যা হয়েছে');
             }
@@ -1313,15 +954,15 @@
             selectedSubAreas.clear();
             initMainAreas();
             renderSubAreasPanel();
-            document.getElementById('dropzoneFront').classList.remove('has-file');
-            document.getElementById('dropzoneBack').classList.remove('has-file');
-            document.getElementById('previewFrontImg').style.display = 'none';
-            document.getElementById('previewBackImg').style.display = 'none';
-            document.getElementById('frontText').style.display = 'block';
-            document.getElementById('backText').style.display = 'block';
+            document.getElementById('uCardFront').classList.remove('has-file');
+            document.getElementById('uCardBack').classList.remove('has-file');
+            document.getElementById('frontImg').style.display = 'none';
+            document.getElementById('backImg').style.display = 'none';
+            document.getElementById('frontEmpty').style.display = 'block';
+            document.getElementById('backEmpty').style.display = 'block';
 
         } catch (err) {
-            alert(err.message || 'সার্ভারে কানেক্ট হতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+            alert(err.message || 'সমস্যা হয়েছে। আবার চেষ্টা করুন।');
         } finally {
             btn.disabled = false;
             btnText.style.display = 'inline-block';
@@ -1337,5 +978,6 @@
         initMainAreas();
     });
     </script>
+
 </body>
 </html>
