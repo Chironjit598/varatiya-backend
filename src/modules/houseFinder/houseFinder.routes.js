@@ -16,11 +16,21 @@ router.post('/apply', uploadNidImages, houseFinderController.apply.bind(houseFin
 // Public Status Lookup API (for mobile app to show live admin dashboard status)
 router.get('/status', houseFinderController.checkStatus.bind(houseFinderController));
 
-// Automated Home Finder Portal APIs (Approved Finders)
+// Automated Home Finder Portal APIs (Approved Finders — Exclusive 48h Lock)
 router.get(
   '/portal/orders',
   optionalAuthenticate,
   houseFinderOrderController.getActiveOrdersForFinder.bind(houseFinderOrderController)
+);
+router.post(
+  '/portal/orders/:orderId/claim',
+  optionalAuthenticate,
+  houseFinderOrderController.claimOrderForFinder.bind(houseFinderOrderController)
+);
+router.post(
+  '/portal/orders/:orderId/release',
+  optionalAuthenticate,
+  houseFinderOrderController.releaseOrderByFinder.bind(houseFinderOrderController)
 );
 router.post(
   '/portal/orders/:orderId/submit',
@@ -34,11 +44,16 @@ router.get(
   houseFinderOrderController.getFinderSubmissionsAndEarnings.bind(houseFinderOrderController)
 );
 
-// Automated Client Offers & Deal Confirmation APIs (1,000 TK Order)
+// Automated Client Offers, Reject Finder & Deal Confirmation APIs (1,000 TK Order)
 router.get(
   '/orders/:orderId/offers',
   optionalAuthenticate,
   houseFinderOrderController.getClientOffersForOrder.bind(houseFinderOrderController)
+);
+router.post(
+  '/orders/:orderId/reject-finder',
+  optionalAuthenticate,
+  houseFinderOrderController.rejectFinderByClient.bind(houseFinderOrderController)
 );
 router.post(
   '/submissions/:submissionId/confirm-deal',

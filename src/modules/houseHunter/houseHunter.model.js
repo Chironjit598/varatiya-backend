@@ -104,6 +104,36 @@ const houseHunterRequestSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    // Exclusive 48-hour Home Finder Lock (1 Order = 1 Finder at a time)
+    claimedByFinder: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'HouseFinderApplication',
+      default: null,
+      index: true,
+    },
+    claimedByName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    claimedByPhone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    claimedAt: {
+      type: Date,
+      default: null,
+    },
+    claimExpiresAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    rejectedFinderPhones: {
+      type: [String],
+      default: [],
+    },
     adminNotes: {
       type: String,
       trim: true,

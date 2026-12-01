@@ -17,6 +17,36 @@ class HouseFinderOrderController {
     }
   }
 
+  async claimOrderForFinder(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const phone = req.body.finderPhone || req.body.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.claimOrderForFinder(orderId, phone);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'অর্ডারটি আপনার নামে ৪৮ ঘণ্টার জন্য লক করা হয়েছে! এখন বাসা খুঁজে ভিডিও জমা দিন।',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async releaseOrderByFinder(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const phone = req.body.finderPhone || req.body.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.releaseOrderByFinder(orderId, phone);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'অর্ডারটি আনলক করা হয়েছে। এখন অন্য Home Finder এটি গ্রহণ করতে পারবেন।',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async submitHouseForOrder(req, res, next) {
     try {
       const { orderId } = req.params;
@@ -95,6 +125,21 @@ class HouseFinderOrderController {
       return ApiResponse.success(res, {
         statusCode: 200,
         message: 'অর্ডারের বাসার তালিকা লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async rejectFinderByClient(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const phone = req.body.phone || req.query.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.rejectFinderByClient(orderId, phone);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'অর্ডারটি নতুন Home Finder-এর জন্য উন্মুক্ত করা হয়েছে। শীঘ্রই নতুন এজেন্ট আপনার জন্য বাসা খুঁজবেন।',
         data: result,
       });
     } catch (error) {
@@ -212,6 +257,19 @@ class HouseFinderOrderController {
         statusCode: 201,
         message: 'এডমিন বার্তা পাঠানো হয়েছে',
         data: msg,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminUnlockOrder(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminUnlockOrder(req.params.orderId);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'অর্ডার লক আনলক করা হয়েছে',
+        data: result,
       });
     } catch (error) {
       next(error);

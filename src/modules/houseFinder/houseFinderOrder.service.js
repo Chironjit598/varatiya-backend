@@ -15,7 +15,43 @@ function isSamePhone(a, b) {
   return la.length === 10 && la === lb;
 }
 
+const CLAIM_LOCK_HOURS = 48;
+const MAX_ACTIVE_CLAIMS_PER_FINDER = 3;
+
 class HouseFinderOrderService {
+  /**
+   * Auto-release any active order whose 48-hour exclusive lock has expired
+   */
+  async releaseExpiredOrderLocks() {
+    const now = new Date();
+    const expiredOrders = await HouseHunterRequest.find({
+      status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+      claimedByFinder: { $ne: null },
+      claimExpiresAt: { $lte: now },
+    })
+      .select('_id')
+      .lean();
+
+    if (!expiredOrders.length) return 0;
+
+    const expiredIds = expiredOrders.map((o) => o._id);
+    await HouseHunterRequest.updateMany(
+      { _id: { $in: expiredIds } },
+      {
+        $set: {
+          claimedByFinder: null,
+          claimedByName: '',
+          claimedByPhone: '',
+          claimedAt: null,
+          claimExpiresAt: null,
+          assignedAgent: '',
+          status: 'PAID_ACTIVE',
+        },
+      }
+    );
+    return expiredIds.length;
+  }
+
   /**
    * Verify phone belongs to an APPROVED Home Finder
    */
@@ -42,11 +78,13 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Approved Home Finder: List active Client 1,000 TK orders (Client phone HIDDEN!)
+   * Approved Home Finder: List active Client 1,000 TK orders with 48h Exclusive Lock states
    */
   async getActiveOrdersForFinder(phone) {
     const finder = await this.requireApprovedFinder(phone);
+    await this.releaseExpiredOrderLocks();
 
+    const now = new Date();
     const activeOrders = await HouseHunterRequest.find({
       status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
     })
@@ -82,26 +120,72 @@ class HouseFinderOrderService {
       totalCountByOrder[String(row._id)] = row.count;
     }
 
-    const sanitizedOrders = activeOrders.map((o) => ({
-      _id: o._id,
-      orderCode: String(o._id).slice(-6).toUpperCase(),
-      clientFirstName: (o.name || 'ক্লায়েন্ট').split(' ')[0],
-      targetArea: o.targetArea || (o.targetAreas && o.targetAreas.join(', ')) || 'ঢাকা',
-      customLocationNote: o.customLocationNote || '',
-      budgetMin: o.budgetMin || 0,
-      budgetMax: o.budgetMax || 0,
-      tenantType: o.tenantType || 'Family',
-      bedrooms: o.bedrooms || 2,
-      bathrooms: o.bathrooms || 2,
-      occupantsCount: o.occupantsCount || 1,
-      desiredMoveDate: o.desiredMoveDate || 'চলতি মাস',
-      specialRequirements: o.specialRequirements || '',
-      status: o.status,
-      rewardAmount: 500,
-      totalSubmissions: totalCountByOrder[String(o._id)] || 0,
-      mySubmissionsCount: mySubCountByOrder[String(o._id)] || 0,
-      createdAt: o.createdAt,
-    }));
+    const sanitizedOrders = activeOrders.map((o) => {
+      const hasValidLock =
+        Boolean(o.claimedByFinder) &&
+        (!o.claimExpiresAt || new Date(o.claimExpiresAt).getTime() > now.getTime());
+
+      let assignmentState = 'AVAILABLE';
+      if (hasValidLock) {
+        assignmentState = isSamePhone(o.claimedByPhone, finder.phoneNumber)
+          ? 'ASSIGNED_TO_ME'
+          : 'ASSIGNED_TO_OTHER';
+      }
+
+      const remainingMs =
+        hasValidLock && o.claimExpiresAt
+          ? Math.max(0, new Date(o.claimExpiresAt).getTime() - now.getTime())
+          : 0;
+      const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+      const wasRejectedByClient = Array.isArray(o.rejectedFinderPhones)
+        ? o.rejectedFinderPhones.some((p) => isSamePhone(p, finder.phoneNumber))
+        : false;
+
+      return {
+        _id: o._id,
+        orderCode: String(o._id).slice(-6).toUpperCase(),
+        clientFirstName: (o.name || 'ক্লায়েন্ট').split(' ')[0],
+        targetArea: o.targetArea || (o.targetAreas && o.targetAreas.join(', ')) || 'ঢাকা',
+        customLocationNote: o.customLocationNote || '',
+        budgetMin: o.budgetMin || 0,
+        budgetMax: o.budgetMax || 0,
+        tenantType: o.tenantType || 'Family',
+        bedrooms: o.bedrooms || 2,
+        bathrooms: o.bathrooms || 2,
+        occupantsCount: o.occupantsCount || 1,
+        desiredMoveDate: o.desiredMoveDate || 'চলতি মাস',
+        moveInDate: o.desiredMoveDate || 'চলতি মাস',
+        specialRequirements: o.specialRequirements || '',
+        status: o.status,
+        rewardAmount: 500,
+        totalSubmissions: totalCountByOrder[String(o._id)] || 0,
+        totalSubmissionsCount: totalCountByOrder[String(o._id)] || 0,
+        mySubmissionsCount: mySubCountByOrder[String(o._id)] || 0,
+        mySubmissionCount: mySubCountByOrder[String(o._id)] || 0,
+        assignmentState,
+        assignedFinderFirstName: hasValidLock
+          ? (o.claimedByName || 'এজেন্ট').split(' ')[0]
+          : null,
+        claimedAt: hasValidLock ? o.claimedAt : null,
+        claimExpiresAt: hasValidLock ? o.claimExpiresAt : null,
+        remainingHours,
+        wasRejectedByClient,
+        createdAt: o.createdAt,
+      };
+    });
+
+    // Sort: ASSIGNED_TO_ME first, then AVAILABLE, then ASSIGNED_TO_OTHER
+    const orderRank = { ASSIGNED_TO_ME: 0, AVAILABLE: 1, ASSIGNED_TO_OTHER: 2 };
+    sanitizedOrders.sort((a, b) => {
+      const ra = orderRank[a.assignmentState] ?? 1;
+      const rb = orderRank[b.assignmentState] ?? 1;
+      if (ra !== rb) return ra - rb;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+    const myActiveClaimsCount = sanitizedOrders.filter(
+      (o) => o.assignmentState === 'ASSIGNED_TO_ME'
+    ).length;
 
     return {
       finder: {
@@ -110,14 +194,150 @@ class HouseFinderOrderService {
         phoneNumber: finder.phoneNumber,
         currentArea: finder.currentArea,
         preferredWorkingAreas: finder.preferredWorkingAreas,
+        myActiveClaimsCount,
+        maxActiveClaims: MAX_ACTIVE_CLAIMS_PER_FINDER,
       },
       orders: sanitizedOrders,
     };
   }
 
   /**
+   * Exclusive 48-Hour Lock: Finder claims an available order (atomic race-free lock!)
+   */
+  async claimOrderForFinder(orderId, finderPhone) {
+    const finder = await this.requireApprovedFinder(finderPhone);
+    await this.releaseExpiredOrderLocks();
+
+    const now = new Date();
+    const existing = await HouseHunterRequest.findById(orderId).lean();
+    if (!existing) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (!['PAID_ACTIVE', 'HOUSES_SHOWN'].includes(existing.status)) {
+      const err = new Error('এই অর্ডারটি বর্তমানে গ্রহণ করার জন্য উন্মুক্ত নয়');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (
+      Array.isArray(existing.rejectedFinderPhones) &&
+      existing.rejectedFinderPhones.some((p) => isSamePhone(p, finder.phoneNumber))
+    ) {
+      const err = new Error('ক্লায়েন্ট এই অর্ডারে অন্য ফাইন্ডার চেয়েছেন, তাই এটি পুনরায় গ্রহণ করা যাবে না');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    // Already claimed by this exact finder -> return success idempotently
+    if (
+      existing.claimedByFinder &&
+      isSamePhone(existing.claimedByPhone, finder.phoneNumber) &&
+      (!existing.claimExpiresAt || new Date(existing.claimExpiresAt).getTime() > now.getTime())
+    ) {
+      return {
+        orderId: existing._id,
+        claimedByName: existing.claimedByName,
+        claimExpiresAt: existing.claimExpiresAt,
+        lockHours: CLAIM_LOCK_HOURS,
+      };
+    }
+
+    // Prevent one finder from hoarding all orders simultaneously
+    const myActiveClaims = await HouseHunterRequest.countDocuments({
+      status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+      claimedByFinder: finder._id,
+      claimExpiresAt: { $gt: now },
+    });
+    if (myActiveClaims >= MAX_ACTIVE_CLAIMS_PER_FINDER) {
+      const err = new Error(
+        `আপনি একসাথে সর্বোচ্চ ${MAX_ACTIVE_CLAIMS_PER_FINDER}টি অর্ডার লক করে কাজ করতে পারবেন। আগের অর্ডার সম্পন্ন বা ছেড়ে দিয়ে নতুন অর্ডার নিন।`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const expiresAt = new Date(now.getTime() + CLAIM_LOCK_HOURS * 60 * 60 * 1000);
+
+    // Atomic MongoDB lock so two finders clicking at the exact same millisecond cannot both win
+    const locked = await HouseHunterRequest.findOneAndUpdate(
+      {
+        _id: orderId,
+        status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+        $or: [
+          { claimedByFinder: null },
+          { claimedByFinder: { $exists: false } },
+          { claimExpiresAt: { $lte: now } },
+        ],
+      },
+      {
+        $set: {
+          claimedByFinder: finder._id,
+          claimedByName: finder.fullName,
+          claimedByPhone: finder.phoneNumber,
+          assignedAgent: finder.fullName,
+          claimedAt: now,
+          claimExpiresAt: expiresAt,
+        },
+      },
+      { new: true }
+    ).lean();
+
+    if (!locked) {
+      const err = new Error('দুঃখিত! এই অর্ডারটি ইতিমধ্যে অন্য একজন Home Finder গ্রহণ করেছেন।');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    return {
+      orderId: locked._id,
+      claimedByName: locked.claimedByName,
+      claimExpiresAt: locked.claimExpiresAt,
+      lockHours: CLAIM_LOCK_HOURS,
+    };
+  }
+
+  /**
+   * Voluntary Release: Assigned Finder releases the order early so another Finder can take it
+   */
+  async releaseOrderByFinder(orderId, finderPhone) {
+    const finder = await this.requireApprovedFinder(finderPhone);
+    const order = await HouseHunterRequest.findById(orderId);
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (order.status === 'COMPLETED') {
+      const err = new Error('সম্পন্ন হওয়া অর্ডার ছাড়া যাবে না');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!order.claimedByFinder || !isSamePhone(order.claimedByPhone, finder.phoneNumber)) {
+      const err = new Error('এই অর্ডারটি আপনার নামে লক করা নেই');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    order.claimedByFinder = null;
+    order.claimedByName = '';
+    order.claimedByPhone = '';
+    order.claimedAt = null;
+    order.claimExpiresAt = null;
+    order.assignedAgent = '';
+    order.status = 'PAID_ACTIVE';
+    await order.save();
+
+    return { orderId: order._id, released: true };
+  }
+
+  /**
    * Approved Home Finder: Submit a matching house + video for an active order
-   * Automatically validates public fields against Anti-Bypass Guard and makes visible to Client!
+   * Enforces Exclusive 48h Lock: ONLY the assigned Finder can submit!
    */
   async submitHouseForOrder({
     orderId,
@@ -137,6 +357,7 @@ class HouseFinderOrderService {
     landlordPhone,
   }) {
     const finder = await this.requireApprovedFinder(finderPhone);
+    await this.releaseExpiredOrderLocks();
 
     const order = await HouseHunterRequest.findById(orderId);
     if (!order) {
@@ -148,6 +369,24 @@ class HouseFinderOrderService {
     if (!['PAID_ACTIVE', 'HOUSES_SHOWN'].includes(order.status)) {
       const err = new Error('এই অর্ডারটি বর্তমানে নতুন বাসা গ্রহণের জন্য উন্মুক্ত নয়');
       err.statusCode = 400;
+      throw err;
+    }
+
+    // Enforce Exclusive Lock
+    const now = new Date();
+    const lockActive =
+      Boolean(order.claimedByFinder) &&
+      (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() > now.getTime());
+
+    if (!lockActive) {
+      const err = new Error('ভিডিও জমা দেওয়ার আগে অনুগ্রহ করে “অর্ডার গ্রহণ করুন” বাটনে ক্লিক করে অর্ডারটি লক করুন');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!isSamePhone(order.claimedByPhone, finder.phoneNumber)) {
+      const err = new Error('এই অর্ডারটি বর্তমানে অন্য একজন Home Finder-এর নামে অ্যাসাইন করা আছে');
+      err.statusCode = 403;
       throw err;
     }
 
@@ -198,11 +437,15 @@ class HouseFinderOrderService {
       payoutStatus: 'LOCKED',
     });
 
-    // Automated workflow transition: PAID_ACTIVE -> HOUSES_SHOWN
+    // Automated workflow transition: PAID_ACTIVE -> HOUSES_SHOWN & ensure at least 24h review window
+    const minReviewExpiry = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     if (order.status === 'PAID_ACTIVE') {
       order.status = 'HOUSES_SHOWN';
-      await order.save();
     }
+    if (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() < minReviewExpiry.getTime()) {
+      order.claimExpiresAt = minReviewExpiry;
+    }
+    await order.save();
 
     // Auto-create a helpful welcome system message in guarded chat
     await OrderChatMessage.create({
@@ -250,9 +493,12 @@ class HouseFinderOrderService {
 
     return {
       earnings: {
+        totalSubmitted: submissions.length,
         completedDeals,
         totalEarned,
+        totalEarnedAmount: totalEarned,
         pendingPayout,
+        pendingPayoutAmount: pendingPayout,
         paidAmount,
         perOrderReward: 500,
         paymentMethod: finder.paymentMethod,
@@ -290,6 +536,7 @@ class HouseFinderOrderService {
    * Private vault (exact house no & landlord phone) is HIDDEN unless DEAL_CONFIRMED!
    */
   async getClientOffersForOrder(orderId, clientPhone) {
+    await this.releaseExpiredOrderLocks();
     const order = await HouseHunterRequest.findById(orderId).lean();
     if (!order) {
       const err = new Error('অর্ডারটি পাওয়া যায়নি');
@@ -337,19 +584,84 @@ class HouseFinderOrderService {
       };
     });
 
+    const now = new Date();
+    const hasAssignedFinder =
+      Boolean(order.claimedByFinder) &&
+      (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() > now.getTime());
+    const remainingHours =
+      hasAssignedFinder && order.claimExpiresAt
+        ? Math.ceil(Math.max(0, new Date(order.claimExpiresAt).getTime() - now.getTime()) / (60 * 60 * 1000))
+        : 0;
+
     return {
       order: {
         _id: order._id,
         targetArea: order.targetArea,
         budgetMax: order.budgetMax,
         status: order.status,
+        hasAssignedFinder,
+        assignedFinderFirstName: hasAssignedFinder
+          ? (order.claimedByName || order.assignedAgent || 'Home Finder').split(' ')[0]
+          : null,
+        remainingHours,
       },
       offers,
     };
   }
 
   /**
+   * Client: Reject current Finder's shown house(s) & automatically unlock the order for another Finder!
+   */
+  async rejectFinderByClient(orderId, clientPhone) {
+    const order = await HouseHunterRequest.findById(orderId);
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (clientPhone && !isSamePhone(order.phone, clientPhone)) {
+      const err = new Error('এই অর্ডার পরিবর্তন করার অনুমতি আপনার নেই');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (order.status === 'COMPLETED') {
+      const err = new Error('ডিল ইতিমধ্যে কনফার্ম সম্পন্ন হয়ে গেছে');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Mark current open submissions on this order as REJECTED so another Finder starts fresh
+    await HouseFinderSubmission.updateMany(
+      { orderRequest: order._id, status: 'SUBMITTED' },
+      { $set: { status: 'REJECTED', payoutStatus: 'CANCELLED' } }
+    );
+
+    if (order.claimedByPhone) {
+      const already = (order.rejectedFinderPhones || []).some((p) =>
+        isSamePhone(p, order.claimedByPhone)
+      );
+      if (!already) {
+        order.rejectedFinderPhones = [...(order.rejectedFinderPhones || []), order.claimedByPhone];
+      }
+    }
+
+    order.claimedByFinder = null;
+    order.claimedByName = '';
+    order.claimedByPhone = '';
+    order.claimedAt = null;
+    order.claimExpiresAt = null;
+    order.assignedAgent = '';
+    order.status = 'PAID_ACTIVE';
+    await order.save();
+
+    return { orderId: order._id, unlockedForNextFinder: true };
+  }
+
+  /**
    * Client: Confirm Deal on a submitted house (100% AUTOMATED COMPLETION + 500 TK Finder Credit!)
+   * Guarantees ONLY 1 deal can ever be confirmed per order.
    */
   async confirmDealByClient(submissionId, clientPhone) {
     const submission = await HouseFinderSubmission.findById(submissionId);
@@ -378,12 +690,24 @@ class HouseFinderOrderService {
       throw err;
     }
 
+    if (order.status === 'COMPLETED' && submission.status !== 'DEAL_CONFIRMED') {
+      const err = new Error('এই অর্ডারের জন্য ইতিমধ্যে অন্য একটি বাসা কনফার্ম করা হয়েছে');
+      err.statusCode = 400;
+      throw err;
+    }
+
     if (submission.status !== 'DEAL_CONFIRMED') {
       submission.status = 'DEAL_CONFIRMED';
       submission.dealConfirmedAt = new Date();
       submission.payoutStatus = 'PENDING_PAYOUT';
       submission.finderRewardAmount = 500;
       await submission.save();
+
+      // Close any sibling open submissions on the same order
+      await HouseFinderSubmission.updateMany(
+        { orderRequest: order._id, _id: { $ne: submission._id }, status: 'SUBMITTED' },
+        { $set: { status: 'REJECTED', payoutStatus: 'CANCELLED' } }
+      );
 
       order.status = 'COMPLETED';
       order.assignedAgent = submission.finderName;
@@ -705,6 +1029,26 @@ class HouseFinderOrderService {
       isBlocked: false,
     });
     return msg;
+  }
+
+  async adminUnlockOrder(orderId) {
+    const order = await HouseHunterRequest.findById(orderId);
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+    order.claimedByFinder = null;
+    order.claimedByName = '';
+    order.claimedByPhone = '';
+    order.claimedAt = null;
+    order.claimExpiresAt = null;
+    order.assignedAgent = '';
+    if (order.status === 'HOUSES_SHOWN') {
+      order.status = 'PAID_ACTIVE';
+    }
+    await order.save();
+    return { orderId: order._id, unlocked: true };
   }
 
   async adminGetRecentViolations(limit = 50) {
