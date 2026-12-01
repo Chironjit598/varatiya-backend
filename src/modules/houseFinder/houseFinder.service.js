@@ -5,20 +5,76 @@ class HouseFinderService {
    * Submit new House Finder application
    */
   async createApplication(data) {
-    // Check if phone number already applied recently
+    // Check if phone number already has an active/approved application
     const existing = await HouseFinderApplication.findOne({
       phoneNumber: data.phoneNumber,
-      status: { $in: ['pending', 'contacted'] },
+      status: { $in: ['pending', 'contacted', 'approved'] },
     });
 
     if (existing) {
-      const error = new Error('এই মোবাইল নম্বর দিয়ে ইতোমধ্যেই একটি আবেদন প্রক্রিয়াধীন রয়েছে। আমাদের টিম শীঘ্রই যোগাযোগ করবে।');
+      const error = new Error(
+        existing.status === 'approved'
+          ? 'এই মোবাইল নম্বর দিয়ে আপনি ইতোমধ্যেই অনুমোদিত Home Finder হিসেবে যুক্ত আছেন।'
+          : 'এই মোবাইল নম্বর দিয়ে ইতোমধ্যেই একটি আবেদন প্রক্রিয়াধীন রয়েছে। আমাদের টিম শীঘ্রই যোগাযোগ করবে।'
+      );
       error.statusCode = 400;
       throw error;
     }
 
     const application = await HouseFinderApplication.create(data);
     return application;
+  }
+
+  /**
+   * Public: Check applicant's latest application status by phoneNumber or application ID
+   * (Never exposes sensitive NID photos)
+   */
+  async getPublicStatus({ phone, id }) {
+    let app = null;
+
+    if (id && /^[a-fA-F0-9]{24}$/.test(String(id).trim())) {
+      app = await HouseFinderApplication.findById(String(id).trim()).lean();
+    }
+
+    if (!app && phone && String(phone).trim()) {
+      const digits = String(phone).replace(/\D/g, '');
+      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+      const phoneCandidates = [];
+      if (digits.length === 11) phoneCandidates.push(digits);
+      if (last10.length === 10) phoneCandidates.push(`0${last10}`);
+
+      app = await HouseFinderApplication.findOne({
+        $or: [
+          { phoneNumber: { $in: phoneCandidates } },
+          ...(last10.length === 10 ? [{ phoneNumber: new RegExp(`${last10}$`) }] : []),
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+    }
+
+    if (!app) {
+      return null;
+    }
+
+    return {
+      _id: app._id,
+      fullName: app.fullName,
+      phoneNumber: app.phoneNumber,
+      currentArea: app.currentArea,
+      preferredWorkingAreas: app.preferredWorkingAreas || '',
+      profession: app.profession,
+      workingDays: app.workingDays,
+      dailyHours: app.dailyHours,
+      paymentMethod: app.paymentMethod,
+      paymentNumber: app.paymentNumber,
+      status: app.status,
+      adminNotes: app.adminNotes || '',
+      contactedAt: app.contactedAt || null,
+      reviewedAt: app.reviewedAt || null,
+      createdAt: app.createdAt,
+      updatedAt: app.updatedAt,
+    };
   }
 
   /**

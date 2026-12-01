@@ -11,4 +11,7 @@ router.get('/join', houseFinderController.renderLandingPage.bind(houseFinderCont
 // Public Submit Application API
 router.post('/apply', uploadNidImages, houseFinderController.apply.bind(houseFinderController));
 
+// Public Status Lookup API (for mobile app to show live admin dashboard status)
+router.get('/status', houseFinderController.checkStatus.bind(houseFinderController));
+
 module.exports = router;

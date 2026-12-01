@@ -88,6 +88,34 @@ class HouseFinderController {
   }
 
   /**
+   * Public: Get live application status by phone or application ID (for mobile app status view)
+   */
+  async checkStatus(req, res, next) {
+    try {
+      const { phone, id } = req.query;
+      if ((!phone || !String(phone).trim()) && (!id || !String(id).trim())) {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'মোবাইল নম্বর অথবা আবেদন আইডি প্রদান করুন',
+        });
+      }
+
+      const application = await houseFinderService.getPublicStatus({ phone, id });
+
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: application ? 'আবেদনের বর্তমান অবস্থা পাওয়া গেছে' : 'কোনো আবেদন পাওয়া যায়নি',
+        data: {
+          hasApplied: Boolean(application),
+          application,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Admin: List applications
    */
   async getAll(req, res, next) {
