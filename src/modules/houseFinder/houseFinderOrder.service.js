@@ -2,7 +2,7 @@ const HouseFinderApplication = require('./houseFinderApplication.model');
 const HouseFinderSubmission = require('./houseFinderSubmission.model');
 const OrderChatMessage = require('./orderChatMessage.model');
 const HouseHunterRequest = require('../houseHunter/houseHunter.model');
-const { checkMessageCompliance } = require('./chatGuard.util');
+const { checkMessageCompliance, evaluateChatMessageSmart } = require('./chatGuard.util');
 
 function last10Digits(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -519,8 +519,19 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    // 1. Run strict Anti-Bypass Compliance Guard BEFORE delivery
-    const compliance = checkMessageCompliance(text);
+    // 1. Fetch last 5 messages (including any recent blocked attempts) for smart context + split-number detection
+    const recentRaw = await OrderChatMessage.find({ submission: submission._id })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select('senderRole text isBlocked createdAt')
+      .lean();
+    const recentMessages = recentRaw.reverse();
+
+    // 2. Run 3-Tier Smart Anti-Bypass Guard (Local Hard Block -> Suspicious Triage -> OpenAI gpt-4o-mini)
+    const compliance = await evaluateChatMessageSmart(text, {
+      recentMessages,
+      senderRole: normalizedRole,
+    });
     if (!compliance.allowed) {
       // Log blocked attempt for Admin Audit Dashboard (unless empty)
       if (compliance.violationType !== 'EMPTY') {
@@ -533,7 +544,10 @@ class HouseFinderOrderService {
           text: String(text || '').trim(),
           isBlocked: true,
           violationType: compliance.violationType,
-          blockReason: compliance.reason,
+          blockReason:
+            compliance.checkedBy === 'OPENAI'
+              ? `[AI Guard] ${compliance.reason}`
+              : compliance.reason,
         });
       }
 
@@ -545,7 +559,7 @@ class HouseFinderOrderService {
       };
     }
 
-    // 2. Clean message -> save & deliver
+    // 3. Clean message -> save & deliver
     const saved = await OrderChatMessage.create({
       submission: submission._id,
       orderRequest: order._id,
