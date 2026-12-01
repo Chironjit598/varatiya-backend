@@ -1,6 +1,8 @@
 const express = require('express');
 const houseFinderController = require('./houseFinder.controller');
-const { uploadNidImages } = require('../../middlewares/upload.middleware');
+const houseFinderOrderController = require('./houseFinderOrder.controller');
+const { uploadNidImages, uploadHouseSubmissionMedia } = require('../../middlewares/upload.middleware');
+const { optionalAuthenticate } = require('../../middlewares/auth.middleware');
 
 const router = express.Router();
 
@@ -13,5 +15,47 @@ router.post('/apply', uploadNidImages, houseFinderController.apply.bind(houseFin
 
 // Public Status Lookup API (for mobile app to show live admin dashboard status)
 router.get('/status', houseFinderController.checkStatus.bind(houseFinderController));
+
+// Automated Home Finder Portal APIs (Approved Finders)
+router.get(
+  '/portal/orders',
+  optionalAuthenticate,
+  houseFinderOrderController.getActiveOrdersForFinder.bind(houseFinderOrderController)
+);
+router.post(
+  '/portal/orders/:orderId/submit',
+  optionalAuthenticate,
+  uploadHouseSubmissionMedia,
+  houseFinderOrderController.submitHouseForOrder.bind(houseFinderOrderController)
+);
+router.get(
+  '/portal/my-submissions',
+  optionalAuthenticate,
+  houseFinderOrderController.getFinderSubmissionsAndEarnings.bind(houseFinderOrderController)
+);
+
+// Automated Client Offers & Deal Confirmation APIs (1,000 TK Order)
+router.get(
+  '/orders/:orderId/offers',
+  optionalAuthenticate,
+  houseFinderOrderController.getClientOffersForOrder.bind(houseFinderOrderController)
+);
+router.post(
+  '/submissions/:submissionId/confirm-deal',
+  optionalAuthenticate,
+  houseFinderOrderController.confirmDealByClient.bind(houseFinderOrderController)
+);
+
+// Anti-Bypass Guarded Chat APIs (Client <-> Finder)
+router.get(
+  '/submissions/:submissionId/chat',
+  optionalAuthenticate,
+  houseFinderOrderController.getGuardedChatMessages.bind(houseFinderOrderController)
+);
+router.post(
+  '/submissions/:submissionId/chat',
+  optionalAuthenticate,
+  houseFinderOrderController.sendGuardedChatMessage.bind(houseFinderOrderController)
+);
 
 module.exports = router;

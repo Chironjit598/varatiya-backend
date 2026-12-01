@@ -300,10 +300,85 @@ const uploadNidImages = (req, res, next) => {
   });
 };
 
+/**
+ * Middleware handling House Finder submission video (up to 60MB) + optional photos
+ */
+const houseMediaDiskStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    const ext = path.extname(file.originalname || '').toLowerCase() || (file.fieldname === 'video' ? '.mp4' : '.jpg');
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `finder-${file.fieldname}-${uniqueSuffix}${ext}`);
+  },
+});
+
+const houseMediaFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (file.fieldname === 'video') {
+    const videoExts = ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.3gp'];
+    if (
+      file.mimetype.startsWith('video/') ||
+      file.mimetype === 'application/octet-stream' ||
+      videoExts.includes(ext)
+    ) {
+      return cb(null, true);
+    }
+    return cb(new Error('শুধুমাত্র ভিডিও ফাইল (MP4, MOV, WEBM) আপলোড করা যাবে'), false);
+  }
+
+  const imageExts = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'];
+  if (
+    file.mimetype.startsWith('image/') ||
+    file.mimetype === 'application/octet-stream' ||
+    imageExts.includes(ext)
+  ) {
+    return cb(null, true);
+  }
+  return cb(new Error('শুধুমাত্র ছবি বা ভিডিও আপলোড করা যাবে'), false);
+};
+
+const houseMediaUpload = multer({
+  storage: houseMediaDiskStorage,
+  limits: {
+    fileSize: 60 * 1024 * 1024, // Max 60MB for house tour video
+  },
+  fileFilter: houseMediaFileFilter,
+});
+
+const uploadHouseSubmissionMedia = (req, res, next) => {
+  const uploadHandler = houseMediaUpload.fields([
+    { name: 'video', maxCount: 1 },
+    { name: 'photos', maxCount: 5 },
+  ]);
+  uploadHandler(req, res, function (err) {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'ভিডিও সাইজ সর্বোচ্চ ৬০ মেগাবাইট (60MB) হতে পারবে',
+        });
+      }
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: `ফাইল আপলোড ত্রুটি: ${err.message}`,
+      });
+    } else if (err) {
+      return ApiResponse.error(res, {
+        statusCode: 400,
+        message: err.message,
+      });
+    }
+    next();
+  });
+};
+
 module.exports = {
   handlePropertyImageUpload,
   uploadSingleImage,
   uploadMultipleImages,
   uploadNidImages,
+  uploadHouseSubmissionMedia,
   extractFileUrl,
 };
