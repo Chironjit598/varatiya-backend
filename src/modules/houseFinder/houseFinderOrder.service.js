@@ -501,14 +501,14 @@ class HouseFinderOrderService {
       orderRequest: order._id,
       senderRole: 'ADMIN',
       senderName: 'BasaBondhu সিস্টেম',
-      text: 'নতুন বাসার ভিডিও জমা হয়েছে! আপনারা এখানে বাসার বিস্তারিত নিয়ে কথা বলতে পারবেন। নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা নম্বর শেয়ার করা সম্পূর্ণ নিষিদ্ধ।',
+      text: 'আপনার জন্য একটি নতুন বাসা পাওয়া গেছে! আপনারা এখানে বাসার বিস্তারিত নিয়ে কথা বলতে পারবেন। নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা নম্বর শেয়ার করা সম্পূর্ণ নিষিদ্ধ।',
       isBlocked: false,
     });
 
-    // Notify client via Push Notification that a new video is ready to watch!
+    // Notify client via Push Notification that a new matching house is found!
     notifyUserByPhone(order.phone, {
-      title: '🎬 আপনার জন্য নতুন বাসার ভিডিও এসেছে!',
-      body: `${submission.publicArea} (${submission.publicRoadInfo}) — ভাড়া ৳${submission.rentPrice}। অ্যাপে ঢুকে এখনই ভিডিও দেখুন ও চ্যাট করুন।`,
+      title: '🏠 আপনার জন্য একটি নতুন বাসা পাওয়া গেছে!',
+      body: `${submission.publicArea} (${submission.publicRoadInfo}) — ভাড়া ৳${submission.rentPrice}। অ্যাপে ঢুকে এখনই বাসার বিস্তারিত দেখুন ও চ্যাট করুন।`,
       data: {
         type: 'HOUSE_HUNTER_NEW_VIDEO',
         orderId: String(order._id),
