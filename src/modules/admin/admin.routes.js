@@ -72,11 +72,15 @@ router.get('/api/house-finders', houseFinderController.getAll.bind(houseFinderCo
 router.get('/api/house-finders/stats', houseFinderController.getStats.bind(houseFinderController));
 router.get('/api/house-finders/submissions', houseFinderOrderController.adminGetAllSubmissions.bind(houseFinderOrderController));
 router.patch('/api/house-finders/submissions/:id', houseFinderOrderController.adminUpdateSubmission.bind(houseFinderOrderController));
+router.post('/api/house-finders/submissions/:id/verify-deal', houseFinderOrderController.adminVerifyApprovedDeal.bind(houseFinderOrderController));
 router.get('/api/house-finders/submissions/:id/chat', houseFinderOrderController.adminGetSubmissionChat.bind(houseFinderOrderController));
 router.post('/api/house-finders/submissions/:id/chat', houseFinderOrderController.adminSendChatMessage.bind(houseFinderOrderController));
 router.get('/api/house-finders/violations', houseFinderOrderController.adminGetViolations.bind(houseFinderOrderController));
 router.get('/api/house-finders/orders/:orderId/chat', houseFinderOrderController.adminGetOrderChat.bind(houseFinderOrderController));
 router.post('/api/house-finders/orders/:orderId/chat', houseFinderOrderController.adminSendOrderChatMessage.bind(houseFinderOrderController));
+router.post('/api/house-finders/orders/:orderId/extend-finder', houseFinderOrderController.adminExtendFinderTime.bind(houseFinderOrderController));
+router.post('/api/house-finders/orders/:orderId/extend-client', houseFinderOrderController.adminExtendClientDeadline.bind(houseFinderOrderController));
+router.post('/api/house-finders/orders/:orderId/refund-cancel', houseFinderOrderController.adminRefundCancelOrder.bind(houseFinderOrderController));
 router.patch('/api/house-finders/orders/:orderId/unlock', houseFinderOrderController.adminUnlockOrder.bind(houseFinderOrderController));
 router.get('/api/house-finders/:id', houseFinderController.getById.bind(houseFinderController));
 router.patch('/api/house-finders/:id/status', houseFinderController.updateStatus.bind(houseFinderController));

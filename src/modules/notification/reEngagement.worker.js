@@ -36,12 +36,12 @@ class ReEngagementWorker {
     this.isRunning = true;
 
     try {
-      // Check 6-hour Finder no-response alerts 24/7 (never auto-unlocks, notifies Admin only)
+      // Check all Finder timers, extension warnings, 6h no-response, 4-day & 7-day SLA alerts 24/7
       try {
         const houseFinderOrderService = require('../houseFinder/houseFinderOrder.service');
-        await houseFinderOrderService.checkStaleNoResponseFinderLocks();
+        await houseFinderOrderService.checkFinderTimersAndAlerts();
       } catch (finderErr) {
-        console.error('[ReEngagementWorker] Finder no-response check error:', finderErr.message);
+        console.error('[ReEngagementWorker] Finder timers/alerts check error:', finderErr.message);
       }
 
       if (!this.isWithinAllowedHours()) {

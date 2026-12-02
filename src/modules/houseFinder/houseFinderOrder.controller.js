@@ -47,6 +47,34 @@ class HouseFinderOrderController {
     }
   }
 
+  async extendOrderLockByFinder(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const finderPhone = req.body.finderPhone || req.body.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.extendOrderLockByFinder(orderId, {
+        finderPhone,
+        reasonForAdmin: req.body.reasonForAdmin,
+        clientMessage: req.body.clientMessage,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: `আপনার জন্য আরও ২৪ ঘণ্টা সময় বাড়ানো হয়েছে এবং ক্লায়েন্টকে আপডেট জানানো হয়েছে!`,
+        data: result,
+      });
+    } catch (error) {
+      if (error.statusCode === 422) {
+        return res.status(422).json({
+          success: false,
+          blocked: true,
+          violationType: error.violationType || 'RULE_VIOLATION',
+          ruleTitle: error.ruleTitle || 'নিয়ম ভঙ্গ',
+          message: error.message,
+        });
+      }
+      next(error);
+    }
+  }
+
   async submitHouseForOrder(req, res, next) {
     try {
       const { orderId } = req.params;
@@ -148,6 +176,24 @@ class HouseFinderOrderController {
     }
   }
 
+  async rejectHouseByClient(req, res, next) {
+    try {
+      const { submissionId } = req.params;
+      const phone = req.body.phone || req.query.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.rejectHouseByClient(submissionId, {
+        phone,
+        reason: req.body.reason,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'বাসাটি তালিকা থেকে বাদ দেওয়া হয়েছে। আমাদের টিম এখন আপনার চাহিদামতো নতুন বাসা খুঁজে দেবে।',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async confirmDealByClient(req, res, next) {
     try {
       const { submissionId } = req.params;
@@ -155,7 +201,7 @@ class HouseFinderOrderController {
       const result = await houseFinderOrderService.confirmDealByClient(submissionId, phone);
       return ApiResponse.success(res, {
         statusCode: 200,
-        message: 'অভিনন্দন! ডিল কনফার্ম হয়েছে এবং বাড়ির মালিকের তথ্য ও পূর্ণ ঠিকানা আনলক করা হয়েছে।',
+        message: 'অভিনন্দন! বাসার পূর্ণ ঠিকানা ও বাড়ির মালিকের নম্বর আনলক করা হয়েছে। আমাদের এডমিন টিম শীঘ্রই কল দিয়ে তথ্য ভেরিফাই করে অর্ডারটি চূড়ান্ত সম্পন্ন করবে।',
         data: result,
       });
     } catch (error) {
@@ -333,6 +379,72 @@ class HouseFinderOrderController {
         statusCode: 201,
         message: 'এডমিন বার্তা পাঠানো হয়েছে',
         data: msg,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminVerifyApprovedDeal(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminVerifyApprovedDeal(req.params.id, {
+        verified: req.body.verified !== false,
+        note: req.body.note,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: result.verified
+          ? 'কল ভেরিফিকেশন সম্পন্ন! অর্ডার চূড়ান্ত সম্পন্ন ও ফাইন্ডারের ৫০০ ৳ অনুমোদিত হয়েছে।'
+          : 'ভুয়া তথ্য হিসেবে বাতিল করা হয়েছে এবং অর্ডার পুনরায় চালু করা হয়েছে।',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminExtendFinderTime(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminExtendFinderTime(req.params.orderId, {
+        hours: req.body.hours,
+        note: req.body.note,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: `ফাইন্ডারের সময় আরও +${result.hoursAdded} ঘণ্টা বাড়ানো হয়েছে`,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminExtendClientDeadline(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminExtendClientDeadline(req.params.orderId, {
+        days: req.body.days,
+        note: req.body.note,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: `ক্লায়েন্টের সার্ভিস সময়সীমা আরও +${result.daysAdded} দিন বাড়ানো হয়েছে`,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminRefundCancelOrder(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminRefundCancelOrder(req.params.orderId, {
+        refundType: req.body.refundType,
+        reason: req.body.reason,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: `অর্ডারটি রিফান্ড (${result.refundAmount} ৳) হিসেবে সম্পন্ন করা হয়েছে`,
+        data: result,
       });
     } catch (error) {
       next(error);

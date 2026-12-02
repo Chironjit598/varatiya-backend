@@ -75,13 +75,14 @@ const houseHunterRequestSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: [
-        'PENDING',        // নতুন রিকোয়েস্ট (অপেক্ষমান)
-        'CONTACTED',      // ফোনে যোগাযোগ সম্পন্ন
-        'PAID_ACTIVE',    // ১,০০০ টাকা পেমেন্ট নিশ্চিত (টিম মাঠে আছে)
-        'HOUSES_SHOWN',   // বাসা দেখানো হয়েছে
-        'COMPLETED',      // বাসা চূড়ান্ত সম্পন্ন
-        'REFUNDED',       // ৭ দিনের পলিসিতে রিফান্ড করা হয়েছে
-        'CANCELLED',      // বাতিল
+        'PENDING',         // নতুন রিকোয়েস্ট (অপেক্ষমান)
+        'CONTACTED',       // ফোনে যোগাযোগ সম্পন্ন
+        'PAID_ACTIVE',     // ১,০০০ টাকা পেমেন্ট নিশ্চিত (টিম মাঠে আছে)
+        'HOUSES_SHOWN',    // বাসা দেখানো হয়েছে (১ সময়ে ১টি বাসা)
+        'CLIENT_APPROVED', // ক্লায়েন্ট পছন্দ করেছেন (ঠিকানা আনলকড — এডমিন কল ভেরিফিকেশন বাকি)
+        'COMPLETED',       // এডমিন ভেরিফায়েড ও চূড়ান্ত সম্পন্ন (ফাইন্ডার ৫০০৳ প্রাপ্য)
+        'REFUNDED',        // রিফান্ড সম্পন্ন (৮০০৳ বা ১,০০০৳)
+        'CANCELLED',       // বাতিল
       ],
       default: 'PENDING',
       index: true,
@@ -134,7 +135,92 @@ const houseHunterRequestSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    finderSixHourReminderSentAt: {
+      type: Date,
+      default: null,
+    },
     noResponseAlertSentAt: {
+      type: Date,
+      default: null,
+    },
+    // Finder Time Extensions: 48h initial + up to 2 x 24h self-extensions = 4 days max (Admin decides after 4 days!)
+    finderExtensionCount: {
+      type: Number,
+      default: 0,
+    },
+    finderExtensionHistory: {
+      type: [
+        {
+          requestedAt: { type: Date, default: Date.now },
+          hoursAdded: { type: Number, default: 24 },
+          reasonForAdmin: { type: String, trim: true, default: '' },
+          clientMessage: { type: String, trim: true, default: '' },
+          grantedBy: { type: String, enum: ['FINDER_SELF', 'ADMIN'], default: 'FINDER_SELF' },
+        },
+      ],
+      default: [],
+    },
+    finderExpiryWarn12hSentAt: {
+      type: Date,
+      default: null,
+    },
+    finderExpiryWarn3hSentAt: {
+      type: Date,
+      default: null,
+    },
+    needsAdminTimeDecision: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    finderFourDayReviewAlertSentAt: {
+      type: Date,
+      default: null,
+    },
+    // Client 7-day SLA, Extension & Refund Policy (800 TK partial vs 1000 TK 100% refund — Admin tracked!)
+    serviceDeadlineAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    clientExtensionHistory: {
+      type: [
+        {
+          extendedAt: { type: Date, default: Date.now },
+          daysAdded: { type: Number, default: 3 },
+          note: { type: String, trim: true, default: '' },
+          newDeadlineAt: { type: Date, default: null },
+        },
+      ],
+      default: [],
+    },
+    clientDeadlineAlertSentAt: {
+      type: Date,
+      default: null,
+    },
+    shownHousesCount: {
+      type: Number,
+      default: 0,
+    },
+    rejectedHousesCount: {
+      type: Number,
+      default: 0,
+    },
+    refundType: {
+      type: String,
+      enum: ['NONE', 'PARTIAL_800', 'FULL_1000'],
+      default: 'NONE',
+    },
+    refundAmount: {
+      type: Number,
+      default: 0,
+    },
+    refundReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    refundedAt: {
       type: Date,
       default: null,
     },

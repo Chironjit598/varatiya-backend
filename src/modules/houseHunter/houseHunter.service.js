@@ -51,6 +51,7 @@ class HouseHunterService {
       status: hasPayment ? 'PAID_ACTIVE' : (data.status || 'PENDING'),
       paymentTrxId: hasPayment ? paymentTrxId : '',
       paidAt: hasPayment ? new Date() : null,
+      serviceDeadlineAt: hasPayment ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null,
       user: user?._id || user?.id || null,
     };
 
@@ -75,6 +76,9 @@ class HouseHunterService {
     doc.paymentTrxId = trxId || senderPhone;
     doc.status = 'PAID_ACTIVE';
     doc.paidAt = new Date();
+    if (!doc.serviceDeadlineAt) {
+      doc.serviceDeadlineAt = new Date(doc.paidAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    }
     if (user && !doc.user) {
       doc.user = user._id || user.id;
     }
@@ -116,7 +120,7 @@ class HouseHunterService {
       {
         $match: {
           orderRequest: { $in: orderIds },
-          status: { $in: ['SUBMITTED', 'DEAL_CONFIRMED'] },
+          status: { $in: ['SUBMITTED', 'CLIENT_APPROVED', 'DEAL_CONFIRMED'] },
         },
       },
       { $group: { _id: '$orderRequest', count: { $sum: 1 } } },
@@ -130,21 +134,22 @@ class HouseHunterService {
     return requests.map((r) => {
       const hasAssignedFinder =
         Boolean(r.claimedByFinder) &&
-        (!r.claimExpiresAt || new Date(r.claimExpiresAt).getTime() > now);
-      const remainingHours =
-        hasAssignedFinder && r.claimExpiresAt
-          ? Math.ceil(Math.max(0, new Date(r.claimExpiresAt).getTime() - now) / (60 * 60 * 1000))
-          : 0;
+        (r.needsAdminTimeDecision === true ||
+          !r.claimExpiresAt ||
+          new Date(r.claimExpiresAt).getTime() > now);
       const finderName = hasAssignedFinder
-        ? (r.claimedByName || r.assignedAgent || 'Home Finder').split(' ')[0]
+        ? (r.claimedByName || r.assignedAgent || 'আমাদের টিম').split(' ')[0]
         : (r.assignedAgent ? String(r.assignedAgent).split(' ')[0] : null);
 
+      // IMPORTANT: Never expose Finder's internal 48h/96h timer (claimExpiresAt / remainingHours) to Customer!
       return {
         ...r,
+        claimExpiresAt: undefined,
+        claimedByPhone: undefined,
+        finderExtensionHistory: undefined,
         offersCount: offersByOrder[String(r._id)] || 0,
         hasAssignedFinder,
         assignedFinderFirstName: finderName,
-        remainingHours,
       };
     });
   }
@@ -155,7 +160,7 @@ class HouseHunterService {
   async getAllRequestsAdmin({ page = 1, limit = 20, status = '', search = '' } = {}) {
     try {
       const houseFinderOrderService = require('../houseFinder/houseFinderOrder.service');
-      await houseFinderOrderService.checkStaleNoResponseFinderLocks();
+      await houseFinderOrderService.checkFinderTimersAndAlerts();
     } catch (_) {}
 
     const now = new Date();
@@ -177,6 +182,9 @@ class HouseHunterService {
       query.finderFirstResponseAt = null;
       query.$and = query.$and || [];
       query.$and.push({ $or: noResponseFilter.$or });
+    } else if (status === 'NEEDS_TIME_DECISION') {
+      query.status = { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] };
+      query.needsAdminTimeDecision = true;
     } else if (status && status !== 'all') {
       query.status = status;
     }
@@ -201,23 +209,35 @@ class HouseHunterService {
     const limitNum = Math.max(1, parseInt(limit));
     const skip = (pageNum - 1) * limitNum;
 
-    const [total, rawRequests, noResponseCount] = await Promise.all([
-      HouseHunterRequest.countDocuments(query),
-      HouseHunterRequest.find(query)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limitNum)
-        .lean(),
-      HouseHunterRequest.countDocuments(noResponseFilter),
-    ]);
+    const [total, rawRequests, noResponseCount, needsTimeDecisionCount, clientApprovedCount] =
+      await Promise.all([
+        HouseHunterRequest.countDocuments(query),
+        HouseHunterRequest.find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limitNum)
+          .lean(),
+        HouseHunterRequest.countDocuments(noResponseFilter),
+        HouseHunterRequest.countDocuments({
+          status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+          needsAdminTimeDecision: true,
+        }),
+        HouseHunterRequest.countDocuments({ status: 'CLIENT_APPROVED' }),
+      ]);
 
     const requests = rawRequests.map((r) => {
       const isLocked =
         Boolean(r.claimedByFinder) &&
-        (!r.claimExpiresAt || new Date(r.claimExpiresAt).getTime() > now.getTime());
+        (r.needsAdminTimeDecision === true ||
+          !r.claimExpiresAt ||
+          new Date(r.claimExpiresAt).getTime() > now.getTime());
       const lockElapsedHours =
         isLocked && r.claimedAt
           ? Math.floor(Math.max(0, now.getTime() - new Date(r.claimedAt).getTime()) / (60 * 60 * 1000))
+          : 0;
+      const finderRemainingHours =
+        isLocked && r.claimExpiresAt
+          ? Math.ceil(Math.max(0, new Date(r.claimExpiresAt).getTime() - now.getTime()) / (60 * 60 * 1000))
           : 0;
       const isNoResponseOver6h =
         isLocked &&
@@ -226,17 +246,36 @@ class HouseHunterService {
         Boolean(r.claimedAt) &&
         new Date(r.claimedAt).getTime() <= sixHoursAgo.getTime();
 
+      const deadlineDate = r.serviceDeadlineAt
+        ? new Date(r.serviceDeadlineAt)
+        : r.paidAt
+          ? new Date(new Date(r.paidAt).getTime() + 7 * 24 * 60 * 60 * 1000)
+          : null;
+      const clientDaysRemaining = deadlineDate
+        ? Math.ceil((deadlineDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000))
+        : null;
+      const clientDeadlineExpired =
+        deadlineDate != null &&
+        ['PAID_ACTIVE', 'HOUSES_SHOWN'].includes(r.status) &&
+        deadlineDate.getTime() <= now.getTime();
+
       return {
         ...r,
         isLocked,
         lockElapsedHours,
+        finderRemainingHours,
         isNoResponseOver6h,
+        effectiveDeadlineAt: deadlineDate,
+        clientDaysRemaining,
+        clientDeadlineExpired,
       };
     });
 
     return {
       requests,
       noResponseCount,
+      needsTimeDecisionCount,
+      clientApprovedCount,
       pagination: {
         total,
         page: pageNum,

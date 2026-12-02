@@ -93,12 +93,41 @@ const houseFinderSubmissionSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // Automated Workflow Status (Admin has full override power!)
+    // Automated + Admin-Verified Workflow Status
     status: {
       type: String,
-      enum: ['SUBMITTED', 'DEAL_CONFIRMED', 'ADMIN_HIDDEN', 'REJECTED'],
+      enum: [
+        'SUBMITTED',       // ১ সময়ে ১টি বাসা — ক্লায়েন্ট রিভিউ করছেন
+        'CLIENT_REJECTED', // ক্লায়েন্ট পছন্দ করেননি (স্থায়ীভাবে লুকানো — ফাইন্ডার নতুন বাসা খুঁজবেন)
+        'CLIENT_APPROVED', // ক্লায়েন্ট পছন্দ করেছেন (ভল্ট আনলকড — এডমিন কল ভেরিফিকেশন বাকি)
+        'DEAL_CONFIRMED',  // এডমিন কল দিয়ে ভেরিফাই করে চূড়ান্ত সম্পন্ন (ফাইন্ডার ৫০০৳ প্রাপ্য)
+        'ADMIN_HIDDEN',    // এডমিন হাইড করেছেন
+        'REJECTED',        // এডমিন বাতিল করেছেন (ভুয়া তথ্য / নিয়ম ভঙ্গ)
+      ],
       default: 'SUBMITTED',
       index: true,
+    },
+    clientRejectReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    clientRejectedAt: {
+      type: Date,
+      default: null,
+    },
+    clientApprovedAt: {
+      type: Date,
+      default: null,
+    },
+    adminVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    adminVerificationNote: {
+      type: String,
+      trim: true,
+      default: '',
     },
     dealConfirmedAt: {
       type: Date,

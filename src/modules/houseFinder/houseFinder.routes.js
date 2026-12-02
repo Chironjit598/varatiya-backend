@@ -33,6 +33,11 @@ router.post(
   houseFinderOrderController.releaseOrderByFinder.bind(houseFinderOrderController)
 );
 router.post(
+  '/portal/orders/:orderId/extend',
+  optionalAuthenticate,
+  houseFinderOrderController.extendOrderLockByFinder.bind(houseFinderOrderController)
+);
+router.post(
   '/portal/orders/:orderId/submit',
   optionalAuthenticate,
   uploadHouseSubmissionMedia,
@@ -50,6 +55,11 @@ router.get(
   '/orders/:orderId/offers',
   optionalAuthenticate,
   houseFinderOrderController.getClientOffersForOrder.bind(houseFinderOrderController)
+);
+router.post(
+  '/submissions/:submissionId/reject-house',
+  optionalAuthenticate,
+  houseFinderOrderController.rejectHouseByClient.bind(houseFinderOrderController)
 );
 router.post(
   '/submissions/:submissionId/confirm-deal',
