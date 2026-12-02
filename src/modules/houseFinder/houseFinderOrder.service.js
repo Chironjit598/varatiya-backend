@@ -2,7 +2,7 @@ const HouseFinderApplication = require('./houseFinderApplication.model');
 const HouseFinderSubmission = require('./houseFinderSubmission.model');
 const OrderChatMessage = require('./orderChatMessage.model');
 const HouseHunterRequest = require('../houseHunter/houseHunter.model');
-const User = require('../user/user.model');
+const User = require('../auth/user.model');
 const { sendFcmPushNotification } = require('../../config/firebase');
 const { checkMessageCompliance, evaluateChatMessageSmart } = require('./chatGuard.util');
 
