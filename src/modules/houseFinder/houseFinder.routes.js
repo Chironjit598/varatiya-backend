@@ -44,16 +44,12 @@ router.get(
   houseFinderOrderController.getFinderSubmissionsAndEarnings.bind(houseFinderOrderController)
 );
 
-// Automated Client Offers, Reject Finder & Deal Confirmation APIs (1,000 TK Order)
+// Automated Client Offers & Deal Confirmation APIs (1,000 TK Order)
+// Note: Finder assignment/reassignment is strictly controlled by BasaBondhu Admin — clients cannot change Finders.
 router.get(
   '/orders/:orderId/offers',
   optionalAuthenticate,
   houseFinderOrderController.getClientOffersForOrder.bind(houseFinderOrderController)
-);
-router.post(
-  '/orders/:orderId/reject-finder',
-  optionalAuthenticate,
-  houseFinderOrderController.rejectFinderByClient.bind(houseFinderOrderController)
 );
 router.post(
   '/submissions/:submissionId/confirm-deal',
