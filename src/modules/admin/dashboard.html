@@ -550,6 +550,22 @@
           </button>
         </div>
 
+        <!-- 6-Hour No-Response Admin Alert Banner -->
+        <div id="hunterNoResponseAlert" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </span>
+            <div>
+              <h3 class="text-xs sm:text-sm font-black text-rose-900">সতর্কতা: <span id="hunterNoResponseCountText">০</span>টি লকড অর্ডারে ৬+ ঘণ্টায় কোনো রেসপন্স নেই!</h3>
+              <p class="text-[11px] sm:text-xs text-rose-700 mt-0.5">সিস্টেম অটো আনলক করেনি — নিচ থেকে ফাইন্ডারকে কল করে ফিডব্যাক নিন। ভালো ফিডব্যাক না পেলে এখান থেকেই অর্ডার আনলক করে দিন।</p>
+            </div>
+          </div>
+          <button onclick="filterHouseHunter('NO_RESPONSE_6H')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shrink-0 shadow-xs transition-all">
+            অর্ডারগুলো দেখুন
+          </button>
+        </div>
+
         <!-- Filter & Search Controls -->
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap gap-2.5 items-center justify-between text-xs">
           <div class="flex flex-wrap gap-1.5 items-center">
@@ -558,6 +574,10 @@
             <button onclick="filterHouseHunter('PENDING')" id="btnHunterFilter-PENDING" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">নতুন (Pending)</button>
             <button onclick="filterHouseHunter('CONTACTED')" id="btnHunterFilter-CONTACTED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">কথা হয়েছে (Contacted)</button>
             <button onclick="filterHouseHunter('PAID_ACTIVE')" id="btnHunterFilter-PAID_ACTIVE" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">পেমেন্ট নিশ্চিত (Active)</button>
+            <button onclick="filterHouseHunter('NO_RESPONSE_6H')" id="btnHunterFilter-NO_RESPONSE_6H" class="px-3 py-1.5 rounded-lg font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-all flex items-center gap-1">
+              <span>⚠️ রেসপন্স নেই (6h+)</span>
+              <span id="badgeHunterNoResponse" class="hidden bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+            </button>
             <button onclick="filterHouseHunter('COMPLETED')" id="btnHunterFilter-COMPLETED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">সম্পন্ন (Completed)</button>
             <button onclick="filterHouseHunter('REFUNDED')" id="btnHunterFilter-REFUNDED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">রিফান্ড (Refunded)</button>
           </div>
@@ -4710,12 +4730,18 @@
     function filterHouseHunter(type) {
       hunterFilter = type;
       hunterPage = 1;
-      ['all', 'PENDING', 'CONTACTED', 'PAID_ACTIVE', 'COMPLETED', 'REFUNDED'].forEach(f => {
+      ['all', 'PENDING', 'CONTACTED', 'PAID_ACTIVE', 'NO_RESPONSE_6H', 'COMPLETED', 'REFUNDED'].forEach(f => {
         const btn = document.getElementById(`btnHunterFilter-${f}`);
         if (btn) {
-          btn.className = f === type 
-            ? 'px-3 py-1.5 rounded-lg font-bold bg-emerald-600 text-white shadow-sm transition-all'
-            : 'px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all';
+          if (f === 'NO_RESPONSE_6H') {
+            btn.className = f === type
+              ? 'px-3 py-1.5 rounded-lg font-bold bg-rose-600 text-white shadow-sm transition-all flex items-center gap-1'
+              : 'px-3 py-1.5 rounded-lg font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-all flex items-center gap-1';
+          } else {
+            btn.className = f === type
+              ? 'px-3 py-1.5 rounded-lg font-bold bg-emerald-600 text-white shadow-sm transition-all'
+              : 'px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all';
+          }
         }
       });
       fetchHouseHunterRequests();
@@ -4736,11 +4762,30 @@
 
         const res = await apiCall(`/house-hunter?${queryParams.toString()}`);
         const requests = res.requests || [];
+        const noResponseCount = Number(res.noResponseCount || 0);
         const pagination = res.pagination || { total: requests.length, page: 1, totalPages: 1 };
         
         const badge = document.getElementById('tabHouseHunterBadge');
         if (badge) {
-          badge.textContent = pagination.total || '0';
+          if (noResponseCount > 0) {
+            badge.textContent = `${pagination.total || 0} • ⚠️${noResponseCount}`;
+            badge.className = 'bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full';
+          } else {
+            badge.textContent = pagination.total || '0';
+            badge.className = 'bg-emerald-100 text-emerald-800 text-[10px] font-black px-1.5 py-0.5 rounded-full';
+          }
+        }
+
+        const alertBox = document.getElementById('hunterNoResponseAlert');
+        const countText = document.getElementById('hunterNoResponseCountText');
+        const filterBadge = document.getElementById('badgeHunterNoResponse');
+        if (alertBox && countText) {
+          countText.textContent = noResponseCount;
+          alertBox.classList.toggle('hidden', noResponseCount <= 0);
+        }
+        if (filterBadge) {
+          filterBadge.textContent = noResponseCount;
+          filterBadge.classList.toggle('hidden', noResponseCount <= 0);
         }
 
         renderHouseHunterRequests(requests, pagination);
@@ -4775,9 +4820,40 @@
         const curStatus = r.status || 'PENDING';
         const st = statusMap[curStatus] || { label: curStatus, class: 'bg-slate-100 text-slate-700' };
         const postDate = new Date(r.createdAt).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
+        const isLocked = Boolean(r.isLocked);
+        const isNoResponse = Boolean(r.isNoResponseOver6h);
+        const finderName = r.claimedByName || r.assignedAgent || 'Home Finder';
+        const finderPhone = r.claimedByPhone || '';
+        const elapsedHours = Number(r.lockElapsedHours || 0);
+        const safeFinderName = String(finderName).replace(/'/g, "\\'");
+
+        const lockBoxHtml = isLocked ? `
+          <div class="mt-3 p-3 rounded-xl border ${isNoResponse ? 'bg-rose-50 border-rose-300' : 'bg-teal-50/70 border-teal-200'} space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-black ${isNoResponse ? 'bg-rose-600 text-white' : (r.finderFirstResponseAt ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900')}">
+                  ${isNoResponse ? `🚨 ${elapsedHours} ঘণ্টা পার — কোনো রেসপন্স নেই!` : (r.finderFirstResponseAt ? '✅ ফাইন্ডার রেসপন্স করেছেন' : `⏳ লকড (${elapsedHours} ঘণ্টা আগে)`)}
+                </span>
+                <div class="mt-1.5 text-xs font-black text-slate-900">${finderName}</div>
+                ${finderPhone ? `<div class="text-[11px] font-mono font-bold text-slate-700">${finderPhone}</div>` : ''}
+              </div>
+              <div class="flex flex-col gap-1.5 items-end">
+                ${finderPhone ? `
+                  <a href="tel:${finderPhone}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-2xs">
+                    <i class="fa-solid fa-phone"></i> ফাইন্ডারকে কল
+                  </a>
+                ` : ''}
+                <button onclick="adminUnlockHunterOrder('${id}', '${safeFinderName}')" class="px-2.5 py-1.5 rounded-lg ${isNoResponse ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-300'} text-[11px] font-bold flex items-center gap-1 transition-all">
+                  <i class="fa-solid fa-unlock"></i> অর্ডার আনলক করুন
+                </button>
+              </div>
+            </div>
+            ${isNoResponse ? `<p class="text-[11px] font-bold text-rose-800">ফাইন্ডার ৬ ঘণ্টার বেশি সময় ধরে কোনো মেসেজ বা বাসা দেননি। কল করে কথা বলুন—ভালো ফিডব্যাক না পেলে এখান থেকে আনলক করুন।</p>` : ''}
+          </div>
+        ` : '';
 
         return `
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3 relative hover:border-emerald-300 transition-all">
+          <div class="bg-white rounded-2xl p-4 border ${isNoResponse ? 'border-rose-400 ring-2 ring-rose-100' : 'border-slate-200 hover:border-emerald-300'} shadow-sm flex flex-col justify-between space-y-3 relative transition-all">
             <div>
               <div class="flex justify-between items-start gap-2">
                 <div>
@@ -4838,6 +4914,8 @@
                 </div>
               ` : ''}
 
+              ${lockBoxHtml}
+
               <!-- Admin Notes & Agent Assignment -->
               <div class="mt-3 space-y-1.5 text-xs">
                 <div class="flex gap-2">
@@ -4895,6 +4973,30 @@
         showToast('এজেন্ট ও পেমেন্ট তথ্য সংরক্ষিত হয়েছে!');
       } catch (err) {
         showStatusPopup({ title: 'সংরক্ষণ ব্যর্থ', message: err.message, type: 'error' });
+      }
+    }
+
+    async function adminUnlockHunterOrder(orderId, finderName) {
+      const confirmed = await showConfirmDialog({
+        title: 'অর্ডার আনলক নিশ্চিতকরণ',
+        message: `আপনি কি ফাইন্ডার <strong>'${finderName}'</strong>-এর লক খুলে দিতে চান? আনলক করলে অন্য অনুমোদিত ফাইন্ডাররা অর্ডারটি গ্রহণ করে বাসা খুঁজতে পারবেন।`,
+        icon: 'fa-unlock',
+        iconBg: 'bg-amber-100 text-amber-700',
+        confirmBtnText: 'হ্যাঁ, আনলক করুন',
+        confirmBtnClass: 'bg-rose-600 hover:bg-rose-700 text-white'
+      });
+      if (!confirmed) return;
+
+      try {
+        await apiCall(`/house-finders/orders/${orderId}/unlock`, 'PATCH');
+        showStatusPopup({
+          title: 'অর্ডার আনলক হয়েছে! 🔓',
+          message: 'অর্ডারটি এখন নতুন Home Finder-দের জন্য উন্মুক্ত করা হয়েছে।',
+          type: 'success'
+        });
+        fetchHouseHunterRequests();
+      } catch (err) {
+        showStatusPopup({ title: 'আনলক ব্যর্থ', message: err.message, type: 'error' });
       }
     }
 

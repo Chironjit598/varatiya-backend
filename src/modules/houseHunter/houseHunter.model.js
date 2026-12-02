@@ -130,6 +130,14 @@ const houseHunterRequestSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    finderFirstResponseAt: {
+      type: Date,
+      default: null,
+    },
+    noResponseAlertSentAt: {
+      type: Date,
+      default: null,
+    },
     rejectedFinderPhones: {
       type: [String],
       default: [],

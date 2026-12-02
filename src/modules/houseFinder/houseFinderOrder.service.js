@@ -3,6 +3,7 @@ const HouseFinderSubmission = require('./houseFinderSubmission.model');
 const OrderChatMessage = require('./orderChatMessage.model');
 const HouseHunterRequest = require('../houseHunter/houseHunter.model');
 const User = require('../auth/user.model');
+const Notification = require('../notification/notification.model');
 const { sendFcmPushNotification } = require('../../config/firebase');
 const { checkMessageCompliance, evaluateChatMessageSmart } = require('./chatGuard.util');
 
@@ -39,6 +40,47 @@ function isSamePhone(a, b) {
 
 const CLAIM_LOCK_HOURS = 48;
 const MAX_ACTIVE_CLAIMS_PER_FINDER = 3;
+const NO_RESPONSE_ALERT_HOURS = 6;
+const ADMIN_ALERT_PHONES = Array.from(
+  new Set(
+    ['01306070598', ...(process.env.ADMIN_ALERT_PHONES || '').split(',')]
+      .map((p) => last10Digits(p))
+      .filter((p) => p.length === 10)
+  )
+);
+
+async function notifyAdmins({ title, body, data = {} }) {
+  for (const l10 of ADMIN_ALERT_PHONES) {
+    try {
+      const adminUser = await User.findOne({ phoneNumber: new RegExp(`${l10}$`) })
+        .select('_id fcmToken')
+        .lean();
+      if (!adminUser) continue;
+
+      Notification.create({
+        userId: adminUser._id,
+        title,
+        body,
+        type: 'SYSTEM',
+        data: {
+          action: 'ADMIN_FINDER_NO_RESPONSE',
+          metadata: data,
+        },
+      }).catch(() => {});
+
+      if (adminUser.fcmToken) {
+        await sendFcmPushNotification({
+          token: adminUser.fcmToken,
+          title,
+          body,
+          data,
+        });
+      }
+    } catch (err) {
+      console.warn('[Admin Alert] Skipped:', err.message);
+    }
+  }
+}
 
 class HouseFinderOrderService {
   /**
@@ -66,6 +108,8 @@ class HouseFinderOrderService {
           claimedByPhone: '',
           claimedAt: null,
           claimExpiresAt: null,
+          finderFirstResponseAt: null,
+          noResponseAlertSentAt: null,
           assignedAgent: '',
           status: 'PAID_ACTIVE',
         },
@@ -302,6 +346,8 @@ class HouseFinderOrderService {
           assignedAgent: finder.fullName,
           claimedAt: now,
           claimExpiresAt: expiresAt,
+          finderFirstResponseAt: null,
+          noResponseAlertSentAt: null,
         },
       },
       { new: true }
@@ -376,6 +422,8 @@ class HouseFinderOrderService {
     order.claimedByPhone = '';
     order.claimedAt = null;
     order.claimExpiresAt = null;
+    order.finderFirstResponseAt = null;
+    order.noResponseAlertSentAt = null;
     order.assignedAgent = '';
     order.status = 'PAID_ACTIVE';
     await order.save();
@@ -492,6 +540,9 @@ class HouseFinderOrderService {
     }
     if (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() < minReviewExpiry.getTime()) {
       order.claimExpiresAt = minReviewExpiry;
+    }
+    if (!order.finderFirstResponseAt) {
+      order.finderFirstResponseAt = now;
     }
     await order.save();
 
@@ -711,6 +762,8 @@ class HouseFinderOrderService {
     order.claimedByPhone = '';
     order.claimedAt = null;
     order.claimExpiresAt = null;
+    order.finderFirstResponseAt = null;
+    order.noResponseAlertSentAt = null;
     order.assignedAgent = '';
     order.status = 'PAID_ACTIVE';
     await order.save();
@@ -985,6 +1038,13 @@ class HouseFinderOrderService {
       isBlocked: false,
     });
 
+    if (normalizedRole === 'FINDER' && !order.finderFirstResponseAt) {
+      await HouseHunterRequest.updateOne(
+        { _id: order._id, finderFirstResponseAt: null },
+        { $set: { finderFirstResponseAt: new Date() } }
+      ).catch(() => {});
+    }
+
     const recipientPhone = normalizedRole === 'FINDER' ? order.phone : activeFinderPhone;
     notifyUserByPhone(recipientPhone, {
       title: `💬 ${senderName} নতুন মেসেজ পাঠিয়েছেন`,
@@ -1168,6 +1228,13 @@ class HouseFinderOrderService {
       isBlocked: false,
     });
 
+    if (normalizedRole === 'FINDER' && !order.finderFirstResponseAt) {
+      await HouseHunterRequest.updateOne(
+        { _id: order._id, finderFirstResponseAt: null },
+        { $set: { finderFirstResponseAt: new Date() } }
+      ).catch(() => {});
+    }
+
     // Notify the other party via Push Notification (non-blocking)
     const recipientPhone = normalizedRole === 'FINDER' ? order.phone : submission.finderPhone;
     notifyUserByPhone(recipientPhone, {
@@ -1329,12 +1396,104 @@ class HouseFinderOrderService {
     order.claimedByPhone = '';
     order.claimedAt = null;
     order.claimExpiresAt = null;
+    order.finderFirstResponseAt = null;
+    order.noResponseAlertSentAt = null;
     order.assignedAgent = '';
     if (order.status === 'HOUSES_SHOWN') {
       order.status = 'PAID_ACTIVE';
     }
     await order.save();
     return { orderId: order._id, unlocked: true };
+  }
+
+  /**
+   * 6-Hour No-Response Monitor (NO auto-unlock!):
+   * Flags & alerts Admin if a Finder locked an order >= 6h ago and has sent zero responses/submissions,
+   * so Admin can call the Finder for feedback and unlock manually from Admin Dashboard if needed.
+   */
+  async checkStaleNoResponseFinderLocks() {
+    const now = new Date();
+    const sixHoursAgo = new Date(now.getTime() - NO_RESPONSE_ALERT_HOURS * 60 * 60 * 1000);
+
+    const candidates = await HouseHunterRequest.find({
+      status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+      claimedByFinder: { $ne: null },
+      claimedAt: { $lte: sixHoursAgo },
+      finderFirstResponseAt: null,
+      noResponseAlertSentAt: null,
+      $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+    })
+      .select('_id name phone targetArea claimedByName claimedByPhone claimedAt')
+      .lean();
+
+    if (!candidates.length) return 0;
+
+    let alerted = 0;
+    for (const order of candidates) {
+      try {
+        const finderL10 = last10Digits(order.claimedByPhone);
+        const [firstChat, firstSub] = await Promise.all([
+          OrderChatMessage.findOne({
+            orderRequest: order._id,
+            senderRole: 'FINDER',
+            createdAt: { $gte: order.claimedAt },
+          })
+            .select('createdAt')
+            .sort({ createdAt: 1 })
+            .lean(),
+          finderL10
+            ? HouseFinderSubmission.findOne({
+                orderRequest: order._id,
+                finderPhone: new RegExp(`${finderL10}$`),
+                createdAt: { $gte: order.claimedAt },
+              })
+                .select('createdAt')
+                .sort({ createdAt: 1 })
+                .lean()
+            : null,
+        ]);
+
+        const responseDate = firstChat?.createdAt || firstSub?.createdAt || null;
+        if (responseDate) {
+          await HouseHunterRequest.updateOne(
+            { _id: order._id, finderFirstResponseAt: null },
+            { $set: { finderFirstResponseAt: responseDate } }
+          );
+          continue;
+        }
+
+        const marked = await HouseHunterRequest.findOneAndUpdate(
+          { _id: order._id, noResponseAlertSentAt: null },
+          { $set: { noResponseAlertSentAt: now } },
+          { new: true }
+        ).lean();
+        if (!marked) continue;
+
+        const elapsedHours = Math.max(
+          NO_RESPONSE_ALERT_HOURS,
+          Math.floor((now.getTime() - new Date(order.claimedAt).getTime()) / (60 * 60 * 1000))
+        );
+        const orderCode = String(order._id).slice(-6).toUpperCase();
+        const area = order.targetArea || 'ঢাকা';
+        const finderName = order.claimedByName || 'Home Finder';
+        const finderPhone = order.claimedByPhone || '';
+
+        await notifyAdmins({
+          title: `⚠️ ${elapsedHours} ঘণ্টা পার — ফাইন্ডার কোনো রেসপন্স করেননি!`,
+          body: `অর্ডার #${orderCode} (${area}) • ফাইন্ডার: ${finderName} (${finderPhone}) এখনো কোনো মেসেজ বা আপডেট দেননি। কথা বলে দেখুন, ভালো ফিডব্যাক না পেলে Dashboard থেকে আনলক করুন।`,
+          data: {
+            type: 'ADMIN_FINDER_NO_RESPONSE',
+            orderId: String(order._id),
+            finderPhone,
+          },
+        });
+        alerted += 1;
+      } catch (err) {
+        console.warn('[NoResponseMonitor] Error checking order:', err.message);
+      }
+    }
+
+    return alerted;
   }
 
   async adminGetRecentViolations(limit = 50) {

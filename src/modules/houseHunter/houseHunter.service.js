@@ -153,9 +153,31 @@ class HouseHunterService {
    * Admin: Get all requests with filters & pagination
    */
   async getAllRequestsAdmin({ page = 1, limit = 20, status = '', search = '' } = {}) {
+    try {
+      const houseFinderOrderService = require('../houseFinder/houseFinderOrder.service');
+      await houseFinderOrderService.checkStaleNoResponseFinderLocks();
+    } catch (_) {}
+
+    const now = new Date();
+    const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000);
+    const noResponseFilter = {
+      status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+      claimedByFinder: { $ne: null },
+      claimedAt: { $lte: sixHoursAgo },
+      finderFirstResponseAt: null,
+      $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+    };
+
     const query = {};
 
-    if (status && status !== 'all') {
+    if (status === 'NO_RESPONSE_6H') {
+      query.status = noResponseFilter.status;
+      query.claimedByFinder = noResponseFilter.claimedByFinder;
+      query.claimedAt = noResponseFilter.claimedAt;
+      query.finderFirstResponseAt = null;
+      query.$and = query.$and || [];
+      query.$and.push({ $or: noResponseFilter.$or });
+    } else if (status && status !== 'all') {
       query.status = status;
     }
 
@@ -168,6 +190,8 @@ class HouseHunterService {
         { targetSubArea: { $regex: term, $options: 'i' } },
         { customLocationNote: { $regex: term, $options: 'i' } },
         { assignedAgent: { $regex: term, $options: 'i' } },
+        { claimedByName: { $regex: term, $options: 'i' } },
+        { claimedByPhone: { $regex: term, $options: 'i' } },
       ];
       query.$and = query.$and || [];
       query.$and.push({ $or: or });
@@ -177,17 +201,42 @@ class HouseHunterService {
     const limitNum = Math.max(1, parseInt(limit));
     const skip = (pageNum - 1) * limitNum;
 
-    const [total, requests] = await Promise.all([
+    const [total, rawRequests, noResponseCount] = await Promise.all([
       HouseHunterRequest.countDocuments(query),
       HouseHunterRequest.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum)
         .lean(),
+      HouseHunterRequest.countDocuments(noResponseFilter),
     ]);
+
+    const requests = rawRequests.map((r) => {
+      const isLocked =
+        Boolean(r.claimedByFinder) &&
+        (!r.claimExpiresAt || new Date(r.claimExpiresAt).getTime() > now.getTime());
+      const lockElapsedHours =
+        isLocked && r.claimedAt
+          ? Math.floor(Math.max(0, now.getTime() - new Date(r.claimedAt).getTime()) / (60 * 60 * 1000))
+          : 0;
+      const isNoResponseOver6h =
+        isLocked &&
+        ['PAID_ACTIVE', 'HOUSES_SHOWN'].includes(r.status) &&
+        !r.finderFirstResponseAt &&
+        Boolean(r.claimedAt) &&
+        new Date(r.claimedAt).getTime() <= sixHoursAgo.getTime();
+
+      return {
+        ...r,
+        isLocked,
+        lockElapsedHours,
+        isNoResponseOver6h,
+      };
+    });
 
     return {
       requests,
+      noResponseCount,
       pagination: {
         total,
         page: pageNum,
