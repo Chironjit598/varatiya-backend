@@ -313,11 +313,29 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    // Notify client via Push Notification (non-blocking)
+    // Ensure initial system welcome message exists in direct order chat for this Finder
     const finderFirst = (locked.claimedByName || 'Home Finder').split(' ')[0];
+    const existingWelcome = await OrderChatMessage.findOne({
+      orderRequest: locked._id,
+      submission: null,
+      finderPhone: new RegExp(`${last10Digits(finder.phoneNumber)}$`),
+    }).lean();
+    if (!existingWelcome) {
+      await OrderChatMessage.create({
+        submission: null,
+        orderRequest: locked._id,
+        finderPhone: finder.phoneNumber,
+        senderRole: 'ADMIN',
+        senderName: 'BasaBondhu সিস্টেম',
+        text: `এজেন্ট ${finderFirst} অর্ডারটি গ্রহণ করেছেন! বাসার পছন্দ, ফ্লোর, রাস্তা বা বিশেষ কোনো চাহিদা নিয়ে আপনারা এখানে সরাসরি চ্যাট করতে পারবেন। (নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা/হোল্ডিং নম্বর শেয়ার করা নিষিদ্ধ)`,
+        isBlocked: false,
+      });
+    }
+
+    // Notify client via Push Notification (non-blocking)
     notifyUserByPhone(locked.phone, {
-      title: '🏠 আপনার বাসা খোঁজার এজেন্ট নির্ধারিত হয়েছেন!',
-      body: `এজেন্ট ${finderFirst} আপনার ${locked.targetArea || 'নির্ধারিত এলাকার'} বাসা খুঁজতে মাঠে নেমেছেন।`,
+      title: '🏠 আপনার বাসা খোঁজার এজেন্ট যুক্ত হয়েছেন!',
+      body: `এজেন্ট ${finderFirst} আপনার ${locked.targetArea || 'নির্ধারিত এলাকার'} বাসা খুঁজতে কাজ শুরু করেছেন। এখনই অ্যাপে ঢুকে এজেন্টের সাথে চ্যাট করতে পারবেন!`,
       data: { type: 'HOUSE_HUNTER_CLAIMED', orderId: String(locked._id) },
     });
 
@@ -785,6 +803,211 @@ class HouseFinderOrderService {
   }
 
   /**
+   * Helper: Resolve active locked Finder on an order (or confirmed deal Finder if COMPLETED)
+   */
+  async _resolveActiveOrderChatContext(orderId) {
+    await this.releaseExpiredOrderLocks();
+    const order = await HouseHunterRequest.findById(orderId).lean();
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const now = new Date();
+    const hasValidLock =
+      Boolean(order.claimedByFinder) &&
+      Boolean(order.claimedByPhone) &&
+      (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() > now.getTime());
+
+    let activeFinderPhone = hasValidLock ? order.claimedByPhone : '';
+    let activeFinderName = hasValidLock ? (order.claimedByName || order.assignedAgent || 'Home Finder') : '';
+
+    if (!activeFinderPhone && order.status === 'COMPLETED') {
+      const confirmedSub = await HouseFinderSubmission.findOne({
+        orderRequest: order._id,
+        status: 'DEAL_CONFIRMED',
+      }).lean();
+      if (confirmedSub) {
+        activeFinderPhone = confirmedSub.finderPhone;
+        activeFinderName = confirmedSub.finderName || 'Home Finder';
+      }
+    }
+
+    if (!activeFinderPhone) {
+      const err = new Error('বর্তমানে কোনো Home Finder এই অর্ডারটি লক করেননি। এজেন্ট লক করলেই চ্যাট চালু হবে।');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    return { order, activeFinderPhone, activeFinderName };
+  }
+
+  /**
+   * Order-Level Guarded Chat (enabled immediately when Finder locks an order, even before video submission!)
+   */
+  async getOrderGuardedChatMessages(orderId, { role, phone }) {
+    const { order, activeFinderPhone, activeFinderName } = await this._resolveActiveOrderChatContext(orderId);
+
+    const normalizedRole = String(role || '').toUpperCase();
+    if (normalizedRole === 'FINDER') {
+      if (!isSamePhone(activeFinderPhone, phone)) {
+        const err = new Error('এই চ্যাটে প্রবেশের অনুমতি আপনার নেই');
+        err.statusCode = 403;
+        throw err;
+      }
+    } else if (normalizedRole === 'CLIENT') {
+      if (phone && !isSamePhone(order.phone, phone)) {
+        const err = new Error('এই চ্যাটে প্রবেশের অনুমতি আপনার নেই');
+        err.statusCode = 403;
+        throw err;
+      }
+    } else {
+      const err = new Error('অবৈধ ইউজার রোল');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const finderRegex = new RegExp(`${last10Digits(activeFinderPhone)}$`);
+    const messages = await OrderChatMessage.find({
+      orderRequest: order._id,
+      submission: null,
+      finderPhone: finderRegex,
+      isBlocked: false,
+    })
+      .sort({ createdAt: 1 })
+      .limit(200)
+      .lean();
+
+    return {
+      submissionSummary: {
+        _id: order._id,
+        publicArea: order.targetArea,
+        publicRoadInfo: `বাজেট ৳${order.budgetMax}`,
+        rentPrice: order.budgetMax,
+        status: order.status,
+        finderFirstName: (activeFinderName || 'Home Finder').split(' ')[0],
+        clientFirstName: (order.name || 'ক্লায়েন্ট').split(' ')[0],
+      },
+      messages: messages.map((m) => ({
+        _id: m._id,
+        senderRole: m.senderRole,
+        senderName: m.senderName,
+        text: m.text,
+        createdAt: m.createdAt,
+      })),
+    };
+  }
+
+  /**
+   * Order-Level Guarded Chat: Send message with strict 3-Tier Anti-Bypass compliance check!
+   */
+  async sendOrderGuardedChatMessage(orderId, { role, phone, text }) {
+    const { order, activeFinderPhone, activeFinderName } = await this._resolveActiveOrderChatContext(orderId);
+
+    const normalizedRole = String(role || '').toUpperCase();
+    let senderName = '';
+    let senderPhone = '';
+
+    if (normalizedRole === 'FINDER') {
+      if (!isSamePhone(activeFinderPhone, phone)) {
+        const err = new Error('এই চ্যাটে মেসেজ পাঠানোর অনুমতি আপনার নেই');
+        err.statusCode = 403;
+        throw err;
+      }
+      senderName = `${(activeFinderName || 'Home Finder').split(' ')[0]} (Finder)`;
+      senderPhone = activeFinderPhone;
+    } else if (normalizedRole === 'CLIENT') {
+      if (phone && !isSamePhone(order.phone, phone)) {
+        const err = new Error('এই চ্যাটে মেসেজ পাঠানোর অনুমতি আপনার নেই');
+        err.statusCode = 403;
+        throw err;
+      }
+      senderName = `${(order.name || 'ক্লায়েন্ট').split(' ')[0]} (ক্লায়েন্ট)`;
+      senderPhone = order.phone;
+    } else {
+      const err = new Error('অবৈধ ইউজার রোল');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const finderRegex = new RegExp(`${last10Digits(activeFinderPhone)}$`);
+    const recentRaw = await OrderChatMessage.find({
+      orderRequest: order._id,
+      submission: null,
+      finderPhone: finderRegex,
+    })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select('senderRole text isBlocked createdAt')
+      .lean();
+    const recentMessages = recentRaw.reverse();
+
+    const compliance = await evaluateChatMessageSmart(text, {
+      recentMessages,
+      senderRole: normalizedRole,
+    });
+    if (!compliance.allowed) {
+      if (compliance.violationType !== 'EMPTY') {
+        await OrderChatMessage.create({
+          submission: null,
+          orderRequest: order._id,
+          finderPhone: activeFinderPhone,
+          senderRole: normalizedRole,
+          senderName,
+          senderPhone,
+          text: String(text || '').trim(),
+          isBlocked: true,
+          violationType: compliance.violationType,
+          blockReason:
+            compliance.checkedBy === 'OPENAI'
+              ? `[AI Guard] ${compliance.reason}`
+              : compliance.reason,
+        });
+      }
+
+      return {
+        blocked: true,
+        violationType: compliance.violationType,
+        ruleTitle: compliance.ruleTitle,
+        reason: compliance.reason,
+      };
+    }
+
+    const saved = await OrderChatMessage.create({
+      submission: null,
+      orderRequest: order._id,
+      finderPhone: activeFinderPhone,
+      senderRole: normalizedRole,
+      senderName,
+      senderPhone,
+      text: String(text).trim(),
+      isBlocked: false,
+    });
+
+    const recipientPhone = normalizedRole === 'FINDER' ? order.phone : activeFinderPhone;
+    notifyUserByPhone(recipientPhone, {
+      title: `💬 ${senderName} নতুন মেসেজ পাঠিয়েছেন`,
+      body: String(text).trim().slice(0, 120),
+      data: {
+        type: 'HOUSE_HUNTER_ORDER_CHAT',
+        orderId: String(order._id),
+      },
+    });
+
+    return {
+      blocked: false,
+      message: {
+        _id: saved._id,
+        senderRole: saved.senderRole,
+        senderName: saved.senderName,
+        text: saved.text,
+        createdAt: saved.createdAt,
+      },
+    };
+  }
+
+  /**
    * Guarded Chat: Fetch clean messages for a submission (Client or Finder)
    */
   async getGuardedChatMessages(submissionId, { role, phone }) {
@@ -1117,6 +1340,7 @@ class HouseFinderOrderService {
   async adminGetRecentViolations(limit = 50) {
     const violations = await OrderChatMessage.find({ isBlocked: true })
       .populate('submission', 'publicArea publicRoadInfo finderName finderPhone rentPrice')
+      .populate('orderRequest', 'name phone targetArea budgetMax status claimedByName claimedByPhone')
       .sort({ createdAt: -1 })
       .limit(limit)
       .lean();

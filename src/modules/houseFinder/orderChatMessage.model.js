@@ -5,13 +5,19 @@ const orderChatMessageSchema = new mongoose.Schema(
     submission: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'HouseFinderSubmission',
-      required: true,
+      default: null,
       index: true,
     },
     orderRequest: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'HouseHunterRequest',
       required: true,
+      index: true,
+    },
+    finderPhone: {
+      type: String,
+      trim: true,
+      default: '',
       index: true,
     },
     senderRole: {
@@ -53,6 +59,7 @@ const orderChatMessageSchema = new mongoose.Schema(
 );
 
 orderChatMessageSchema.index({ submission: 1, isBlocked: 1, createdAt: 1 });
+orderChatMessageSchema.index({ orderRequest: 1, submission: 1, finderPhone: 1, isBlocked: 1, createdAt: 1 });
 orderChatMessageSchema.index({ isBlocked: 1, createdAt: -1 });
 
 module.exports = mongoose.model('OrderChatMessage', orderChatMessageSchema);

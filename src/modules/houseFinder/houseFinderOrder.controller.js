@@ -162,6 +162,53 @@ class HouseFinderOrderController {
     }
   }
 
+  async getOrderGuardedChatMessages(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const role = req.query.role || 'CLIENT';
+      const phone = req.query.phone || req.user?.phoneNumber || '';
+      const result = await houseFinderOrderService.getOrderGuardedChatMessages(orderId, { role, phone });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async sendOrderGuardedChatMessage(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const { role, text } = req.body;
+      const phone = req.body.phone || req.user?.phoneNumber || '';
+
+      const result = await houseFinderOrderService.sendOrderGuardedChatMessage(orderId, {
+        role,
+        phone,
+        text,
+      });
+
+      if (result.blocked) {
+        return res.status(422).json({
+          success: false,
+          blocked: true,
+          violationType: result.violationType,
+          ruleTitle: result.ruleTitle,
+          message: result.reason,
+        });
+      }
+
+      return ApiResponse.success(res, {
+        statusCode: 201,
+        message: 'মেসেজ পাঠানো হয়েছে',
+        data: result.message,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getGuardedChatMessages(req, res, next) {
     try {
       const { submissionId } = req.params;

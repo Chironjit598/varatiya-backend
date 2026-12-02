@@ -61,7 +61,17 @@ router.post(
   houseFinderOrderController.confirmDealByClient.bind(houseFinderOrderController)
 );
 
-// Anti-Bypass Guarded Chat APIs (Client <-> Finder)
+// Anti-Bypass Guarded Chat APIs (Client <-> Finder — Order-level right after Lock + Submission-level)
+router.get(
+  '/orders/:orderId/chat',
+  optionalAuthenticate,
+  houseFinderOrderController.getOrderGuardedChatMessages.bind(houseFinderOrderController)
+);
+router.post(
+  '/orders/:orderId/chat',
+  optionalAuthenticate,
+  houseFinderOrderController.sendOrderGuardedChatMessage.bind(houseFinderOrderController)
+);
 router.get(
   '/submissions/:submissionId/chat',
   optionalAuthenticate,
