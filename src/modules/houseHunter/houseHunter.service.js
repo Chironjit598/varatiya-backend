@@ -1,4 +1,5 @@
 const HouseHunterRequest = require('./houseHunter.model');
+const HouseFinderSubmission = require('../houseFinder/houseFinderSubmission.model');
 
 class HouseHunterService {
   /**
@@ -83,7 +84,7 @@ class HouseHunterService {
   }
 
   /**
-   * Get user's own requests
+   * Get user's own requests (enriched with live offersCount & active Finder lock info for 1-tap UX!)
    */
   async getMyRequests(phone, userId = null) {
     const query = {};
@@ -94,7 +95,10 @@ class HouseHunterService {
     }
     if (phone) {
       const cleanPhone = String(phone).replace(/[^\d]/g, '');
-      if (cleanPhone) {
+      if (cleanPhone.length >= 10) {
+        const l10 = cleanPhone.slice(-10);
+        conditions.push({ phone: new RegExp(`${l10}$`) });
+      } else if (cleanPhone) {
         conditions.push({ phone: cleanPhone });
       }
     }
@@ -104,7 +108,45 @@ class HouseHunterService {
     }
 
     query.$or = conditions;
-    return HouseHunterRequest.find(query).sort({ createdAt: -1 }).lean();
+    const requests = await HouseHunterRequest.find(query).sort({ createdAt: -1 }).lean();
+    if (!requests.length) return [];
+
+    const orderIds = requests.map((r) => r._id);
+    const offerAgg = await HouseFinderSubmission.aggregate([
+      {
+        $match: {
+          orderRequest: { $in: orderIds },
+          status: { $in: ['SUBMITTED', 'DEAL_CONFIRMED'] },
+        },
+      },
+      { $group: { _id: '$orderRequest', count: { $sum: 1 } } },
+    ]);
+    const offersByOrder = {};
+    for (const row of offerAgg) {
+      offersByOrder[String(row._id)] = row.count;
+    }
+
+    const now = Date.now();
+    return requests.map((r) => {
+      const hasAssignedFinder =
+        Boolean(r.claimedByFinder) &&
+        (!r.claimExpiresAt || new Date(r.claimExpiresAt).getTime() > now);
+      const remainingHours =
+        hasAssignedFinder && r.claimExpiresAt
+          ? Math.ceil(Math.max(0, new Date(r.claimExpiresAt).getTime() - now) / (60 * 60 * 1000))
+          : 0;
+      const finderName = hasAssignedFinder
+        ? (r.claimedByName || r.assignedAgent || 'Home Finder').split(' ')[0]
+        : (r.assignedAgent ? String(r.assignedAgent).split(' ')[0] : null);
+
+      return {
+        ...r,
+        offersCount: offersByOrder[String(r._id)] || 0,
+        hasAssignedFinder,
+        assignedFinderFirstName: finderName,
+        remainingHours,
+      };
+    });
   }
 
   /**

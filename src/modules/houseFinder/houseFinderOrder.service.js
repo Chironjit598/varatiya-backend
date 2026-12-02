@@ -2,7 +2,29 @@ const HouseFinderApplication = require('./houseFinderApplication.model');
 const HouseFinderSubmission = require('./houseFinderSubmission.model');
 const OrderChatMessage = require('./orderChatMessage.model');
 const HouseHunterRequest = require('../houseHunter/houseHunter.model');
+const User = require('../user/user.model');
+const { sendFcmPushNotification } = require('../../config/firebase');
 const { checkMessageCompliance, evaluateChatMessageSmart } = require('./chatGuard.util');
+
+async function notifyUserByPhone(phone, { title, body, data = {} }) {
+  try {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return;
+    const l10 = digits.slice(-10);
+    const user = await User.findOne({ phoneNumber: new RegExp(`${l10}$`) })
+      .select('_id fcmToken')
+      .lean();
+    if (!user || !user.fcmToken) return;
+    await sendFcmPushNotification({
+      token: user.fcmToken,
+      title,
+      body,
+      data,
+    });
+  } catch (err) {
+    console.warn('[HouseFinder Push] Skipped:', err.message);
+  }
+}
 
 function last10Digits(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -291,6 +313,14 @@ class HouseFinderOrderService {
       throw err;
     }
 
+    // Notify client via Push Notification (non-blocking)
+    const finderFirst = (locked.claimedByName || 'Home Finder').split(' ')[0];
+    notifyUserByPhone(locked.phone, {
+      title: '🏠 আপনার বাসা খোঁজার এজেন্ট নির্ধারিত হয়েছেন!',
+      body: `এজেন্ট ${finderFirst} আপনার ${locked.targetArea || 'নির্ধারিত এলাকার'} বাসা খুঁজতে মাঠে নেমেছেন।`,
+      data: { type: 'HOUSE_HUNTER_CLAIMED', orderId: String(locked._id) },
+    });
+
     return {
       orderId: locked._id,
       claimedByName: locked.claimedByName,
@@ -455,6 +485,17 @@ class HouseFinderOrderService {
       senderName: 'BasaBondhu সিস্টেম',
       text: 'নতুন বাসার ভিডিও জমা হয়েছে! আপনারা এখানে বাসার বিস্তারিত নিয়ে কথা বলতে পারবেন। নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা নম্বর শেয়ার করা সম্পূর্ণ নিষিদ্ধ।',
       isBlocked: false,
+    });
+
+    // Notify client via Push Notification that a new video is ready to watch!
+    notifyUserByPhone(order.phone, {
+      title: '🎬 আপনার জন্য নতুন বাসার ভিডিও এসেছে!',
+      body: `${submission.publicArea} (${submission.publicRoadInfo}) — ভাড়া ৳${submission.rentPrice}। অ্যাপে ঢুকে এখনই ভিডিও দেখুন ও চ্যাট করুন।`,
+      data: {
+        type: 'HOUSE_HUNTER_NEW_VIDEO',
+        orderId: String(order._id),
+        submissionId: String(submission._id),
+      },
     });
 
     return submission;
@@ -721,6 +762,16 @@ class HouseFinderOrderService {
         text: '🎉 ডিল কনফার্ম সম্পন্ন হয়েছে! ক্লায়েন্টের জন্য বাসার পূর্ণ ঠিকানা ও বাড়ির মালিকের নম্বর আনলক করা হয়েছে এবং Home Finder-এর ৫০০ ৳ পারিশ্রমিক অনুমোদনের তালিকায় যুক্ত হয়েছে।',
         isBlocked: false,
       });
+
+      // Notify Finder that client confirmed the deal & 500 TK earned!
+      notifyUserByPhone(submission.finderPhone, {
+        title: '🎉 অভিনন্দন! ক্লায়েন্ট বাসা পছন্দ করে ডিল কনফার্ম করেছেন!',
+        body: `${submission.publicArea} অর্ডারটি সফল হয়েছে — আপনার অ্যাকাউন্টে ৫০০ ৳ পারিশ্রমিক যুক্ত হয়েছে।`,
+        data: {
+          type: 'HOUSE_FINDER_DEAL_CONFIRMED',
+          submissionId: String(submission._id),
+        },
+      });
     }
 
     return {
@@ -892,6 +943,18 @@ class HouseFinderOrderService {
       senderPhone,
       text: String(text).trim(),
       isBlocked: false,
+    });
+
+    // Notify the other party via Push Notification (non-blocking)
+    const recipientPhone = normalizedRole === 'FINDER' ? order.phone : submission.finderPhone;
+    notifyUserByPhone(recipientPhone, {
+      title: `💬 ${senderName} নতুন মেসেজ পাঠিয়েছেন`,
+      body: String(text).trim().slice(0, 120),
+      data: {
+        type: 'HOUSE_HUNTER_CHAT',
+        submissionId: String(submission._id),
+        orderId: String(order._id),
+      },
     });
 
     return {
