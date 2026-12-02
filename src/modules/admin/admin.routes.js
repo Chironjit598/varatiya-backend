@@ -75,6 +75,8 @@ router.patch('/api/house-finders/submissions/:id', houseFinderOrderController.ad
 router.get('/api/house-finders/submissions/:id/chat', houseFinderOrderController.adminGetSubmissionChat.bind(houseFinderOrderController));
 router.post('/api/house-finders/submissions/:id/chat', houseFinderOrderController.adminSendChatMessage.bind(houseFinderOrderController));
 router.get('/api/house-finders/violations', houseFinderOrderController.adminGetViolations.bind(houseFinderOrderController));
+router.get('/api/house-finders/orders/:orderId/chat', houseFinderOrderController.adminGetOrderChat.bind(houseFinderOrderController));
+router.post('/api/house-finders/orders/:orderId/chat', houseFinderOrderController.adminSendOrderChatMessage.bind(houseFinderOrderController));
 router.patch('/api/house-finders/orders/:orderId/unlock', houseFinderOrderController.adminUnlockOrder.bind(houseFinderOrderController));
 router.get('/api/house-finders/:id', houseFinderController.getById.bind(houseFinderController));
 router.patch('/api/house-finders/:id/status', houseFinderController.updateStatus.bind(houseFinderController));

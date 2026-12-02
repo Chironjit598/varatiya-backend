@@ -1,5 +1,5 @@
 const houseFinderOrderService = require('./houseFinderOrder.service');
-const { extractFileUrl } = require('../../middlewares/upload.middleware');
+const { persistHouseMediaFile } = require('../../middlewares/upload.middleware');
 const ApiResponse = require('../../utils/apiResponse');
 
 class HouseFinderOrderController {
@@ -57,11 +57,12 @@ class HouseFinderOrderController {
 
       if (req.files) {
         if (req.files.video && req.files.video[0]) {
-          videoUrl = extractFileUrl(req.files.video[0], req);
+          videoUrl = await persistHouseMediaFile(req.files.video[0], req, 'video');
         }
         if (req.files.photos && Array.isArray(req.files.photos)) {
           for (const f of req.files.photos) {
-            photoUrls.push(extractFileUrl(f, req));
+            const url = await persistHouseMediaFile(f, req, 'image');
+            if (url) photoUrls.push(url);
           }
         }
       }
@@ -300,6 +301,34 @@ class HouseFinderOrderController {
   async adminSendChatMessage(req, res, next) {
     try {
       const msg = await houseFinderOrderService.adminSendChatMessage(req.params.id, req.body.text);
+      return ApiResponse.success(res, {
+        statusCode: 201,
+        message: 'এডমিন বার্তা পাঠানো হয়েছে',
+        data: msg,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminGetOrderChat(req, res, next) {
+    try {
+      const result = await houseFinderOrderService.adminGetOrderChat(req.params.orderId);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminSendOrderChatMessage(req, res, next) {
+    try {
+      const msg = await houseFinderOrderService.adminSendOrderChatMessage(
+        req.params.orderId,
+        req.body.text
+      );
       return ApiResponse.success(res, {
         statusCode: 201,
         message: 'এডমিন বার্তা পাঠানো হয়েছে',

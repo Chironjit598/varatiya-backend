@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const ApiResponse = require('../utils/apiResponse');
 
-const { createCloudinaryStorage, isCloudinaryConfigured } = require('../config/cloudinary');
+const { cloudinary, createCloudinaryStorage, isCloudinaryConfigured } = require('../config/cloudinary');
 
 // Ensure uploads directory exists for fallback local disk storage
 const uploadDir = path.resolve(process.cwd(), 'uploads');
@@ -374,11 +374,40 @@ const uploadHouseSubmissionMedia = (req, res, next) => {
   });
 };
 
+/**
+ * Persists an uploaded house finder video/photo to Cloudinary when ENABLE_CLOUDINARY=true
+ * (with automatic safe fallback to local disk URL if Cloudinary is not enabled or errors).
+ */
+const persistHouseMediaFile = async (file, req, resourceType = 'auto') => {
+  if (!file) return '';
+  if (file.path && (file.path.startsWith('http://') || file.path.startsWith('https://'))) {
+    return file.path;
+  }
+
+  if (isCloudinaryConfigured && file.path && fs.existsSync(file.path)) {
+    try {
+      const result = await cloudinary.uploader.upload(file.path, {
+        folder: 'basha_lagbe/house_finder',
+        resource_type: resourceType,
+      });
+      if (result && result.secure_url) {
+        fs.unlink(file.path, () => {});
+        return result.secure_url;
+      }
+    } catch (err) {
+      console.warn('[HouseFinder Media] Cloudinary upload failed, falling back to local disk:', err.message);
+    }
+  }
+
+  return extractFileUrl(file, req);
+};
+
 module.exports = {
   handlePropertyImageUpload,
   uploadSingleImage,
   uploadMultipleImages,
   uploadNidImages,
   uploadHouseSubmissionMedia,
+  persistHouseMediaFile,
   extractFileUrl,
 };

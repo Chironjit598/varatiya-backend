@@ -6389,8 +6389,11 @@
       }
     }
 
-    async function openAdminSubmissionChatModal(subId, title) {
+    let currentAdminChatMode = 'submission';
+
+    async function openAdminSubmissionChatModal(subId, title, mode = 'submission') {
       currentAdminChatSubId = subId;
+      currentAdminChatMode = mode;
       document.getElementById('adminChatModalTitle').textContent = title ? `চ্যাট অডিট: ${title}` : 'চ্যাট ও সিকিউরিটি অডিট';
       document.getElementById('modalAdminSubChat').classList.remove('hidden');
       await reloadAdminSubChat();
@@ -6399,6 +6402,7 @@
     function closeAdminSubChatModal() {
       document.getElementById('modalAdminSubChat').classList.add('hidden');
       currentAdminChatSubId = null;
+      currentAdminChatMode = 'submission';
     }
 
     async function reloadAdminSubChat() {
@@ -6406,7 +6410,10 @@
       const box = document.getElementById('adminChatMessagesBox');
       box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> চ্যাট লোড হচ্ছে...</div>';
       try {
-        const res = await apiCall(`/house-finders/submissions/${currentAdminChatSubId}/chat`);
+        const endpoint = currentAdminChatMode === 'order'
+          ? `/house-finders/orders/${currentAdminChatSubId}/chat`
+          : `/house-finders/submissions/${currentAdminChatSubId}/chat`;
+        const res = await apiCall(endpoint);
         const sub = res.submission || {};
         const order = sub.orderRequest || {};
         const msgs = res.messages || [];
@@ -6468,7 +6475,10 @@
       const btn = document.getElementById('btnSendAdminChatReply');
       btn.disabled = true;
       try {
-        await apiCall(`/house-finders/submissions/${currentAdminChatSubId}/chat`, 'POST', { text });
+        const endpoint = currentAdminChatMode === 'order'
+          ? `/house-finders/orders/${currentAdminChatSubId}/chat`
+          : `/house-finders/submissions/${currentAdminChatSubId}/chat`;
+        await apiCall(endpoint, 'POST', { text });
         input.value = '';
         await reloadAdminSubChat();
         showToast('এডমিন বার্তা পাঠানো হয়েছে');
@@ -6499,8 +6509,13 @@
 
         container.innerHTML = list.map(v => {
           const time = new Date(v.createdAt).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          const sub = v.submission || {};
-          const subId = typeof sub === 'object' ? sub._id : sub;
+          const sub = v.submission || null;
+          const subId = sub ? (typeof sub === 'object' ? sub._id : sub) : null;
+          const ord = v.orderRequest || null;
+          const ordId = ord ? (typeof ord === 'object' ? ord._id : ord) : null;
+          const chatTargetId = subId || ordId;
+          const chatMode = subId ? 'submission' : 'order';
+          const chatArea = (sub && sub.publicArea) || (ord && ord.targetArea) || '';
           return `
             <div class="bg-white rounded-2xl border border-rose-200 p-4 space-y-2 text-xs shadow-2xs">
               <div class="flex flex-wrap justify-between items-center gap-2">
@@ -6516,7 +6531,7 @@
               </div>
               <div class="flex flex-wrap justify-between items-center gap-2 text-[11px]">
                 <span class="text-rose-700"><strong>সিস্টেম অ্যাকশন:</strong> ${escapeHtmlSafe(v.blockReason || 'ব্লক করা হয়েছে')}</span>
-                ${subId ? `<button onclick="openAdminSubmissionChatModal('${subId}', '${escapeHtmlSafe(sub.publicArea || '')}')" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800">সম্পূর্ণ চ্যাট দেখুন</button>` : ''}
+                ${chatTargetId ? `<button onclick="openAdminSubmissionChatModal('${chatTargetId}', '${escapeHtmlSafe(chatArea)}', '${chatMode}')" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800">সম্পূর্ণ চ্যাট দেখুন</button>` : ''}
               </div>
             </div>`;
         }).join('');

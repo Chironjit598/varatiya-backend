@@ -84,12 +84,15 @@ async function notifyAdmins({ title, body, data = {} }) {
 
 class HouseFinderOrderService {
   /**
-   * Auto-release any active order whose 48-hour exclusive lock has expired
+   * Auto-release ONLY PAID_ACTIVE orders whose 48-hour exclusive lock has expired
+   * AND where the Finder has NOT yet submitted any matching house video.
+   * Once a video is submitted (HOUSES_SHOWN / active SUBMITTED offer), the lock NEVER auto-expires
+   * — only Client Reject or Admin Unlock can release it!
    */
   async releaseExpiredOrderLocks() {
     const now = new Date();
     const expiredOrders = await HouseHunterRequest.find({
-      status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+      status: 'PAID_ACTIVE',
       claimedByFinder: { $ne: null },
       claimExpiresAt: { $lte: now },
     })
@@ -98,9 +101,19 @@ class HouseFinderOrderService {
 
     if (!expiredOrders.length) return 0;
 
-    const expiredIds = expiredOrders.map((o) => o._id);
+    const candidateIds = expiredOrders.map((o) => o._id);
+    // Double-check: never auto-unlock an order that already has an active SUBMITTED video
+    const ordersWithActiveSub = await HouseFinderSubmission.distinct('orderRequest', {
+      orderRequest: { $in: candidateIds },
+      status: 'SUBMITTED',
+    });
+    const protectedSet = new Set(ordersWithActiveSub.map((id) => String(id)));
+    const unlockIds = candidateIds.filter((id) => !protectedSet.has(String(id)));
+
+    if (!unlockIds.length) return 0;
+
     await HouseHunterRequest.updateMany(
-      { _id: { $in: expiredIds } },
+      { _id: { $in: unlockIds } },
       {
         $set: {
           claimedByFinder: null,
@@ -115,7 +128,7 @@ class HouseFinderOrderService {
         },
       }
     );
-    return expiredIds.length;
+    return unlockIds.length;
   }
 
   /**
@@ -159,47 +172,62 @@ class HouseFinderOrderService {
       .lean();
 
     const orderIds = activeOrders.map((o) => o._id);
-    const mySubs = await HouseFinderSubmission.find({
+    const activeSubs = await HouseFinderSubmission.find({
       orderRequest: { $in: orderIds },
-      finderPhone: finder.phoneNumber,
+      status: { $in: ['SUBMITTED', 'DEAL_CONFIRMED'] },
     })
-      .select('orderRequest status')
+      .select('orderRequest finderPhone finderName status createdAt')
+      .sort({ createdAt: -1 })
       .lean();
 
     const mySubCountByOrder = {};
-    for (const s of mySubs) {
-      const key = String(s.orderRequest);
-      mySubCountByOrder[key] = (mySubCountByOrder[key] || 0) + 1;
-    }
-
-    const totalSubAgg = await HouseFinderSubmission.aggregate([
-      {
-        $match: {
-          orderRequest: { $in: orderIds },
-          status: { $in: ['SUBMITTED', 'DEAL_CONFIRMED'] },
-        },
-      },
-      { $group: { _id: '$orderRequest', count: { $sum: 1 } } },
-    ]);
     const totalCountByOrder = {};
-    for (const row of totalSubAgg) {
-      totalCountByOrder[String(row._id)] = row.count;
+    const activeSubOwnerByOrder = {};
+
+    for (const s of activeSubs) {
+      const key = String(s.orderRequest);
+      totalCountByOrder[key] = (totalCountByOrder[key] || 0) + 1;
+      if (isSamePhone(s.finderPhone, finder.phoneNumber)) {
+        mySubCountByOrder[key] = (mySubCountByOrder[key] || 0) + 1;
+      }
+      if (!activeSubOwnerByOrder[key]) {
+        activeSubOwnerByOrder[key] = {
+          finderPhone: s.finderPhone,
+          finderName: s.finderName || 'এজেন্ট',
+        };
+      }
     }
 
     const sanitizedOrders = activeOrders.map((o) => {
+      const key = String(o._id);
+      const totalActiveSubs = totalCountByOrder[key] || 0;
+      const myActiveSubs = mySubCountByOrder[key] || 0;
+      const activeSubOwner = activeSubOwnerByOrder[key] || null;
+      const isUnderClientReview = totalActiveSubs > 0;
+
       const hasValidLock =
         Boolean(o.claimedByFinder) &&
-        (!o.claimExpiresAt || new Date(o.claimExpiresAt).getTime() > now.getTime());
+        (isUnderClientReview || !o.claimExpiresAt || new Date(o.claimExpiresAt).getTime() > now.getTime());
 
       let assignmentState = 'AVAILABLE';
-      if (hasValidLock) {
-        assignmentState = isSamePhone(o.claimedByPhone, finder.phoneNumber)
+      let ownerPhone = hasValidLock ? o.claimedByPhone : '';
+      let ownerName = hasValidLock ? (o.claimedByName || 'এজেন্ট') : '';
+
+      // If an active video submission exists even without claimedByFinder (legacy/unsynced record),
+      // treat the order as assigned to that Finder so it NEVER prompts to re-lock!
+      if (!ownerPhone && activeSubOwner) {
+        ownerPhone = activeSubOwner.finderPhone;
+        ownerName = activeSubOwner.finderName;
+      }
+
+      if (ownerPhone) {
+        assignmentState = isSamePhone(ownerPhone, finder.phoneNumber)
           ? 'ASSIGNED_TO_ME'
           : 'ASSIGNED_TO_OTHER';
       }
 
       const remainingMs =
-        hasValidLock && o.claimExpiresAt
+        hasValidLock && !isUnderClientReview && o.claimExpiresAt
           ? Math.max(0, new Date(o.claimExpiresAt).getTime() - now.getTime())
           : 0;
       const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
@@ -224,16 +252,16 @@ class HouseFinderOrderService {
         specialRequirements: o.specialRequirements || '',
         status: o.status,
         rewardAmount: 500,
-        totalSubmissions: totalCountByOrder[String(o._id)] || 0,
-        totalSubmissionsCount: totalCountByOrder[String(o._id)] || 0,
-        mySubmissionsCount: mySubCountByOrder[String(o._id)] || 0,
-        mySubmissionCount: mySubCountByOrder[String(o._id)] || 0,
+        totalSubmissions: totalActiveSubs,
+        totalSubmissionsCount: totalActiveSubs,
+        mySubmissionsCount: myActiveSubs,
+        mySubmissionCount: myActiveSubs,
+        isUnderClientReview,
+        hasSubmittedVideo: myActiveSubs > 0,
         assignmentState,
-        assignedFinderFirstName: hasValidLock
-          ? (o.claimedByName || 'এজেন্ট').split(' ')[0]
-          : null,
+        assignedFinderFirstName: ownerName ? ownerName.split(' ')[0] : null,
         claimedAt: hasValidLock ? o.claimedAt : null,
-        claimExpiresAt: hasValidLock ? o.claimExpiresAt : null,
+        claimExpiresAt: hasValidLock && !isUnderClientReview ? o.claimExpiresAt : null,
         remainingHours,
         wasRejectedByClient,
         createdAt: o.createdAt,
@@ -294,6 +322,38 @@ class HouseFinderOrderService {
     ) {
       const err = new Error('ক্লায়েন্ট এই অর্ডারে অন্য ফাইন্ডার চেয়েছেন, তাই এটি পুনরায় গ্রহণ করা যাবে না');
       err.statusCode = 403;
+      throw err;
+    }
+
+    // Prevent claiming an order that ALREADY has an active SUBMITTED house under client review!
+    const existingActiveSub = await HouseFinderSubmission.findOne({
+      orderRequest: existing._id,
+      status: 'SUBMITTED',
+    }).lean();
+    if (existingActiveSub) {
+      if (isSamePhone(existingActiveSub.finderPhone, finder.phoneNumber)) {
+        // Sync lock ownership to this Finder & return idempotently
+        await HouseHunterRequest.updateOne(
+          { _id: existing._id },
+          {
+            $set: {
+              claimedByFinder: finder._id,
+              claimedByName: finder.fullName,
+              claimedByPhone: finder.phoneNumber,
+              assignedAgent: finder.fullName,
+              claimExpiresAt: null,
+            },
+          }
+        );
+        return {
+          orderId: existing._id,
+          claimedByName: finder.fullName,
+          claimExpiresAt: null,
+          lockHours: CLAIM_LOCK_HOURS,
+        };
+      }
+      const err = new Error('এই অর্ডারে ইতিমধ্যে একজন Home Finder বাসা জমা দিয়েছেন এবং ক্লায়েন্ট রিভিউ করছেন।');
+      err.statusCode = 409;
       throw err;
     }
 
@@ -417,6 +477,20 @@ class HouseFinderOrderService {
       throw err;
     }
 
+    // Prevent accidental release after the Finder has already submitted a house video!
+    const existingActiveSub = await HouseFinderSubmission.findOne({
+      orderRequest: order._id,
+      finderPhone: new RegExp(`${last10Digits(finder.phoneNumber)}$`),
+      status: 'SUBMITTED',
+    }).lean();
+    if (existingActiveSub) {
+      const err = new Error(
+        'আপনি ইতিমধ্যে এই অর্ডারে বাসার ভিডিও জমা দিয়েছেন — এখন এটি ক্লায়েন্টের রিভিউতে আছে, অর্ডার ছাড়ার প্রয়োজন নেই।'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
     order.claimedByFinder = null;
     order.claimedByName = '';
     order.claimedByPhone = '';
@@ -533,26 +607,27 @@ class HouseFinderOrderService {
       payoutStatus: 'LOCKED',
     });
 
-    // Automated workflow transition: PAID_ACTIVE -> HOUSES_SHOWN & ensure at least 24h review window
-    const minReviewExpiry = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    if (order.status === 'PAID_ACTIVE') {
-      order.status = 'HOUSES_SHOWN';
-    }
-    if (!order.claimExpiresAt || new Date(order.claimExpiresAt).getTime() < minReviewExpiry.getTime()) {
-      order.claimExpiresAt = minReviewExpiry;
-    }
+    // Automated workflow transition: PAID_ACTIVE -> HOUSES_SHOWN
+    // Clear claimExpiresAt so once a video is submitted, the lock NEVER auto-expires during client review!
+    order.status = 'HOUSES_SHOWN';
+    order.claimedByFinder = finder._id;
+    order.claimedByName = finder.fullName;
+    order.claimedByPhone = finder.phoneNumber;
+    order.assignedAgent = finder.fullName;
+    order.claimExpiresAt = null;
     if (!order.finderFirstResponseAt) {
       order.finderFirstResponseAt = now;
     }
     await order.save();
 
-    // Auto-create a helpful welcome system message in guarded chat
+    // Auto-create a helpful system notice in the UNIFIED guarded chat thread (with finderPhone!)
     await OrderChatMessage.create({
       submission: submission._id,
       orderRequest: order._id,
+      finderPhone: finder.phoneNumber,
       senderRole: 'ADMIN',
       senderName: 'BasaBondhu সিস্টেম',
-      text: 'আপনার জন্য একটি নতুন বাসা পাওয়া গেছে! আপনারা এখানে বাসার বিস্তারিত নিয়ে কথা বলতে পারবেন। নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা নম্বর শেয়ার করা সম্পূর্ণ নিষিদ্ধ।',
+      text: `🏠 নতুন বাসার ভিডিও জমা হয়েছে (${submission.publicArea} • ভাড়া ৳${submission.rentPrice})! আপনারা এখানেই বাসার বিস্তারিত নিয়ে কথা বলতে পারবেন। নিরাপত্তার স্বার্থে মোবাইল নম্বর, WhatsApp বা সুনির্দিষ্ট বাসা নম্বর শেয়ার করা সম্পূর্ণ নিষিদ্ধ।`,
       isBlocked: false,
     });
 
@@ -828,6 +903,7 @@ class HouseFinderOrderService {
       await OrderChatMessage.create({
         submission: submission._id,
         orderRequest: order._id,
+        finderPhone: submission.finderPhone,
         senderRole: 'ADMIN',
         senderName: 'BasaBondhu সিস্টেম',
         text: '🎉 ডিল কনফার্ম সম্পন্ন হয়েছে! ক্লায়েন্টের জন্য বাসার পূর্ণ ঠিকানা ও বাড়ির মালিকের নম্বর আনলক করা হয়েছে এবং Home Finder-এর ৫০০ ৳ পারিশ্রমিক অনুমোদনের তালিকায় যুক্ত হয়েছে।',
@@ -856,7 +932,33 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Helper: Resolve active locked Finder on an order (or confirmed deal Finder if COMPLETED)
+   * Helper: Build a UNIFIED chat query for (orderRequest + finderPhone) so pre-video Order Chat
+   * and post-video Submission Chat are ALWAYS one single continuous conversation!
+   */
+  async _buildUnifiedChatQuery(orderId, finderPhone) {
+    const l10 = last10Digits(finderPhone);
+    const finderRegex = l10 ? new RegExp(`${l10}$`) : null;
+    const finderSubs = finderRegex
+      ? await HouseFinderSubmission.find({
+          orderRequest: orderId,
+          finderPhone: finderRegex,
+        })
+          .select('_id')
+          .lean()
+      : [];
+    const subIds = finderSubs.map((s) => s._id);
+
+    const orClauses = [];
+    if (finderRegex) orClauses.push({ finderPhone: finderRegex });
+    if (subIds.length > 0) orClauses.push({ submission: { $in: subIds } });
+
+    return orClauses.length > 0
+      ? { orderRequest: orderId, $or: orClauses }
+      : { orderRequest: orderId };
+  }
+
+  /**
+   * Helper: Resolve active locked Finder on an order (or active submission / confirmed Finder)
    */
   async _resolveActiveOrderChatContext(orderId) {
     await this.releaseExpiredOrderLocks();
@@ -876,14 +978,16 @@ class HouseFinderOrderService {
     let activeFinderPhone = hasValidLock ? order.claimedByPhone : '';
     let activeFinderName = hasValidLock ? (order.claimedByName || order.assignedAgent || 'Home Finder') : '';
 
-    if (!activeFinderPhone && order.status === 'COMPLETED') {
-      const confirmedSub = await HouseFinderSubmission.findOne({
+    if (!activeFinderPhone) {
+      const activeOrConfirmedSub = await HouseFinderSubmission.findOne({
         orderRequest: order._id,
-        status: 'DEAL_CONFIRMED',
-      }).lean();
-      if (confirmedSub) {
-        activeFinderPhone = confirmedSub.finderPhone;
-        activeFinderName = confirmedSub.finderName || 'Home Finder';
+        status: { $in: ['DEAL_CONFIRMED', 'SUBMITTED'] },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+      if (activeOrConfirmedSub) {
+        activeFinderPhone = activeOrConfirmedSub.finderPhone;
+        activeFinderName = activeOrConfirmedSub.finderName || 'Home Finder';
       }
     }
 
@@ -897,7 +1001,7 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Order-Level Guarded Chat (enabled immediately when Finder locks an order, even before video submission!)
+   * Unified Order-Level Guarded Chat (pre-video & post-video messages all in ONE room!)
    */
   async getOrderGuardedChatMessages(orderId, { role, phone }) {
     const { order, activeFinderPhone, activeFinderName } = await this._resolveActiveOrderChatContext(orderId);
@@ -921,11 +1025,9 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    const finderRegex = new RegExp(`${last10Digits(activeFinderPhone)}$`);
+    const unifiedFilter = await this._buildUnifiedChatQuery(order._id, activeFinderPhone);
     const messages = await OrderChatMessage.find({
-      orderRequest: order._id,
-      submission: null,
-      finderPhone: finderRegex,
+      ...unifiedFilter,
       isBlocked: false,
     })
       .sort({ createdAt: 1 })
@@ -953,7 +1055,7 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Order-Level Guarded Chat: Send message with strict 3-Tier Anti-Bypass compliance check!
+   * Unified Order-Level Guarded Chat: Send message with strict 3-Tier Anti-Bypass compliance check!
    */
   async sendOrderGuardedChatMessage(orderId, { role, phone, text }) {
     const { order, activeFinderPhone, activeFinderName } = await this._resolveActiveOrderChatContext(orderId);
@@ -984,12 +1086,8 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    const finderRegex = new RegExp(`${last10Digits(activeFinderPhone)}$`);
-    const recentRaw = await OrderChatMessage.find({
-      orderRequest: order._id,
-      submission: null,
-      finderPhone: finderRegex,
-    })
+    const unifiedFilter = await this._buildUnifiedChatQuery(order._id, activeFinderPhone);
+    const recentRaw = await OrderChatMessage.find(unifiedFilter)
       .sort({ createdAt: -1 })
       .limit(5)
       .select('senderRole text isBlocked createdAt')
@@ -1068,7 +1166,7 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Guarded Chat: Fetch clean messages for a submission (Client or Finder)
+   * Submission Chat Endpoint — unified with Order Chat so older & newer app clients share ONE thread!
    */
   async getGuardedChatMessages(submissionId, { role, phone }) {
     const submission = await HouseFinderSubmission.findById(submissionId).lean();
@@ -1104,8 +1202,9 @@ class HouseFinderOrderService {
       throw err;
     }
 
+    const unifiedFilter = await this._buildUnifiedChatQuery(order._id, submission.finderPhone);
     const messages = await OrderChatMessage.find({
-      submission: submission._id,
+      ...unifiedFilter,
       isBlocked: false,
     })
       .sort({ createdAt: 1 })
@@ -1133,8 +1232,7 @@ class HouseFinderOrderService {
   }
 
   /**
-   * Guarded Chat: Send message with strict Anti-Bypass compliance check!
-   * Blocked attempts are NOT delivered, logged for Admin audit, and return rule explanation!
+   * Submission Chat Send — unified with Order Chat (stores finderPhone so both endpoints see every message!)
    */
   async sendGuardedChatMessage(submissionId, { role, phone, text }) {
     const submission = await HouseFinderSubmission.findById(submissionId).lean();
@@ -1177,25 +1275,24 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    // 1. Fetch last 5 messages (including any recent blocked attempts) for smart context + split-number detection
-    const recentRaw = await OrderChatMessage.find({ submission: submission._id })
+    const unifiedFilter = await this._buildUnifiedChatQuery(order._id, submission.finderPhone);
+    const recentRaw = await OrderChatMessage.find(unifiedFilter)
       .sort({ createdAt: -1 })
       .limit(5)
       .select('senderRole text isBlocked createdAt')
       .lean();
     const recentMessages = recentRaw.reverse();
 
-    // 2. Run 3-Tier Smart Anti-Bypass Guard (Local Hard Block -> Suspicious Triage -> OpenAI gpt-4o-mini)
     const compliance = await evaluateChatMessageSmart(text, {
       recentMessages,
       senderRole: normalizedRole,
     });
     if (!compliance.allowed) {
-      // Log blocked attempt for Admin Audit Dashboard (unless empty)
       if (compliance.violationType !== 'EMPTY') {
         await OrderChatMessage.create({
           submission: submission._id,
           orderRequest: order._id,
+          finderPhone: submission.finderPhone,
           senderRole: normalizedRole,
           senderName,
           senderPhone,
@@ -1217,10 +1314,10 @@ class HouseFinderOrderService {
       };
     }
 
-    // 3. Clean message -> save & deliver
     const saved = await OrderChatMessage.create({
       submission: submission._id,
       orderRequest: order._id,
+      finderPhone: submission.finderPhone,
       senderRole: normalizedRole,
       senderName,
       senderPhone,
@@ -1235,7 +1332,6 @@ class HouseFinderOrderService {
       ).catch(() => {});
     }
 
-    // Notify the other party via Push Notification (non-blocking)
     const recipientPhone = normalizedRole === 'FINDER' ? order.phone : submission.finderPhone;
     notifyUserByPhone(recipientPhone, {
       title: `💬 ${senderName} নতুন মেসেজ পাঠিয়েছেন`,
@@ -1356,8 +1452,12 @@ class HouseFinderOrderService {
       throw err;
     }
 
-    // Admin sees BOTH allowed messages AND blocked circumvention attempts!
-    const messages = await OrderChatMessage.find({ submission: submission._id })
+    // Admin sees BOTH pre-video order chat AND post-video submission chat + blocked attempts!
+    const unifiedFilter = await this._buildUnifiedChatQuery(
+      submission.orderRequest?._id || submission.orderRequest,
+      submission.finderPhone
+    );
+    const messages = await OrderChatMessage.find(unifiedFilter)
       .sort({ createdAt: 1 })
       .limit(300)
       .lean();
@@ -1376,6 +1476,58 @@ class HouseFinderOrderService {
     const msg = await OrderChatMessage.create({
       submission: submission._id,
       orderRequest: submission.orderRequest,
+      finderPhone: submission.finderPhone,
+      senderRole: 'ADMIN',
+      senderName: 'BasaBondhu এডমিন',
+      text: String(text || '').trim(),
+      isBlocked: false,
+    });
+    return msg;
+  }
+
+  async adminGetOrderChat(orderId) {
+    const order = await HouseHunterRequest.findById(orderId).lean();
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const messages = await OrderChatMessage.find({ orderRequest: order._id })
+      .sort({ createdAt: 1 })
+      .limit(300)
+      .lean();
+
+    return {
+      submission: {
+        _id: order._id,
+        publicArea: order.targetArea,
+        finderName: order.claimedByName || order.assignedAgent || 'Home Finder',
+        finderPhone: order.claimedByPhone || '',
+        orderRequest: {
+          name: order.name,
+          phone: order.phone,
+          targetArea: order.targetArea,
+          budgetMax: order.budgetMax,
+          status: order.status,
+        },
+      },
+      messages,
+    };
+  }
+
+  async adminSendOrderChatMessage(orderId, text) {
+    const order = await HouseHunterRequest.findById(orderId).lean();
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const msg = await OrderChatMessage.create({
+      submission: null,
+      orderRequest: order._id,
+      finderPhone: order.claimedByPhone || '',
       senderRole: 'ADMIN',
       senderName: 'BasaBondhu এডমিন',
       text: String(text || '').trim(),
@@ -1391,6 +1543,11 @@ class HouseFinderOrderService {
       err.statusCode = 404;
       throw err;
     }
+    // Cancel any open SUBMITTED offers on this order so no orphan video stays unowned
+    await HouseFinderSubmission.updateMany(
+      { orderRequest: order._id, status: 'SUBMITTED' },
+      { $set: { status: 'REJECTED', payoutStatus: 'CANCELLED' } }
+    );
     order.claimedByFinder = null;
     order.claimedByName = '';
     order.claimedByPhone = '';
