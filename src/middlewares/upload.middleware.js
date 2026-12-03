@@ -31,10 +31,16 @@ const persistFileToCloudinaryIfReady = async (file, folder = 'basha_lagbe/upload
   }
   if (!fs.existsSync(file.path)) return;
   try {
-    const result = await cloudinary.uploader.upload(file.path, {
+    const uploadOpts = {
       folder,
       resource_type: resourceType,
-    });
+    };
+    if (resourceType === 'image') {
+      uploadOpts.transformation = [
+        { width: 1280, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
+      ];
+    }
+    const result = await cloudinary.uploader.upload(file.path, uploadOpts);
     if (result && result.secure_url) {
       const localPath = file.path;
       file.path = result.secure_url;
