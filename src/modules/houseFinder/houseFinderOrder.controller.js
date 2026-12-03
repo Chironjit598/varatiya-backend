@@ -176,6 +176,25 @@ class HouseFinderOrderController {
     }
   }
 
+  async requestHouseReviewByClient(req, res, next) {
+    try {
+      const { submissionId } = req.params;
+      const phone = req.body.phone || req.user?.phoneNumber || '';
+      const reason = req.body.reason || '';
+      const result = await houseFinderOrderService.requestHouseReviewByClient(submissionId, {
+        phone,
+        reason,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'আপনার অনুরোধ সাপোর্ট টিমের কাছে পাঠানো হয়েছে। ২৪ ঘণ্টার মধ্যে আমাদের টিম আপনার সাথে যোগাযোগ করবে।',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async rejectHouseByClient(req, res, next) {
     try {
       const { submissionId } = req.params;
@@ -457,6 +476,26 @@ class HouseFinderOrderController {
       return ApiResponse.success(res, {
         statusCode: 200,
         message: 'অর্ডার লক আনলক করা হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async adminResolveSupportReview(req, res, next) {
+    try {
+      const action = req.body.action || 'DISMISS';
+      const result = await houseFinderOrderService.adminResolveSupportReview(
+        req.params.id,
+        action
+      );
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message:
+          action === 'APPROVE_CHANGE'
+            ? 'বাসাটি বাতিল করে ফাইন্ডারকে নতুন বাসা খুঁজতে নির্দেশ দেওয়া হয়েছে'
+            : 'সাপোর্ট রিভিউ অনুরোধটি নিষ্পত্তি করা হয়েছে',
         data: result,
       });
     } catch (error) {

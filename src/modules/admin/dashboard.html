@@ -6464,6 +6464,17 @@
             </div>
 
             ${s.clientRejectReason ? `<div class="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">❌ ক্লায়েন্ট রিজেক্ট কারণ: <strong>${escapeHtmlSafe(s.clientRejectReason)}</strong></div>` : ''}
+            ${s.supportReviewStatus === 'PENDING' && s.status === 'SUBMITTED' ? `
+              <div class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3 space-y-2 text-xs">
+                <div class="font-black text-amber-900"><i class="fa-solid fa-headset mr-1"></i>ক্লায়েন্ট সাপোর্ট রিভিউ অনুরোধ পাঠিয়েছেন (২৪ ঘণ্টার মধ্যে কল করুন!)</div>
+                <p class="text-[11px] text-amber-900">কারণ/বার্তা: <strong>${escapeHtmlSafe(s.supportReviewReason || 'সাপোর্টে কথা বলতে চান')}</strong></p>
+                <div class="flex flex-wrap gap-2">
+                  ${order.phone ? `<a href="tel:${escapeHtmlSafe(order.phone)}" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100"><i class="fa-solid fa-phone mr-1"></i>ক্লায়েন্টকে কল</a>` : ''}
+                  <button onclick="adminResolveSupportReview('${s._id}', 'APPROVE_CHANGE')" class="flex-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">বাসা বাদ ও নতুন খোঁজ দিন</button>
+                  <button onclick="adminResolveSupportReview('${s._id}', 'DISMISS')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">রাজি হয়েছেন / রাখুন</button>
+                </div>
+              </div>
+            ` : ''}
             ${s.status === 'CLIENT_APPROVED' ? `
               <div class="bg-indigo-50 border-2 border-indigo-300 rounded-xl p-3 space-y-2 text-xs">
                 <div class="font-black text-indigo-900"><i class="fa-solid fa-phone-volume mr-1"></i>কল ভেরিফিকেশন বাকি! ক্লায়েন্ট বাসাটি পছন্দ করেছেন</div>
@@ -6774,6 +6785,27 @@
           try {
             await apiCall(`/house-finders/submissions/${subId}/verify-deal`, 'POST', { verified });
             showToast(verified ? 'ভেরিফিকেশন সম্পন্ন ও ৳৫০০ অনুমোদিত!' : 'ভুয়া তথ্য হিসেবে বাতিল করা হয়েছে');
+            fetchAdminSubmissions();
+            fetchHouseHunterRequests();
+          } catch (err) {
+            showToast(err.message || 'অপারেশন ব্যর্থ হয়েছে', true);
+          }
+        }
+      });
+    }
+
+    async function adminResolveSupportReview(subId, action) {
+      const isChange = action === 'APPROVE_CHANGE';
+      showCustomConfirm({
+        title: isChange ? 'বাসা বাদ দিয়ে নতুন বাসা খুঁজতে বলবেন?' : 'সাপোর্ট অনুরোধ নিষ্পত্তি করবেন?',
+        message: isChange
+          ? 'ক্লায়েন্টের সাথে ফোনে কথা বলার পর যদি বাসা পরিবর্তনে সম্মত হন, তবে এটি কনফার্ম করলে এই বাসাটি বাদ হবে এবং ফাইন্ডার নতুন বাসা খুঁজবেন।'
+          : 'ক্লায়েন্টের সাথে কথা বলে যদি বর্তমান বাসাতেই তিনি সম্মত হন, তবে অনুরোধটি নিষ্পত্তি করে বাসাটি চালু রাখুন।',
+        type: isChange ? 'danger' : 'primary',
+        onConfirm: async () => {
+          try {
+            await apiCall(`/house-finders/submissions/${subId}/resolve-review`, 'POST', { action });
+            showToast(isChange ? 'বাসা বাতিল করে ফাইন্ডারকে জানানো হয়েছে' : 'সাপোর্ট অনুরোধ নিষ্পত্তি করা হয়েছে');
             fetchAdminSubmissions();
             fetchHouseHunterRequests();
           } catch (err) {

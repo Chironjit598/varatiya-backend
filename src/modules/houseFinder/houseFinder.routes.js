@@ -57,6 +57,11 @@ router.get(
   houseFinderOrderController.getClientOffersForOrder.bind(houseFinderOrderController)
 );
 router.post(
+  '/submissions/:submissionId/request-review',
+  optionalAuthenticate,
+  houseFinderOrderController.requestHouseReviewByClient.bind(houseFinderOrderController)
+);
+router.post(
   '/submissions/:submissionId/reject-house',
   optionalAuthenticate,
   houseFinderOrderController.rejectHouseByClient.bind(houseFinderOrderController)

@@ -981,6 +981,9 @@ class HouseFinderOrderService {
         landlordName: unlocked ? s.landlordName : null,
         landlordPhone: unlocked ? s.landlordPhone : null,
         createdAt: s.createdAt,
+        supportReviewStatus: s.supportReviewStatus || 'NONE',
+        supportReviewReason: s.supportReviewReason || '',
+        supportReviewRequestedAt: s.supportReviewRequestedAt || null,
         clientApprovedAt: s.clientApprovedAt || null,
         dealConfirmedAt: s.dealConfirmedAt || null,
       };
@@ -1008,6 +1011,88 @@ class HouseFinderOrderService {
       },
       offers,
     };
+  }
+
+  /**
+   * Client: Request Support Review instead of self-rejecting a shown house.
+   * House stays SUBMITTED while Support Team contacts the client within 24 hours.
+   */
+  async requestHouseReviewByClient(submissionId, { phone, reason = '' } = {}) {
+    const submission = await HouseFinderSubmission.findById(submissionId);
+    if (!submission) {
+      const err = new Error('বাসার তথ্যটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const order = await HouseHunterRequest.findById(submission.orderRequest);
+    if (!order) {
+      const err = new Error('অর্ডারটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (phone && !isSamePhone(order.phone, phone)) {
+      const err = new Error('এই অনুরোধ পাঠানোর অনুমতি আপনার নেই');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (submission.status !== 'SUBMITTED') {
+      const err = new Error('এই বাসাটির জন্য রিভিউ অনুরোধ পাঠানো যাবে না');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanReason = String(reason || '').trim() || 'সাপোর্ট টিমের সাথে কথা বলতে চান';
+    submission.supportReviewStatus = 'PENDING';
+    submission.supportReviewReason = cleanReason;
+    submission.supportReviewRequestedAt = new Date();
+    await submission.save();
+
+    await notifyAdmins({
+      title: '📞 ক্লায়েন্ট সাপোর্ট রিভিউ অনুরোধ পাঠিয়েছেন!',
+      body: `ক্লায়েন্ট ${order.name || 'ক্লায়েন্ট'} (${order.phone}) — ${submission.publicArea} (৳${submission.rentPrice}) নিয়ে কথা বলতে চান: "${cleanReason}"। ২৪ ঘণ্টার মধ্যে কল করুন।`,
+      data: {
+        type: 'ADMIN_SUPPORT_REVIEW_REQUEST',
+        submissionId: String(submission._id),
+        orderId: String(order._id),
+        clientPhone: order.phone,
+      },
+    });
+
+    return {
+      submissionId: submission._id,
+      supportReviewStatus: submission.supportReviewStatus,
+      supportReviewRequestedAt: submission.supportReviewRequestedAt,
+    };
+  }
+
+  /**
+   * Admin: Resolve client support review request after speaking with the client
+   */
+  async adminResolveSupportReview(submissionId, action = 'DISMISS') {
+    const submission = await HouseFinderSubmission.findById(submissionId);
+    if (!submission) {
+      const err = new Error('সাবমিশনটি পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (action === 'APPROVE_CHANGE') {
+      const res = await this.rejectHouseByClient(submissionId, {
+        reason: submission.supportReviewReason || 'সাপোর্ট টিমের সাথে কথা বলে পরিবর্তন অনুমোদিত',
+      });
+      await HouseFinderSubmission.updateOne(
+        { _id: submissionId },
+        { $set: { supportReviewStatus: 'APPROVED_CHANGE' } }
+      );
+      return { ...res, supportReviewStatus: 'APPROVED_CHANGE' };
+    }
+
+    submission.supportReviewStatus = 'DISMISSED';
+    await submission.save();
+    return { submissionId: submission._id, supportReviewStatus: 'DISMISSED' };
   }
 
   /**

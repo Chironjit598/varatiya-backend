@@ -116,6 +116,21 @@ const houseFinderSubmissionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    supportReviewStatus: {
+      type: String,
+      enum: ['NONE', 'PENDING', 'APPROVED_CHANGE', 'DISMISSED'],
+      default: 'NONE',
+      index: true,
+    },
+    supportReviewReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    supportReviewRequestedAt: {
+      type: Date,
+      default: null,
+    },
     clientApprovedAt: {
       type: Date,
       default: null,
