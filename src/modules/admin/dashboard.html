@@ -6067,6 +6067,10 @@
                     ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white">🔥 কাজ করছে (${app.activeOrdersCount}টি অর্ডার)</span>`
                     : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">ফ্রি (কোনো লক নেই)</span>`
                   ) : ''}
+                  ${app.hasAppAccount
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">📱 অ্যাপ অ্যাকাউন্ট আছে</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⚠️ অ্যাকাউন্ট নেই (একই নম্বরে খুলতে বলুন)</span>`
+                  }
                 </div>
                 <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
                   <span><i class="fa-solid fa-briefcase text-slate-400 mr-1"></i>${professionLabel}</span>

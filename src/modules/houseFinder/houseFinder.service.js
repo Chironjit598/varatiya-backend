@@ -1,5 +1,6 @@
 const HouseFinderApplication = require('./houseFinderApplication.model');
 const HouseHunterRequest = require('../houseHunter/houseHunter.model');
+const User = require('../auth/user.model');
 
 class HouseFinderService {
   /**
@@ -120,27 +121,54 @@ class HouseFinderService {
 
     const appIds = applicationsRaw.map((a) => a._id);
     const now = new Date();
-    const activeAgg = appIds.length
-      ? await HouseHunterRequest.aggregate([
-          {
-            $match: {
-              status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
-              claimedByFinder: { $in: appIds },
-              $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+    const l10Set = Array.from(
+      new Set(
+        applicationsRaw
+          .map((a) => String(a.phoneNumber || '').replace(/\D/g, '').slice(-10))
+          .filter((l10) => l10.length === 10)
+      )
+    );
+    const phoneRegexes = l10Set.map((l10) => new RegExp(`${l10}$`));
+
+    const [activeAgg, matchedUsers] = await Promise.all([
+      appIds.length
+        ? HouseHunterRequest.aggregate([
+            {
+              $match: {
+                status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+                claimedByFinder: { $in: appIds },
+                $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+              },
             },
-          },
-          { $group: { _id: '$claimedByFinder', count: { $sum: 1 } } },
-        ])
-      : [];
+            { $group: { _id: '$claimedByFinder', count: { $sum: 1 } } },
+          ])
+        : [],
+      phoneRegexes.length
+        ? User.find({ phoneNumber: { $in: phoneRegexes } })
+            .select('phoneNumber')
+            .lean()
+        : [],
+    ]);
+
     const activeMap = {};
     for (const row of activeAgg) {
       activeMap[String(row._id)] = row.count;
     }
 
-    const applications = applicationsRaw.map((a) => ({
-      ...a,
-      activeOrdersCount: activeMap[String(a._id)] || 0,
-    }));
+    const userPhoneL10Set = new Set(
+      matchedUsers
+        .map((u) => String(u.phoneNumber || '').replace(/\D/g, '').slice(-10))
+        .filter((l10) => l10.length === 10)
+    );
+
+    const applications = applicationsRaw.map((a) => {
+      const l10 = String(a.phoneNumber || '').replace(/\D/g, '').slice(-10);
+      return {
+        ...a,
+        activeOrdersCount: activeMap[String(a._id)] || 0,
+        hasAppAccount: l10.length === 10 && userPhoneL10Set.has(l10),
+      };
+    });
 
     return {
       applications,

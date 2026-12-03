@@ -8,6 +8,22 @@ const { sendEmailOtp } = require('../../utils/emailHelper');
 
 class AuthService {
   /**
+   * Attach dynamic affiliation & approved House Finder flags to a serialized user object.
+   * Ensures freshly registered, OTP-verified, logged-in, and profiled users all see their
+   * Finder portal immediately when their phone number matches an approved House Finder application.
+   */
+  async _attachDynamicUserFlags(userObj, userId, phoneNumber) {
+    const userService = require('../user/user.service');
+    const [activeAffiliation, isApprovedFinder] = await Promise.all([
+      userService.getUserActiveAffiliation(userId, phoneNumber),
+      userService.isApprovedHouseFinder(phoneNumber),
+    ]);
+    userObj.activeAffiliation = activeAffiliation;
+    userObj.isApprovedFinder = isApprovedFinder;
+    return userObj;
+  }
+
+  /**
    * Helper to sign JWT Access and Refresh tokens
    * @param {Object} user 
    * @returns {{accessToken: string, refreshToken: string}}
@@ -137,9 +153,14 @@ class AuthService {
         await existingUser.save();
 
         const tokens = this.generateTokens(existingUser);
+        const userJson = await this._attachDynamicUserFlags(
+          existingUser.toJSON(),
+          existingUser._id,
+          existingUser.phoneNumber
+        );
 
         return {
-          user: existingUser.toJSON(),
+          user: userJson,
           accessToken: tokens.accessToken,
           refreshToken: tokens.refreshToken,
           name: existingUser.name,
@@ -175,9 +196,14 @@ class AuthService {
     });
 
     const tokens = this.generateTokens(user);
+    const userJson = await this._attachDynamicUserFlags(
+      user.toJSON(),
+      user._id,
+      user.phoneNumber
+    );
 
     return {
-      user: user.toJSON(),
+      user: userJson,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       name: user.name,
@@ -257,9 +283,14 @@ class AuthService {
       });
 
       const tokens = this.generateTokens(user);
+      const userJson = await this._attachDynamicUserFlags(
+        user.toJSON(),
+        user._id,
+        user.phoneNumber
+      );
 
       return {
-        user: user.toJSON(),
+        user: userJson,
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
       };
@@ -361,15 +392,11 @@ class AuthService {
     }
 
     const tokens = this.generateTokens(user);
-    const userService = require('../user/user.service');
-    const [activeAffiliation, isApprovedFinder] = await Promise.all([
-      userService.getUserActiveAffiliation(user._id, user.phoneNumber),
-      userService.isApprovedHouseFinder(user.phoneNumber),
-    ]);
-
-    const userJson = user.toJSON();
-    userJson.activeAffiliation = activeAffiliation;
-    userJson.isApprovedFinder = isApprovedFinder;
+    const userJson = await this._attachDynamicUserFlags(
+      user.toJSON(),
+      user._id,
+      user.phoneNumber
+    );
 
     return {
       user: userJson,
@@ -419,15 +446,7 @@ class AuthService {
     user.id = user._id.toString();
 
     // Dynamically resolve user's current active affiliation & approved Finder status
-    const userService = require('../user/user.service');
-    const [activeAffiliation, isApprovedFinder] = await Promise.all([
-      userService.getUserActiveAffiliation(user._id, user.phoneNumber),
-      userService.isApprovedHouseFinder(user.phoneNumber),
-    ]);
-    user.activeAffiliation = activeAffiliation;
-    user.isApprovedFinder = isApprovedFinder;
-
-    return user;
+    return this._attachDynamicUserFlags(user, user._id, user.phoneNumber);
   }
 
   /**
