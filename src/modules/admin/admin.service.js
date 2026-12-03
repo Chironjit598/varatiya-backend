@@ -1035,11 +1035,12 @@ class AdminService {
       throw new Error('সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন');
     }
 
+    const effectiveFee = paymentService.getEffectiveFeeAmount();
     const fakeSms = await IncomingSms.create({
       senderNumber: cleanPhone,
-      amount: 50,
+      amount: effectiveFee,
       trxId: 'ADMIN_' + Date.now().toString().slice(-6),
-      rawSms: `Admin Manual Approval for Tk 50 from ${cleanPhone}`,
+      rawSms: `Admin Manual Approval for Tk ${effectiveFee} from ${cleanPhone}`,
       provider: 'BKASH',
       isClaimed: true,
       monthYear,

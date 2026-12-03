@@ -1121,34 +1121,8 @@ class PropertyService {
       };
     }
 
-    // 2. Check if this property was already unlocked today on this device via Rewarded Ad!
-    const effectiveDevId = deviceId || (user ? `user_${user._id || user.id}` : null);
-    const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    let todayRewardedCount = 0;
-
-    if (effectiveDevId) {
-      const rewardedRecord = await DailyRewardedUnlock.findOne({ deviceId: effectiveDevId, dateStr });
-      if (rewardedRecord) {
-        todayRewardedCount = rewardedRecord.count;
-        const alreadyRewarded = rewardedRecord.unlockedPropertyIds.some(
-          (id) => id.toString() === property._id.toString()
-        );
-        if (alreadyRewarded) {
-          return {
-            unlocked: true,
-            isPaid: false,
-            isAlreadyUnlocked: true,
-            contactPhone: resolvedPhone,
-            landlordName: property.landlordName || 'বাড়িওয়ালা',
-            limitReached: false,
-            remaining: Math.max(0, 3 - todayRewardedCount),
-            remainingAdsToday: Math.max(0, 3 - todayRewardedCount),
-            canWatchAd: todayRewardedCount < 3,
-            message: 'এই বাসার নম্বর আজকের বিজ্ঞাপনে আনলক করা রয়েছে',
-          };
-        }
-      }
-    }
+    // 2. Contact Unlock is Subscription-Only (no Rewarded Ad unlock on To-Let calls)
+    const feeAmount = paymentService.getEffectiveFeeAmount();
 
     // 3. Free / Quota check strictly against User Account (falls back to deviceId if not logged in)
     const identifier = user ? `user_${user._id || user.id}` : (deviceId || null);
@@ -1190,20 +1164,18 @@ class PropertyService {
       ? Number(user.customLimit)
       : ((tracking.customLimit !== undefined && tracking.customLimit !== null) ? Number(tracking.customLimit) : baseLimit);
 
-    // If free limit is 0 (or less), immediately enforce connection fee or rewarded ad
+    // If free limit is 0 (or less), immediately require monthly subscription
     if (maxLimit <= 0) {
-      const remainingAdsToday = Math.max(0, 3 - todayRewardedCount);
       return {
         unlocked: false,
         isPaid: false,
         limitReached: true,
         remaining: 0,
         contactPhone: null,
-        remainingAdsToday,
-        canWatchAd: remainingAdsToday > 0,
-        message: remainingAdsToday > 0
-          ? `ভিডিও দেখে ফ্রি নম্বর দেখুন (বাকি: ${remainingAdsToday}/৩) অথবা ৫০ টাকায় পুরো মাস।`
-          : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকায় পুরো মাস আনলিমিটেড নিন।',
+        feeAmount,
+        remainingAdsToday: 0,
+        canWatchAd: false,
+        message: `বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ${feeAmount} টাকায় মাসিক সাবস্ক্রিপশন নিন।`,
         currentMonthName: paymentService.getBengaliMonthName(),
       };
     }
@@ -1228,19 +1200,16 @@ class PropertyService {
 
     // Quota exhausted
     if (tracking.count >= maxLimit) {
-      const remainingAdsToday = Math.max(0, 3 - todayRewardedCount);
-      const quotaMsg = remainingAdsToday > 0
-        ? `ভিডিও দেখে ফ্রি নম্বর দেখুন (বাকি: ${remainingAdsToday}/৩) অথবা ৫০ টাকায় পুরো মাস।`
-        : 'বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ৫০ টাকায় পুরো মাস আনলিমিটেড নিন।';
       return {
         unlocked: false,
         isPaid: false,
         limitReached: true,
         remaining: 0,
         contactPhone: null,
-        remainingAdsToday,
-        canWatchAd: remainingAdsToday > 0,
-        message: quotaMsg,
+        feeAmount,
+        remainingAdsToday: 0,
+        canWatchAd: false,
+        message: `বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ${feeAmount} টাকায় মাসিক সাবস্ক্রিপশন নিন।`,
         currentMonthName: paymentService.getBengaliMonthName(),
       };
     }

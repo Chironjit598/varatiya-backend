@@ -14,13 +14,16 @@ class AuthService {
    */
   async _attachDynamicUserFlags(userObj, userId, phoneNumber) {
     const userService = require('../user/user.service');
+    const paymentService = require('../payment/payment.service');
     const [activeAffiliation, finderFlags] = await Promise.all([
       userService.getUserActiveAffiliation(userId, phoneNumber),
       userService.getHouseFinderAccountFlags(phoneNumber),
     ]);
+    const currentMonthYear = paymentService.getCurrentMonthYear();
     userObj.activeAffiliation = activeAffiliation;
     userObj.isApprovedFinder = finderFlags.isApprovedFinder;
     userObj.needsFinderNidResubmission = finderFlags.needsFinderNidResubmission;
+    userObj.isPaid = Boolean(userObj.isPaid && userObj.paidMonth === currentMonthYear);
     return userObj;
   }
 

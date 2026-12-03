@@ -101,13 +101,14 @@ class PaymentController {
     try {
       const setParam = req.query.set || req.body?.mode;
       if (setParam) {
-        const updated = paymentService.setAppMode(setParam);
+        const updated = await paymentService.setAppMode(setParam);
+        const feeAmount = paymentService.getEffectiveFeeAmount();
         return ApiResponse.success(res, {
           statusCode: 200,
           message:
             updated === 'REVIEW'
               ? '✅ Google Review Mode সক্রিয়: সব পে-ওয়াল ও লিমিট বন্ধ (সম্পূর্ণ ফ্রি)'
-              : '⚡ Live Production Mode সক্রিয়: ৫০ টাকার পে-ওয়াল ও লিমিট চালু',
+              : `⚡ Live Production Mode সক্রিয়: ${feeAmount} টাকার পে-ওয়াল ও লিমিট চালু`,
           data: {
             mode: updated,
             isPaymentEnabled: paymentService.isPaymentEnabled(),

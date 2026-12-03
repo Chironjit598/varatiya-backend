@@ -30,7 +30,7 @@ const appConfigSchema = new mongoose.Schema(
     },
     feeAmount: {
       type: Number,
-      default: 50,
+      default: 100,
     },
     freeGuestLimit: {
       type: Number,

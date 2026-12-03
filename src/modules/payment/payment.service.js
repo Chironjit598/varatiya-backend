@@ -19,6 +19,28 @@ class PaymentService {
   }
 
   /**
+   * Effective monthly connection fee configured by Admin (default 100 Tk)
+   */
+  getEffectiveFeeAmount() {
+    const cfg = cachedConfig || {};
+    const parsed = Number(cfg.feeAmount);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    return Number(env.CONNECTION_FEE) || 100;
+  }
+
+  /**
+   * Minimum SMS amount threshold matching the active subscription fee
+   */
+  getMinSubscriptionThreshold() {
+    if (env.MIN_PAYMENT_THRESHOLD !== undefined && env.MIN_PAYMENT_THRESHOLD !== '') {
+      const envThreshold = Number(env.MIN_PAYMENT_THRESHOLD);
+      if (Number.isFinite(envThreshold) && envThreshold > 0) return envThreshold;
+    }
+    const fee = this.getEffectiveFeeAmount();
+    return Math.max(10, fee - 5);
+  }
+
+  /**
    * Get current operational mode
    */
   getAppMode() {
@@ -38,7 +60,7 @@ class PaymentService {
           bKashNumber: process.env.BKASH_PERSONAL_NUMBER || '01306070598',
           nagadNumber: process.env.NAGAD_PERSONAL_NUMBER || '01306070598',
           whatsAppNumber: process.env.WHATSAPP_SUPPORT_NUMBER || '01312757668',
-          feeAmount: Number(env.CONNECTION_FEE) || 50,
+          feeAmount: Number(env.CONNECTION_FEE) || 100,
           freeGuestLimit: (env.GUEST_FREE_CONTACT_LIMIT !== undefined && env.GUEST_FREE_CONTACT_LIMIT !== '')
             ? Number(env.GUEST_FREE_CONTACT_LIMIT)
             : 0,
@@ -269,7 +291,7 @@ class PaymentService {
       throw error;
     }
 
-    const minThreshold = Number(env.MIN_PAYMENT_THRESHOLD) || 40;
+    const minThreshold = this.getMinSubscriptionThreshold();
     const monthYear = this.getCurrentMonthYear();
 
     // Prevent duplicate SMS insertions if trxId already exists
@@ -459,7 +481,7 @@ class PaymentService {
     }
 
     const monthYear = this.getCurrentMonthYear();
-    const minThreshold = Number(env.MIN_PAYMENT_THRESHOLD) || 40;
+    const minThreshold = this.getMinSubscriptionThreshold();
 
     // Immediately link this customer phone number to their device tracking record
     if (deviceId) {
@@ -570,7 +592,7 @@ class PaymentService {
     }
 
     // If still WAITING, check if an SMS just arrived and can be matched right now
-    const minThreshold = Number(env.MIN_PAYMENT_THRESHOLD) || 40;
+    const minThreshold = this.getMinSubscriptionThreshold();
     const unclaimedSms = await IncomingSms.findOne({
       senderNumber: cleanPhone,
       monthYear,
@@ -619,10 +641,12 @@ class PaymentService {
     const monthYear = this.getCurrentMonthYear(now);
     const cfg = cachedConfig || {};
 
+    const feeAmount = this.getEffectiveFeeAmount();
+
     return {
       mode: this.getAppMode(),
       isPaymentEnabled: this.isPaymentEnabled(),
-      feeAmount: Number(cfg.feeAmount) || Number(env.CONNECTION_FEE) || 50,
+      feeAmount,
       currency: 'BDT',
       currencySymbol: '৳',
       currentMonthName: monthName,
@@ -634,7 +658,7 @@ class PaymentService {
       title: `পুরো ${monthName} মাস আনলিমিটেড বাড়িওয়ালার ডিরেক্ট নম্বর দেখুন`,
       complianceHeading: 'মাঠপর্যায়ে টু-লেট সংগ্রহ ও বাড়িওয়ালার সাথে সরাসরি কানেকশন সার্ভিস চার্জ',
       emotionalHook:
-        'রোদে পুড়ে, জ্যাম ঠেলে বাড়ি বাড়ি ঘুরে বাসা খোঁজার দিন শেষ! মাত্র ৫০ টাকায় পুরো মাস সরাসরি বাড়িওয়ালার সাথে কথা বলুন।',
+        `আমাদের টিম প্রতিনিয়ত নতুন নতুন টু-লেট সংগ্রহ করে যুক্ত করছে! মাত্র ${feeAmount} টাকায় পুরো মাস সরাসরি বাড়িওয়ালার সাথে কথা বলুন — আর রাস্তায় রাস্তায় ঘুরতে হবে না।`,
       freeGuestLimit: (cfg?.freeGuestLimit !== undefined && cfg?.freeGuestLimit !== null)
         ? Number(cfg.freeGuestLimit)
         : ((env.GUEST_FREE_CONTACT_LIMIT !== undefined && env.GUEST_FREE_CONTACT_LIMIT !== '')
