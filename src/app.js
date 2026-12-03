@@ -63,6 +63,7 @@ app.use(generalRateLimiter);
 
 // Health check endpoint (Supports both /health and Render's default /healthz)
 app.get(['/health', '/healthz'], (req, res) => {
+  const { isCloudinaryConfigured, getCloudinaryStatus } = require('./config/cloudinary');
   return ApiResponse.success(res, {
     statusCode: 200,
     message: 'BasaBondhu Backend API is healthy and operational',
@@ -70,6 +71,8 @@ app.get(['/health', '/healthz'], (req, res) => {
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
       environment: env.NODE_ENV,
+      cloudinaryConfigured: isCloudinaryConfigured,
+      cloudinaryStatus: getCloudinaryStatus(),
     },
   });
 });

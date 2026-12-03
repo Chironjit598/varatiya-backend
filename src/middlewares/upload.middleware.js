@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const ApiResponse = require('../utils/apiResponse');
 
-const { cloudinary, createCloudinaryStorage, isCloudinaryConfigured } = require('../config/cloudinary');
+const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
 
 // Ensure uploads directory exists for fallback local disk storage
 const uploadDir = path.resolve(process.cwd(), 'uploads');
@@ -11,7 +11,7 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Multer Storage Configuration (Cloudinary when configured, local disk as fallback)
+// Multer Disk Storage (used as staging before Cloudinary upload + resilient fallback if Cloudinary fails)
 const diskStorage = multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, uploadDir);
@@ -23,7 +23,44 @@ const diskStorage = multer.diskStorage({
   },
 });
 
-const storage = isCloudinaryConfigured ? createCloudinaryStorage() : diskStorage;
+const storage = diskStorage;
+
+const persistFileToCloudinaryIfReady = async (file, folder = 'basha_lagbe/uploads', resourceType = 'auto') => {
+  if (!file || !isCloudinaryConfigured || !file.path || file.path.startsWith('http')) {
+    return;
+  }
+  if (!fs.existsSync(file.path)) return;
+  try {
+    const result = await cloudinary.uploader.upload(file.path, {
+      folder,
+      resource_type: resourceType,
+    });
+    if (result && result.secure_url) {
+      const localPath = file.path;
+      file.path = result.secure_url;
+      fs.unlink(localPath, () => {});
+    }
+  } catch (err) {
+    const reason = err?.error?.message || err?.message || 'upload_error';
+    console.warn(`[Cloudinary] Upload failed (${reason}), keeping local fallback file`);
+  }
+};
+
+const persistRequestFilesToCloudinary = async (req, folder = 'basha_lagbe/uploads', resourceType = 'auto') => {
+  if (!isCloudinaryConfigured) return;
+  const files = [];
+  if (req.file) files.push(req.file);
+  if (Array.isArray(req.files)) {
+    files.push(...req.files);
+  } else if (req.files && typeof req.files === 'object') {
+    for (const key of Object.keys(req.files)) {
+      if (Array.isArray(req.files[key])) {
+        files.push(...req.files[key]);
+      }
+    }
+  }
+  await Promise.all(files.map((f) => persistFileToCloudinaryIfReady(f, folder, resourceType)));
+};
 
 // File type filter - allow only image files (checking both mimetype and file extension)
 const fileFilter = (req, file, cb) => {
@@ -66,7 +103,7 @@ const extractFileUrl = (file, req) => {
 const handlePropertyImageUpload = (req, res, next) => {
   const uploadHandler = upload.any();
 
-  uploadHandler(req, res, function (err) {
+  uploadHandler(req, res, async function (err) {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return ApiResponse.error(res, {
@@ -91,8 +128,9 @@ const handlePropertyImageUpload = (req, res, next) => {
       });
     }
 
-    // Process uploaded files if any
+    // Persist newly uploaded images to Cloudinary when active
     if (req.files && req.files.length > 0) {
+      await persistRequestFilesToCloudinary(req, 'basha_lagbe/properties', 'image');
       const uploadedUrls = req.files.map((file) => extractFileUrl(file, req));
 
       // Merge with any existing imageUrls if provided
@@ -215,7 +253,7 @@ const handlePropertyImageUpload = (req, res, next) => {
  */
 const uploadSingleImage = (req, res, next) => {
   const uploadHandler = upload.single('image');
-  uploadHandler(req, res, function (err) {
+  uploadHandler(req, res, async function (err) {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return ApiResponse.error(res, {
@@ -233,6 +271,7 @@ const uploadSingleImage = (req, res, next) => {
         message: err.message,
       });
     }
+    await persistRequestFilesToCloudinary(req, 'basha_lagbe/uploads', 'image');
     next();
   });
 };
@@ -242,7 +281,7 @@ const uploadSingleImage = (req, res, next) => {
  */
 const uploadMultipleImages = (req, res, next) => {
   const uploadHandler = upload.array('images', 10);
-  uploadHandler(req, res, function (err) {
+  uploadHandler(req, res, async function (err) {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return ApiResponse.error(res, {
@@ -266,6 +305,7 @@ const uploadMultipleImages = (req, res, next) => {
         message: err.message,
       });
     }
+    await persistRequestFilesToCloudinary(req, 'basha_lagbe/uploads', 'image');
     next();
   });
 };
@@ -278,7 +318,7 @@ const uploadNidImages = (req, res, next) => {
     { name: 'nidFront', maxCount: 1 },
     { name: 'nidBack', maxCount: 1 },
   ]);
-  uploadHandler(req, res, function (err) {
+  uploadHandler(req, res, async function (err) {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return ApiResponse.error(res, {
@@ -296,6 +336,7 @@ const uploadNidImages = (req, res, next) => {
         message: err.message,
       });
     }
+    await persistRequestFilesToCloudinary(req, 'basha_lagbe/nid', 'image');
     next();
   });
 };
@@ -380,25 +421,7 @@ const uploadHouseSubmissionMedia = (req, res, next) => {
  */
 const persistHouseMediaFile = async (file, req, resourceType = 'auto') => {
   if (!file) return '';
-  if (file.path && (file.path.startsWith('http://') || file.path.startsWith('https://'))) {
-    return file.path;
-  }
-
-  if (isCloudinaryConfigured && file.path && fs.existsSync(file.path)) {
-    try {
-      const result = await cloudinary.uploader.upload(file.path, {
-        folder: 'basha_lagbe/house_finder',
-        resource_type: resourceType,
-      });
-      if (result && result.secure_url) {
-        fs.unlink(file.path, () => {});
-        return result.secure_url;
-      }
-    } catch (err) {
-      console.warn('[HouseFinder Media] Cloudinary upload failed, falling back to local disk:', err.message);
-    }
-  }
-
+  await persistFileToCloudinaryIfReady(file, 'basha_lagbe/house_finder', resourceType);
   return extractFileUrl(file, req);
 };
 
