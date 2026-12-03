@@ -878,7 +878,12 @@ class HouseFinderOrderService {
     let paidAmount = 0;
 
     for (const s of submissions) {
-      if (s.status === 'DEAL_CONFIRMED') {
+      const isEffectivelyConfirmed =
+        s.status === 'DEAL_CONFIRMED' ||
+        ((s.status === 'CLIENT_APPROVED' || s.orderRequest?.status === 'COMPLETED') &&
+          ['PENDING_PAYOUT', 'PAID'].includes(s.payoutStatus));
+
+      if (isEffectivelyConfirmed) {
         completedDeals += 1;
         const amt = Number(s.finderRewardAmount) || 500;
         totalEarned += amt;
@@ -2013,6 +2018,19 @@ class HouseFinderOrderService {
       submission.payoutStatus = payoutStatus;
       if (payoutStatus === 'PAID') {
         submission.paidAt = new Date();
+      }
+      // Keep status & order synced if Admin moves a CLIENT_APPROVED/SUBMITTED deal straight to PENDING_PAYOUT/PAID
+      if (
+        ['PENDING_PAYOUT', 'PAID'].includes(payoutStatus) &&
+        ['CLIENT_APPROVED', 'SUBMITTED'].includes(submission.status)
+      ) {
+        submission.status = 'DEAL_CONFIRMED';
+        submission.dealConfirmedAt = submission.dealConfirmedAt || new Date();
+        submission.adminVerifiedAt = submission.adminVerifiedAt || new Date();
+        await HouseHunterRequest.findByIdAndUpdate(submission.orderRequest, {
+          status: 'COMPLETED',
+          assignedAgent: submission.finderName,
+        });
       }
     }
 

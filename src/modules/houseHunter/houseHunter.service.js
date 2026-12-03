@@ -309,6 +309,8 @@ class HouseHunterService {
       'desiredMoveDate',
     ];
 
+    const previousStatus = doc.status;
+
     updatable.forEach((f) => {
       if (updates[f] !== undefined) {
         doc[f] = updates[f];
@@ -320,6 +322,30 @@ class HouseHunterService {
     }
 
     await doc.save();
+
+    // If Admin marks an order COMPLETED directly from the Order card dropdown,
+    // also verify & credit the matching Finder submission (PENDING_PAYOUT) so earnings never desync.
+    if (updates.status === 'COMPLETED' && previousStatus !== 'COMPLETED') {
+      const targetSub =
+        (await HouseFinderSubmission.findOne({
+          orderRequest: doc._id,
+          status: 'CLIENT_APPROVED',
+        }).sort({ createdAt: -1 })) ||
+        (await HouseFinderSubmission.findOne({
+          orderRequest: doc._id,
+          status: 'SUBMITTED',
+        }).sort({ createdAt: -1 }));
+
+      if (targetSub) {
+        const houseFinderOrderService = require('../houseFinder/houseFinderOrder.service');
+        await houseFinderOrderService.adminVerifyApprovedDeal(targetSub._id, {
+          verified: true,
+          note: updates.adminNotes || 'অর্ডার থেকে ভেরিফায়েড ও সম্পন্ন',
+        });
+        return HouseHunterRequest.findById(doc._id);
+      }
+    }
+
     return doc;
   }
 

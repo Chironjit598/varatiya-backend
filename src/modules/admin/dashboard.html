@@ -2297,7 +2297,8 @@
           <label class="block font-bold text-slate-700 mb-1">সাবমিশন স্ট্যাটাস (Override)</label>
           <select id="editSubStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-800">
             <option value="SUBMITTED">সাবমিটেড (Live - ক্লায়েন্ট দেখছে)</option>
-            <option value="DEAL_CONFIRMED">ডিল কনফার্মড (Vault আনলক + অর্ডার সম্পন্ন)</option>
+            <option value="CLIENT_APPROVED">ক্লায়েন্ট অ্যাপ্রুভড (ভেরিফাই বাকি)</option>
+            <option value="DEAL_CONFIRMED">ভেরিফায়েড ও সম্পন্ন (৳৫০০ অনুমোদিত)</option>
             <option value="ADMIN_HIDDEN">হাইড করুন (ক্লায়েন্ট থেকে লুকান)</option>
             <option value="REJECTED">বাতিল (Rejected - ভুয়া/নিয়ম ভঙ্গ)</option>
           </select>
@@ -5103,6 +5104,7 @@
           type: 'success'
         });
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       } catch (err) {
         showStatusPopup({ title: 'আপডেট ব্যর্থ', message: err.message, type: 'error' });
       }
@@ -5138,6 +5140,7 @@
           type: 'success'
         });
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       } catch (err) {
         showStatusPopup({ title: 'আনলক ব্যর্থ', message: err.message, type: 'error' });
       }
@@ -5162,6 +5165,7 @@
           type: 'success'
         });
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       } catch (err) {
         showStatusPopup({ title: 'ডিলেট ব্যর্থ', message: err.message, type: 'error' });
       }
@@ -5171,6 +5175,7 @@
       if (hunterPage > 1) {
         hunterPage--;
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       }
     }
 
@@ -6775,6 +6780,7 @@
         showToast(`ফাইন্ডারের সময় +${hours} ঘণ্টা বাড়ানো হয়েছে`);
         closeAdminOrderSlaModal();
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       } catch (err) {
         showToast(err.message || 'সময় বাড়ানো যায়নি', true);
       }
@@ -6789,6 +6795,7 @@
         showToast(`ক্লায়েন্টের সার্ভিস সময়সীমা +${days} দিন বাড়ানো হয়েছে`);
         closeAdminOrderSlaModal();
         fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
       } catch (err) {
         showToast(err.message || 'সময় বাড়ানো যায়নি', true);
       }
@@ -6809,6 +6816,7 @@
             showToast(`অর্ডারটি ${amountLabel} রিফান্ড হিসেবে সম্পন্ন হয়েছে`);
             closeAdminOrderSlaModal();
             fetchHouseHunterRequests();
+        if (typeof fetchAdminSubmissions === 'function') fetchAdminSubmissions();
           } catch (err) {
             showToast(err.message || 'রিফান্ড আপডেট ব্যর্থ হয়েছে', true);
           }
