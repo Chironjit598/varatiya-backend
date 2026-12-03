@@ -329,16 +329,20 @@ class HouseFinderOrderService {
       };
     });
 
-    // Sort: ASSIGNED_TO_ME first, then AVAILABLE, then ASSIGNED_TO_OTHER
-    const orderRank = { ASSIGNED_TO_ME: 0, AVAILABLE: 1, ASSIGNED_TO_OTHER: 2 };
-    sanitizedOrders.sort((a, b) => {
+    // Hide orders locked by other Finders so once claimed, nobody else sees them
+    const visibleOrders = sanitizedOrders.filter(
+      (o) => o.assignmentState !== 'ASSIGNED_TO_OTHER'
+    );
+
+    const orderRank = { ASSIGNED_TO_ME: 0, AVAILABLE: 1 };
+    visibleOrders.sort((a, b) => {
       const ra = orderRank[a.assignmentState] ?? 1;
       const rb = orderRank[b.assignmentState] ?? 1;
       if (ra !== rb) return ra - rb;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
-    const myActiveClaimsCount = sanitizedOrders.filter(
+    const myActiveClaimsCount = visibleOrders.filter(
       (o) => o.assignmentState === 'ASSIGNED_TO_ME'
     ).length;
 
@@ -352,7 +356,7 @@ class HouseFinderOrderService {
         myActiveClaimsCount,
         maxActiveClaims: MAX_ACTIVE_CLAIMS_PER_FINDER,
       },
-      orders: sanitizedOrders,
+      orders: visibleOrders,
     };
   }
 
