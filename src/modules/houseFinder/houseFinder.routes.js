@@ -13,6 +13,14 @@ router.get('/join', houseFinderController.renderLandingPage.bind(houseFinderCont
 // Public Submit Application API
 router.post('/apply', uploadNidImages, houseFinderController.apply.bind(houseFinderController));
 
+// Finder NID Re-submission API (for legacy lost /uploads NID files)
+router.post(
+  '/resubmit-nid',
+  optionalAuthenticate,
+  uploadNidImages,
+  houseFinderController.resubmitNid.bind(houseFinderController)
+);
+
 // Public Status Lookup API (for mobile app to show live admin dashboard status)
 router.get('/status', houseFinderController.checkStatus.bind(houseFinderController));
 

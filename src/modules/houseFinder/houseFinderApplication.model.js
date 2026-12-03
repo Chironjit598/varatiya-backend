@@ -108,6 +108,15 @@ const houseFinderApplicationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    needsNidResubmission: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    nidResubmittedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

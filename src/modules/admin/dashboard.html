@@ -6112,6 +6112,10 @@
                   ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">📱 অ্যাকাউন্ট আছে</span>`
                   : `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⚠️ অ্যাকাউন্ট নেই</span>`
                 }
+                ${app.needsNidResubmission
+                  ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">🪪 NID বাকি</span>`
+                  : ''
+                }
               </div>
 
               <div class="text-[11px] text-slate-600 space-y-0.5 pt-0.5">
@@ -6179,6 +6183,10 @@
           ${app.hasAppAccount
             ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">📱 অ্যাপ অ্যাকাউন্ট আছে</span>`
             : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⚠️ অ্যাকাউন্ট নেই (একই নম্বরে খুলতে বলুন)</span>`
+          }
+          ${app.needsNidResubmission
+            ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">🪪 NID পুনরায় আপলোড বাকি</span>`
+            : ''
           }
         </div>
 

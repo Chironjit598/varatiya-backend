@@ -88,6 +88,57 @@ class HouseFinderController {
   }
 
   /**
+   * Approved Finder: Re-submit NID front & back photos cleanly (stored permanently on Cloudinary)
+   */
+  async resubmitNid(req, res, next) {
+    try {
+      let nidFrontPhoto = '';
+      let nidBackPhoto = '';
+
+      if (req.files) {
+        if (req.files.nidFront && req.files.nidFront[0]) {
+          nidFrontPhoto = extractFileUrl(req.files.nidFront[0], req);
+        }
+        if (req.files.nidBack && req.files.nidBack[0]) {
+          nidBackPhoto = extractFileUrl(req.files.nidBack[0], req);
+        }
+      }
+
+      if (!nidFrontPhoto && req.body.nidFrontPhoto) {
+        nidFrontPhoto = req.body.nidFrontPhoto;
+      }
+      if (!nidBackPhoto && req.body.nidBackPhoto) {
+        nidBackPhoto = req.body.nidBackPhoto;
+      }
+
+      if (!nidFrontPhoto || !nidBackPhoto) {
+        return ApiResponse.error(res, {
+          statusCode: 400,
+          message: 'NID কার্ডের সামনের এবং পেছনের—উভয় পাশের ছবি আপলোড করা আবশ্যক',
+        });
+      }
+
+      const phone = req.user?.phoneNumber || req.body.phoneNumber || req.body.phone || '';
+      const applicationId = req.body.applicationId || req.body.id || '';
+
+      const updated = await houseFinderService.resubmitNid({
+        phone,
+        applicationId,
+        nidFrontPhoto,
+        nidBackPhoto,
+      });
+
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ধন্যবাদ! আপনার NID কার্ড সফলভাবে সংরক্ষিত হয়েছে। এখন থেকে আপনি কাজ করতে পারবেন।',
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Public: Get live application status by phone or application ID (for mobile app status view)
    */
   async checkStatus(req, res, next) {

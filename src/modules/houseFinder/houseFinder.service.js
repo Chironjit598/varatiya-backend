@@ -71,6 +71,8 @@ class HouseFinderService {
       paymentMethod: app.paymentMethod,
       paymentNumber: app.paymentNumber,
       status: app.status,
+      needsNidResubmission: app.status === 'approved' && Boolean(app.needsNidResubmission),
+      nidResubmittedAt: app.nidResubmittedAt || null,
       adminNotes: app.adminNotes || '',
       contactedAt: app.contactedAt || null,
       reviewedAt: app.reviewedAt || null,
@@ -250,6 +252,53 @@ class HouseFinderService {
 
     await app.save();
     return app;
+  }
+
+  /**
+   * Re-submit NID front & back photos (for previously lost /uploads files)
+   */
+  async resubmitNid({ phone, applicationId, nidFrontPhoto, nidBackPhoto }) {
+    let app = null;
+
+    if (applicationId && /^[a-fA-F0-9]{24}$/.test(String(applicationId).trim())) {
+      app = await HouseFinderApplication.findById(String(applicationId).trim());
+    }
+
+    if (!app && phone && String(phone).trim()) {
+      const digits = String(phone).replace(/\D/g, '');
+      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+      if (last10.length === 10) {
+        app =
+          (await HouseFinderApplication.findOne({
+            phoneNumber: new RegExp(`${last10}$`),
+            status: 'approved',
+          }).sort({ createdAt: -1 })) ||
+          (await HouseFinderApplication.findOne({
+            phoneNumber: new RegExp(`${last10}$`),
+          }).sort({ createdAt: -1 }));
+      }
+    }
+
+    if (!app) {
+      const err = new Error('আপনার Home Finder আবেদনটি খুঁজে পাওয়া যায়নি');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    app.nidFrontPhoto = nidFrontPhoto;
+    app.nidBackPhoto = nidBackPhoto;
+    app.needsNidResubmission = false;
+    app.nidResubmittedAt = new Date();
+    await app.save();
+
+    return {
+      _id: app._id,
+      fullName: app.fullName,
+      phoneNumber: app.phoneNumber,
+      status: app.status,
+      needsNidResubmission: false,
+      nidResubmittedAt: app.nidResubmittedAt,
+    };
   }
 
   /**

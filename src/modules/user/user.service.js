@@ -7,15 +7,28 @@ class UserService {
   /**
    * Check whether this phone belongs to an Admin-approved House Finder (Field Agent)
    */
-  async isApprovedHouseFinder(phone) {
+  async getHouseFinderAccountFlags(phone) {
     const digits = String(phone || '').replace(/\D/g, '');
-    if (digits.length < 10) return false;
+    if (digits.length < 10) {
+      return { isApprovedFinder: false, needsFinderNidResubmission: false };
+    }
     const l10 = digits.slice(-10);
-    const exists = await HouseFinderApplication.exists({
+    const approvedApp = await HouseFinderApplication.findOne({
       phoneNumber: new RegExp(`${l10}$`),
       status: 'approved',
-    });
-    return Boolean(exists);
+    })
+      .select('needsNidResubmission')
+      .sort({ createdAt: -1 })
+      .lean();
+    return {
+      isApprovedFinder: Boolean(approvedApp),
+      needsFinderNidResubmission: Boolean(approvedApp && approvedApp.needsNidResubmission),
+    };
+  }
+
+  async isApprovedHouseFinder(phone) {
+    const { isApprovedFinder } = await this.getHouseFinderAccountFlags(phone);
+    return isApprovedFinder;
   }
 
   /**

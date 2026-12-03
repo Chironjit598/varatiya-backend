@@ -28,6 +28,13 @@ class HouseFinderOrderController {
         data: result,
       });
     } catch (error) {
+      if (error.code === 'NID_RESUBMISSION_REQUIRED') {
+        return res.status(error.statusCode || 403).json({
+          success: false,
+          code: 'NID_RESUBMISSION_REQUIRED',
+          message: error.message,
+        });
+      }
       next(error);
     }
   }

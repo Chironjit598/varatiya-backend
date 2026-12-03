@@ -347,6 +347,7 @@ class HouseFinderOrderService {
     ).length;
 
     return {
+      needsNidResubmission: Boolean(finder.needsNidResubmission),
       finder: {
         _id: finder._id,
         fullName: finder.fullName,
@@ -355,6 +356,7 @@ class HouseFinderOrderService {
         preferredWorkingAreas: finder.preferredWorkingAreas,
         myActiveClaimsCount,
         maxActiveClaims: MAX_ACTIVE_CLAIMS_PER_FINDER,
+        needsNidResubmission: Boolean(finder.needsNidResubmission),
       },
       orders: visibleOrders,
     };
@@ -365,6 +367,14 @@ class HouseFinderOrderService {
    */
   async claimOrderForFinder(orderId, finderPhone) {
     const finder = await this.requireApprovedFinder(finderPhone);
+    if (finder.needsNidResubmission) {
+      const err = new Error(
+        'কাজ গ্রহণ করার আগে অনুগ্রহ করে ওয়েবসাইটে ফর্ম পূরণের সময় জমা দেওয়া একই NID কার্ডটি পুনরায় সাবমিট করুন।'
+      );
+      err.statusCode = 403;
+      err.code = 'NID_RESUBMISSION_REQUIRED';
+      throw err;
+    }
     await this.releaseExpiredOrderLocks();
 
     const now = new Date();
