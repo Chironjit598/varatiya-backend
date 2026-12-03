@@ -1696,10 +1696,13 @@ class HouseFinderOrderService {
   // ADMIN FULL CONTROL & OVERSIGHT METHODS
   // ===========================================================================
 
-  async adminGetAllSubmissions({ status, payoutStatus } = {}) {
+  async adminGetAllSubmissions({ status, payoutStatus, supportReviewStatus } = {}) {
     const filter = {};
     if (status && status !== 'all') filter.status = status;
     if (payoutStatus && payoutStatus !== 'all') filter.payoutStatus = payoutStatus;
+    if (supportReviewStatus && supportReviewStatus !== 'all') {
+      filter.supportReviewStatus = supportReviewStatus;
+    }
 
     const submissions = await HouseFinderSubmission.find(filter)
       .populate('orderRequest', 'name phone targetArea budgetMax status')
@@ -1726,11 +1729,16 @@ class HouseFinderOrderService {
     const clientApprovedCount = await HouseFinderSubmission.countDocuments({
       status: 'CLIENT_APPROVED',
     });
+    const pendingSupportReviewCount = await HouseFinderSubmission.countDocuments({
+      status: 'SUBMITTED',
+      supportReviewStatus: 'PENDING',
+    });
 
     return {
       stats: {
         totalSubmissions: submissions.length,
         clientApprovedCount,
+        pendingSupportReviewCount,
         confirmedDeals: submissions.filter((s) => s.status === 'DEAL_CONFIRMED').length,
         pendingPayoutCount,
         totalViolations,

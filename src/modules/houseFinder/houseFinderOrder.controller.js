@@ -328,6 +328,7 @@ class HouseFinderOrderController {
       const result = await houseFinderOrderService.adminGetAllSubmissions({
         status: req.query.status,
         payoutStatus: req.query.payoutStatus,
+        supportReviewStatus: req.query.supportReviewStatus,
       });
       return ApiResponse.success(res, {
         statusCode: 200,
