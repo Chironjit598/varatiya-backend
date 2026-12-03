@@ -24,7 +24,7 @@ class HouseFinderOrderController {
       const result = await houseFinderOrderService.claimOrderForFinder(orderId, phone);
       return ApiResponse.success(res, {
         statusCode: 200,
-        message: 'অর্ডারটি আপনার নামে ৪৮ ঘণ্টার জন্য লক করা হয়েছে! এখন বাসা খুঁজে ভিডিও জমা দিন।',
+        message: 'অর্ডারটি আপনার নামে লক করা হয়েছে! এখন “লকড” ট্যাব থেকে কাজ শুরু করুন।',
         data: result,
       });
     } catch (error) {
