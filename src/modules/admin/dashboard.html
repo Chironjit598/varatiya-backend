@@ -540,16 +540,36 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <h2 class="text-base font-black text-slate-900">হোম হান্টার রিকোয়েস্ট ও লিড ব্যবস্থাপনা</h2>
+              <h2 class="text-base font-black text-slate-900">হোম হান্টার রিকোয়েস্ট, সাপোর্ট রিভিউ ও অডিট</h2>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">যেসব ক্লায়েন্ট ১,০০০ টাকা ফিতে পছন্দের বাসা খুঁজে পাওয়ার জন্য অ্যাপে রিকোয়েস্ট জমা দিয়েছেন</p>
+            <p class="text-xs text-slate-500 mt-0.5">১,০০০ টাকার অর্ডার, ক্লায়েন্টের সাপোর্ট রিভিউ অনুরোধ, পাওয়া বাসার ভেরিফিকেশন এবং চ্যাট রিপোর্ট সব একসাথে পরিচালনা করুন</p>
           </div>
-          <button onclick="fetchHouseHunterRequests()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 self-start sm:self-auto">
+          <button onclick="refreshCurrentHouseHunterTab()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 self-start sm:self-auto">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>রিফ্রেশ</span>
           </button>
         </div>
 
+        <!-- Unified House Hunter Sub-Tabs -->
+        <div class="bg-white p-2 rounded-2xl border border-slate-200 flex flex-wrap gap-2 text-xs">
+          <button onclick="switchHouseHunterSubTab('orders')" id="btnHunterSubTab-orders" class="px-4 py-2 rounded-xl font-bold bg-emerald-600 text-white shadow-xs transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check"></i>
+            <span>ক্লায়েন্ট অর্ডারসমূহ</span>
+          </button>
+          <button onclick="switchHouseHunterSubTab('submissions')" id="btnHunterSubTab-submissions" class="px-4 py-2 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-headset"></i>
+            <span>সাপোর্ট রিভিউ, সাবমিশন ও ৳৫০০</span>
+            <span id="badgeHfSupportReviews" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
+            <span id="badgeHfPendingPayout" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black">0</span>
+          </button>
+          <button onclick="switchHouseHunterSubTab('violations')" id="btnHunterSubTab-violations" class="px-4 py-2 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved text-rose-500"></i>
+            <span>নিয়ম ভঙ্গ ও রিপোর্ট অডিট</span>
+            <span id="badgeHfViolations" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
+          </button>
+        </div>
+
+        <div id="hunterSubView-orders" class="space-y-4">
         <!-- 6-Hour No-Response Admin Alert Banner -->
         <div id="hunterNoResponseAlert" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-start gap-2.5">
@@ -606,6 +626,78 @@
           <div class="flex gap-2">
             <button onclick="prevHunterPage()" id="btnPrevHunterPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পূর্ববর্তী</button>
             <button onclick="nextHunterPage()" id="btnNextHunterPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পরবর্তী</button>
+          </div>
+        </div>
+        </div>
+
+        <!-- SUB-VIEW 2: CLIENT SUPPORT REVIEW, SUBMISSIONS, VAULT & 500 TK PAYOUTS -->
+        <div id="hfSubView-submissions" class="space-y-4 hidden">
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs mb-1">
+                <span>মোট সাবমিশন</span>
+                <i class="fa-solid fa-film text-slate-400"></i>
+              </div>
+              <div id="statSubTotal" class="text-2xl font-black text-slate-800 font-mono">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-xs">
+              <div class="flex items-center justify-between text-emerald-700 text-xs mb-1 font-semibold">
+                <span>ডিল কনফার্মড</span>
+                <i class="fa-solid fa-handshake text-emerald-500"></i>
+              </div>
+              <div id="statSubConfirmed" class="text-2xl font-black text-emerald-800 font-mono">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-xs">
+              <div class="flex items-center justify-between text-amber-700 text-xs mb-1 font-semibold">
+                <span>বকেয়া ৳৫০০ পেমেন্ট</span>
+                <i class="fa-solid fa-wallet text-amber-500"></i>
+              </div>
+              <div id="statSubPendingPayout" class="text-2xl font-black text-amber-800 font-mono">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-rose-200 bg-rose-50/20 shadow-xs">
+              <div class="flex items-center justify-between text-rose-700 text-xs mb-1 font-semibold">
+                <span>ব্লকড নিয়ম ভঙ্গ</span>
+                <i class="fa-solid fa-shield-virus text-rose-500"></i>
+              </div>
+              <div id="statSubViolations" class="text-2xl font-black text-rose-800 font-mono">0</div>
+            </div>
+          </div>
+
+          <!-- Filters -->
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap gap-2 items-center justify-between text-xs">
+            <div class="flex flex-wrap gap-1.5 items-center">
+              <span class="font-bold text-slate-600 mr-1">ফিল্টার:</span>
+              <button onclick="filterAdminSubmissions('all', 'all')" id="btnSubFilter-all" class="px-3 py-1.5 rounded-lg font-bold bg-teal-600 text-white shadow-xs">সকল</button>
+              <button onclick="filterAdminSubmissions('SUBMITTED', 'all')" id="btnSubFilter-SUBMITTED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">সাবমিটেড (Live)</button>
+              <button onclick="filterAdminSubmissions('SUBMITTED', 'all', 'PENDING')" id="btnSubFilter-SUPPORT_REVIEW" class="px-3 py-1.5 rounded-lg font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 flex items-center gap-1">
+                <span>🎧 সাপোর্ট রিভিউ</span>
+                <span id="badgeSubFilterSupport" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
+              </button>
+              <button onclick="filterAdminSubmissions('CLIENT_APPROVED', 'all')" id="btnSubFilter-CLIENT_APPROVED" class="px-3 py-1.5 rounded-lg font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">📞 কল ভেরিফাই বাকি</button>
+              <button onclick="filterAdminSubmissions('DEAL_CONFIRMED', 'all')" id="btnSubFilter-DEAL_CONFIRMED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">ভেরিফায়েড ও সম্পন্ন</button>
+              <button onclick="filterAdminSubmissions('all', 'PENDING_PAYOUT')" id="btnSubFilter-PENDING_PAYOUT" class="px-3 py-1.5 rounded-lg font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">৳৫০০ পেমেন্ট বাকি</button>
+              <button onclick="filterAdminSubmissions('ADMIN_HIDDEN', 'all')" id="btnSubFilter-ADMIN_HIDDEN" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">হাইড করা</button>
+            </div>
+          </div>
+
+          <!-- Submissions List -->
+          <div id="adminSubmissionsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 3: ANTI-BYPASS VIOLATION & REPORT AUDIT LOGS -->
+        <div id="hfSubView-violations" class="space-y-4 hidden">
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-rose-900">
+            <i class="fa-solid fa-shield-halved text-rose-600 text-lg mt-0.5"></i>
+            <div>
+              <h4 class="font-black text-sm text-rose-900">স্বয়ংক্রিয় অ্যান্টি-বাইপাস সিকিউরিটি অডিট লগ</h4>
+              <p class="mt-0.5 text-rose-700">ক্লায়েন্ট বা Home Finder চ্যাটে মোবাইল নম্বর, WhatsApp/IMO, অথবা হুবহু বাসা/হোল্ডিং নম্বর শেয়ার করার চেষ্টা করলে সিস্টেম স্বয়ংক্রিয়ভাবে মেসেজটি ব্লক করে এবং এখানে প্রমাণসহ রেকর্ড করে রাখে।</p>
+            </div>
+          </div>
+          <div id="adminViolationsList" class="space-y-3">
+            <!-- Populated by JS -->
           </div>
         </div>
       </section>
@@ -671,45 +763,24 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse"></span>
-              <h2 class="text-base font-black text-slate-900">ফিল্ড এজেন্ট (House Finders) আবেদন ব্যবস্থাপনা</h2>
+              <h2 class="text-base font-black text-slate-900">ফিল্ড এজেন্ট (House Finders) তালিকা ও স্ট্যাটাস</h2>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">ঢাকায় পার্ট-টাইম বাসা খোঁজার ফিল্ড এজেন্টদের আবেদন যাচাই, সরাসরি কল/হোয়াটসঅ্যাপ ও নিয়োগ অনুমোদন</p>
+            <p class="text-xs text-slate-500 mt-0.5">কে আবেদন করেছেন, কার স্ট্যাটাস কী এবং বর্তমানে কতজন এজেন্ট সক্রিয়ভাবে কাজ করছেন</p>
           </div>
           <div class="flex items-center gap-2 self-start sm:self-auto">
             <a href="/house-finder" target="_blank" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 shadow-2xs">
               <i class="fa-solid fa-arrow-up-right-from-square"></i>
               <span>পাবলিক আবেদন ফর্ম</span>
             </a>
-            <button onclick="refreshCurrentHouseFinderTab()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5">
+            <button onclick="fetchHouseFinders()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5">
               <i class="fa-solid fa-arrows-rotate"></i>
               <span>রিফ্রেশ</span>
             </button>
           </div>
         </div>
 
-        <!-- Sub-Tab Navigation for Full Automated Marketplace Control -->
-        <div class="bg-white p-2 rounded-2xl border border-slate-200 flex flex-wrap gap-2 text-xs">
-          <button onclick="switchHouseFinderSubTab('applications')" id="btnHfSubTab-applications" class="px-4 py-2 rounded-xl font-bold bg-teal-600 text-white shadow-xs transition-all flex items-center gap-1.5">
-            <i class="fa-solid fa-user-check"></i>
-            <span>এজেন্ট আবেদনসমূহ</span>
-          </button>
-          <button onclick="switchHouseFinderSubTab('submissions')" id="btnHfSubTab-submissions" class="px-4 py-2 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all flex items-center gap-1.5">
-            <i class="fa-solid fa-video"></i>
-            <span>সাবমিশন, ভল্ট ও ৳৫০০ পেমেন্ট</span>
-            <span id="badgeHfSupportReviews" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
-            <span id="badgeHfPendingPayout" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black">0</span>
-          </button>
-          <button onclick="switchHouseFinderSubTab('violations')" id="btnHfSubTab-violations" class="px-4 py-2 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all flex items-center gap-1.5">
-            <i class="fa-solid fa-shield-halved text-rose-500"></i>
-            <span>নিয়ম ভঙ্গ অডিট লগ</span>
-            <span id="badgeHfViolations" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
-          </button>
-        </div>
-
-        <!-- SUB-VIEW 1: APPLICATIONS -->
-        <div id="hfSubView-applications" class="space-y-4">
-        <!-- KPI Summary Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- KPI Summary Cards (Only Applications, Status & Active Working Count) -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between text-slate-500 text-xs mb-1">
               <span>মোট আবেদন</span>
@@ -737,6 +808,13 @@
               <i class="fa-solid fa-circle-check text-emerald-500"></i>
             </div>
             <div id="statFinderApproved" class="text-2xl font-black text-emerald-800 font-mono">0</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-teal-300 bg-teal-50/30 shadow-xs col-span-2 sm:col-span-1">
+            <div class="flex items-center justify-between text-teal-800 text-xs mb-1 font-bold">
+              <span>এখন কাজ করছে</span>
+              <i class="fa-solid fa-person-running text-teal-600"></i>
+            </div>
+            <div id="statFinderActiveWorking" class="text-2xl font-black text-teal-800 font-mono">0</div>
           </div>
         </div>
 
@@ -784,78 +862,6 @@
           <div class="flex gap-2">
             <button onclick="prevHouseFinderPage()" id="btnPrevHouseFinderPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পূর্ববর্তী</button>
             <button onclick="nextHouseFinderPage()" id="btnNextHouseFinderPage" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-50">পরবর্তী</button>
-          </div>
-        </div>
-        </div>
-
-        <!-- SUB-VIEW 2: AUTOMATED SUBMISSIONS, VAULT & 500 TK PAYOUTS -->
-        <div id="hfSubView-submissions" class="space-y-4 hidden">
-          <!-- KPI Strip -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="flex items-center justify-between text-slate-500 text-xs mb-1">
-                <span>মোট সাবমিশন</span>
-                <i class="fa-solid fa-film text-slate-400"></i>
-              </div>
-              <div id="statSubTotal" class="text-2xl font-black text-slate-800 font-mono">0</div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-xs">
-              <div class="flex items-center justify-between text-emerald-700 text-xs mb-1 font-semibold">
-                <span>ডিল কনফার্মড</span>
-                <i class="fa-solid fa-handshake text-emerald-500"></i>
-              </div>
-              <div id="statSubConfirmed" class="text-2xl font-black text-emerald-800 font-mono">0</div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-xs">
-              <div class="flex items-center justify-between text-amber-700 text-xs mb-1 font-semibold">
-                <span>বকেয়া ৳৫০০ পেমেন্ট</span>
-                <i class="fa-solid fa-wallet text-amber-500"></i>
-              </div>
-              <div id="statSubPendingPayout" class="text-2xl font-black text-amber-800 font-mono">0</div>
-            </div>
-            <div class="bg-white p-4 rounded-2xl border border-rose-200 bg-rose-50/20 shadow-xs">
-              <div class="flex items-center justify-between text-rose-700 text-xs mb-1 font-semibold">
-                <span>ব্লকড নিয়ম ভঙ্গ</span>
-                <i class="fa-solid fa-shield-virus text-rose-500"></i>
-              </div>
-              <div id="statSubViolations" class="text-2xl font-black text-rose-800 font-mono">0</div>
-            </div>
-          </div>
-
-          <!-- Filters -->
-          <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap gap-2 items-center justify-between text-xs">
-            <div class="flex flex-wrap gap-1.5 items-center">
-              <span class="font-bold text-slate-600 mr-1">ফিল্টার:</span>
-              <button onclick="filterAdminSubmissions('all', 'all')" id="btnSubFilter-all" class="px-3 py-1.5 rounded-lg font-bold bg-teal-600 text-white shadow-xs">সকল</button>
-              <button onclick="filterAdminSubmissions('SUBMITTED', 'all')" id="btnSubFilter-SUBMITTED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">সাবমিটেড (Live)</button>
-              <button onclick="filterAdminSubmissions('SUBMITTED', 'all', 'PENDING')" id="btnSubFilter-SUPPORT_REVIEW" class="px-3 py-1.5 rounded-lg font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 flex items-center gap-1">
-                <span>🎧 সাপোর্ট রিভিউ</span>
-                <span id="badgeSubFilterSupport" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
-              </button>
-              <button onclick="filterAdminSubmissions('CLIENT_APPROVED', 'all')" id="btnSubFilter-CLIENT_APPROVED" class="px-3 py-1.5 rounded-lg font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">📞 কল ভেরিফাই বাকি</button>
-              <button onclick="filterAdminSubmissions('DEAL_CONFIRMED', 'all')" id="btnSubFilter-DEAL_CONFIRMED" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">ভেরিফায়েড ও সম্পন্ন</button>
-              <button onclick="filterAdminSubmissions('all', 'PENDING_PAYOUT')" id="btnSubFilter-PENDING_PAYOUT" class="px-3 py-1.5 rounded-lg font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">৳৫০০ পেমেন্ট বাকি</button>
-              <button onclick="filterAdminSubmissions('ADMIN_HIDDEN', 'all')" id="btnSubFilter-ADMIN_HIDDEN" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">হাইড করা</button>
-            </div>
-          </div>
-
-          <!-- Submissions List -->
-          <div id="adminSubmissionsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Populated by JS -->
-          </div>
-        </div>
-
-        <!-- SUB-VIEW 3: ANTI-BYPASS VIOLATION AUDIT LOGS -->
-        <div id="hfSubView-violations" class="space-y-4 hidden">
-          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-rose-900">
-            <i class="fa-solid fa-shield-halved text-rose-600 text-lg mt-0.5"></i>
-            <div>
-              <h4 class="font-black text-sm text-rose-900">স্বয়ংক্রিয় অ্যান্টি-বাইপাস সিকিউরিটি অডিট লগ</h4>
-              <p class="mt-0.5 text-rose-700">ক্লায়েন্ট বা Home Finder চ্যাটে মোবাইল নম্বর, WhatsApp/IMO, অথবা হুবহু বাসা/হোল্ডিং নম্বর শেয়ার করার চেষ্টা করলে সিস্টেম স্বয়ংক্রিয়ভাবে মেসেজটি ব্লক করে এবং এখানে প্রমাণসহ রেকর্ড করে রাখে।</p>
-            </div>
-          </div>
-          <div id="adminViolationsList" class="space-y-3">
-            <!-- Populated by JS -->
           </div>
         </div>
       </section>
@@ -2859,7 +2865,7 @@
 
       if (target === 'users') fetchUsers();
       if (target === 'properties') fetchProperties();
-      if (target === 'houseHunter') fetchHouseHunterRequests();
+      if (target === 'houseHunter') refreshCurrentHouseHunterTab();
       if (target === 'homeServices') fetchHomeServices();
       if (target === 'houseFinders') fetchHouseFinders();
       if (target === 'reports') fetchReports();
@@ -4841,6 +4847,9 @@
         });
 
         const res = await apiCall(`/house-hunter?${queryParams.toString()}`);
+        apiCall('/house-finders/submissions').then(subRes => {
+          if (subRes && subRes.stats) updateHfSubBadges(subRes.stats);
+        }).catch(() => {});
         const requests = res.requests || [];
         const noResponseCount = Number(res.noResponseCount || 0);
         const needsTimeDecisionCount = Number(res.needsTimeDecisionCount || 0);
@@ -5960,18 +5969,16 @@
             const elPending = document.getElementById('statFinderPending');
             const elContacted = document.getElementById('statFinderContacted');
             const elApproved = document.getElementById('statFinderApproved');
+            const elWorking = document.getElementById('statFinderActiveWorking');
             const elBadge = document.getElementById('tabHouseFindersBadge');
             if (elTotal) elTotal.textContent = st.total || 0;
             if (elPending) elPending.textContent = st.pending || 0;
             if (elContacted) elContacted.textContent = st.contacted || 0;
             if (elApproved) elApproved.textContent = st.approved || 0;
+            if (elWorking) elWorking.textContent = st.activeWorking || 0;
             if (elBadge) elBadge.textContent = st.pending || 0;
           }
         }).catch(err => console.error('House finder stats error:', err));
-
-        apiCall('/house-finders/submissions').then(res => {
-          if (res && res.stats) updateHfSubBadges(res.stats);
-        }).catch(() => {});
 
         let query = `/house-finders?page=${houseFinderPage}&limit=8`;
         if (houseFinderFilter && houseFinderFilter !== 'all') {
@@ -6048,9 +6055,13 @@
             <!-- Header -->
             <div class="flex justify-between items-start gap-2">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="font-black text-slate-900 text-sm">${app.fullName}</h3>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.bg} border">${badge.text}</span>
+                  ${app.status === 'approved' ? (app.activeOrdersCount > 0
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white">🔥 কাজ করছে (${app.activeOrdersCount}টি অর্ডার)</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">ফ্রি (কোনো লক নেই)</span>`
+                  ) : ''}
                 </div>
                 <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
                   <span><i class="fa-solid fa-briefcase text-slate-400 mr-1"></i>${professionLabel}</span>
@@ -6262,7 +6273,7 @@
     // =========================================================================
     // AUTOMATED HOUSE FINDER MARKETPLACE: SUBMISSIONS, VAULT, CHAT & VIOLATIONS
     // =========================================================================
-    let activeHfSubTab = 'applications';
+    let activeHunterSubTab = 'orders';
     let adminSubStatusFilter = 'all';
     let adminSubPayoutFilter = 'all';
     let adminSubSupportFilter = 'all';
@@ -6277,36 +6288,35 @@
         .replace(/'/g, '&#39;');
     }
 
-    function refreshCurrentHouseFinderTab() {
-      if (activeHfSubTab === 'submissions') {
+    function refreshCurrentHouseHunterTab() {
+      if (activeHunterSubTab === 'submissions') {
         fetchAdminSubmissions();
-      } else if (activeHfSubTab === 'violations') {
+      } else if (activeHunterSubTab === 'violations') {
         fetchAdminViolations();
       } else {
-        fetchHouseFinders();
+        fetchHouseHunterRequests();
       }
     }
 
-    function switchHouseFinderSubTab(tab) {
-      activeHfSubTab = tab;
-      ['applications', 'submissions', 'violations'].forEach(t => {
-        const view = document.getElementById(`hfSubView-${t}`);
-        const btn = document.getElementById(`btnHfSubTab-${t}`);
+    function switchHouseHunterSubTab(tab) {
+      activeHunterSubTab = tab;
+      const views = {
+        orders: 'hunterSubView-orders',
+        submissions: 'hfSubView-submissions',
+        violations: 'hfSubView-violations',
+      };
+      ['orders', 'submissions', 'violations'].forEach(t => {
+        const view = document.getElementById(views[t]);
+        const btn = document.getElementById(`btnHunterSubTab-${t}`);
         if (view) view.classList.toggle('hidden', t !== tab);
         if (btn) {
           btn.className = t === tab
-            ? 'px-4 py-2 rounded-xl font-bold bg-teal-600 text-white shadow-xs transition-all flex items-center gap-1.5'
+            ? 'px-4 py-2 rounded-xl font-bold bg-emerald-600 text-white shadow-xs transition-all flex items-center gap-1.5'
             : 'px-4 py-2 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all flex items-center gap-1.5';
         }
       });
 
-      if (tab === 'submissions') {
-        fetchAdminSubmissions();
-      } else if (tab === 'violations') {
-        fetchAdminViolations();
-      } else {
-        fetchHouseFinders();
-      }
+      refreshCurrentHouseHunterTab();
     }
 
     function filterAdminSubmissions(status, payoutStatus, supportReviewStatus = 'all') {

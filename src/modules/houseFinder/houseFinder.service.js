@@ -1,4 +1,5 @@
 const HouseFinderApplication = require('./houseFinderApplication.model');
+const HouseHunterRequest = require('../houseHunter/houseHunter.model');
 
 class HouseFinderService {
   /**
@@ -108,13 +109,38 @@ class HouseFinderService {
 
     const skip = (Number(page) - 1) * Number(limit);
 
-    const [applications, total] = await Promise.all([
+    const [applicationsRaw, total] = await Promise.all([
       HouseFinderApplication.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(Number(limit))
+        .lean(),
       HouseFinderApplication.countDocuments(filter),
     ]);
+
+    const appIds = applicationsRaw.map((a) => a._id);
+    const now = new Date();
+    const activeAgg = appIds.length
+      ? await HouseHunterRequest.aggregate([
+          {
+            $match: {
+              status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+              claimedByFinder: { $in: appIds },
+              $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+            },
+          },
+          { $group: { _id: '$claimedByFinder', count: { $sum: 1 } } },
+        ])
+      : [];
+    const activeMap = {};
+    for (const row of activeAgg) {
+      activeMap[String(row._id)] = row.count;
+    }
+
+    const applications = applicationsRaw.map((a) => ({
+      ...a,
+      activeOrdersCount: activeMap[String(a._id)] || 0,
+    }));
 
     return {
       applications,
@@ -131,15 +157,28 @@ class HouseFinderService {
    * Get application stats for dashboard KPIs
    */
   async getStats() {
-    const [total, pending, contacted, approved, rejected] = await Promise.all([
+    const now = new Date();
+    const [total, pending, contacted, approved, rejected, activeFinderIds] = await Promise.all([
       HouseFinderApplication.countDocuments(),
       HouseFinderApplication.countDocuments({ status: 'pending' }),
       HouseFinderApplication.countDocuments({ status: 'contacted' }),
       HouseFinderApplication.countDocuments({ status: 'approved' }),
       HouseFinderApplication.countDocuments({ status: 'rejected' }),
+      HouseHunterRequest.distinct('claimedByFinder', {
+        status: { $in: ['PAID_ACTIVE', 'HOUSES_SHOWN'] },
+        claimedByFinder: { $ne: null },
+        $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $gt: now } }],
+      }),
     ]);
 
-    return { total, pending, contacted, approved, rejected };
+    return {
+      total,
+      pending,
+      contacted,
+      approved,
+      rejected,
+      activeWorking: activeFinderIds.length,
+    };
   }
 
   /**
