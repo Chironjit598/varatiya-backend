@@ -1,8 +1,23 @@
 const User = require('../auth/user.model');
 const ManagedMess = require('../mess/mess.model');
+const HouseFinderApplication = require('../houseFinder/houseFinderApplication.model');
 const { normalizePhoneNumber } = require('../auth/auth.validation');
 
 class UserService {
+  /**
+   * Check whether this phone belongs to an Admin-approved House Finder (Field Agent)
+   */
+  async isApprovedHouseFinder(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return false;
+    const l10 = digits.slice(-10);
+    const exists = await HouseFinderApplication.exists({
+      phoneNumber: new RegExp(`${l10}$`),
+      status: 'approved',
+    });
+    return Boolean(exists);
+  }
+
   /**
    * Check an existing user's active affiliation / residency status across all messes
    * Returns null if in General Mode (free to join or change), or an object detailing their current mess & role.

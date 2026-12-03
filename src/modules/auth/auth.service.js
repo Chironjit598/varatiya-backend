@@ -361,9 +361,18 @@ class AuthService {
     }
 
     const tokens = this.generateTokens(user);
+    const userService = require('../user/user.service');
+    const [activeAffiliation, isApprovedFinder] = await Promise.all([
+      userService.getUserActiveAffiliation(user._id, user.phoneNumber),
+      userService.isApprovedHouseFinder(user.phoneNumber),
+    ]);
+
+    const userJson = user.toJSON();
+    userJson.activeAffiliation = activeAffiliation;
+    userJson.isApprovedFinder = isApprovedFinder;
 
     return {
-      user: user.toJSON(),
+      user: userJson,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
@@ -409,12 +418,14 @@ class AuthService {
 
     user.id = user._id.toString();
 
-    // Dynamically resolve user's current active affiliation across all messes
+    // Dynamically resolve user's current active affiliation & approved Finder status
     const userService = require('../user/user.service');
-    user.activeAffiliation = await userService.getUserActiveAffiliation(
-      user._id,
-      user.phoneNumber
-    );
+    const [activeAffiliation, isApprovedFinder] = await Promise.all([
+      userService.getUserActiveAffiliation(user._id, user.phoneNumber),
+      userService.isApprovedHouseFinder(user.phoneNumber),
+    ]);
+    user.activeAffiliation = activeAffiliation;
+    user.isApprovedFinder = isApprovedFinder;
 
     return user;
   }
