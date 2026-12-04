@@ -51,7 +51,7 @@ const houseHunterRequestSchema = new mongoose.Schema(
     },
     tenantType: {
       type: String,
-      enum: ['Family', 'Bachelor (Male)', 'Bachelor (Female)', 'Any'],
+      enum: ['Family', 'Bachelor (Male)', 'Bachelor (Female)', 'Sublet', 'Any'],
       default: 'Family',
     },
     bedrooms: {

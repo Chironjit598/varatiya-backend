@@ -63,12 +63,20 @@ class AlertService {
     }
 
     if (cleanTenantType && cleanTenantType !== 'Any') {
-      const escapedTenant = cleanTenantType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      matchFilter.$or = [
-        { tenantTypes: { $in: [cleanTenantType, 'Any'] } },
-        { tenantType: new RegExp(escapedTenant, 'i') },
-        { tenantType: 'Any' },
-      ];
+      if (cleanTenantType.toLowerCase() === 'sublet') {
+        matchFilter.$or = [
+          { tenantTypes: { $in: ['Sublet', 'sublet'] } },
+          { tenantType: /sublet/i },
+          { rentType: 'single_room', isMess: { $ne: true } },
+        ];
+      } else {
+        const escapedTenant = cleanTenantType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        matchFilter.$or = [
+          { tenantTypes: { $in: [cleanTenantType, 'Any'] } },
+          { tenantType: new RegExp(escapedTenant, 'i') },
+          { tenantType: 'Any' },
+        ];
+      }
     }
 
     let initialMatches = 0;
@@ -162,15 +170,23 @@ class AlertService {
         alertSubArea.includes(propSubArea);
       if (!subAreaMatches) continue;
 
+      const isSubletMatch =
+        alertTenant === 'sublet' &&
+        (propTenantType.includes('sublet') ||
+          propTenantTypes.some((t) => t.includes('sublet')) ||
+          (property.rentType === 'single_room' && !property.isMess));
+
       // TenantType match
       const tenantMatches =
         !alertTenant ||
         alertTenant === 'any' ||
-        propTenantType === 'any' ||
-        propTenantType.includes(alertTenant) ||
-        alertTenant.includes(propTenantType) ||
-        propTenantTypes.includes('any') ||
-        propTenantTypes.some((t) => t.includes(alertTenant) || alertTenant.includes(t));
+        isSubletMatch ||
+        (alertTenant !== 'sublet' &&
+          (propTenantType === 'any' ||
+            propTenantType.includes(alertTenant) ||
+            alertTenant.includes(propTenantType) ||
+            propTenantTypes.includes('any') ||
+            propTenantTypes.some((t) => t.includes(alertTenant) || alertTenant.includes(t))));
 
       if (!tenantMatches) continue;
 

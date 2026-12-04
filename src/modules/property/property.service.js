@@ -384,14 +384,24 @@ class PropertyService {
       queryParams.tenantType !== 'Any'
     ) {
       const selectedTenant = queryParams.tenantType.trim();
-      const escapedTenant = selectedTenant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      andConditions.push({
-        $or: [
-          { tenantTypes: { $in: [selectedTenant, 'Any'] } },
-          { tenantType: new RegExp(escapedTenant, 'i') },
-          { tenantType: 'Any' },
-        ],
-      });
+      if (selectedTenant.toLowerCase() === 'sublet') {
+        andConditions.push({
+          $or: [
+            { tenantTypes: { $in: ['Sublet', 'sublet'] } },
+            { tenantType: /sublet/i },
+            { rentType: 'single_room', isMess: { $ne: true } },
+          ],
+        });
+      } else {
+        const escapedTenant = selectedTenant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        andConditions.push({
+          $or: [
+            { tenantTypes: { $in: [selectedTenant, 'Any'] } },
+            { tenantType: new RegExp(escapedTenant, 'i') },
+            { tenantType: 'Any' },
+          ],
+        });
+      }
     }
 
     if (andConditions.length > 0) {

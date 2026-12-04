@@ -176,10 +176,13 @@ const validateCreateProperty = (req, res, next) => {
   }
 
   // Determine appropriate To-Let banner if no user images are uploaded
+  const hasSubletTenant =
+    Array.isArray(req.body.tenantTypes) &&
+    req.body.tenantTypes.some((t) => String(t).toLowerCase().includes('sublet'));
   let defaultBannerType = 'entire_house';
   if (isMess) {
     defaultBannerType = 'mess';
-  } else if (req.body.rentType === 'single_room') {
+  } else if (req.body.rentType === 'single_room' || hasSubletTenant) {
     defaultBannerType = 'single_room';
   }
   req.body.defaultBannerType = defaultBannerType;
