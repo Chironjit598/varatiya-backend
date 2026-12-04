@@ -5,6 +5,7 @@ const houseFinderOrderController = require('../houseFinder/houseFinderOrder.cont
 const { requireAdminAuth, requireSuperAdminAuth } = require('./admin.middleware');
 const { uploadMultipleImages, extractFileUrl } = require('../../middlewares/upload.middleware');
 const ApiResponse = require('../../utils/apiResponse');
+const { adminLoginRateLimiter } = require('../../middlewares/rateLimiter');
 
 const router = express.Router();
 
@@ -13,7 +14,7 @@ router.get('/', adminController.renderDashboard.bind(adminController));
 router.get('/dashboard', adminController.renderDashboard.bind(adminController));
 
 // Public Admin Login
-router.post('/api/login', adminController.login.bind(adminController));
+router.post('/api/login', adminLoginRateLimiter, adminController.login.bind(adminController));
 
 // Guarded Admin APIs
 router.use('/api', requireAdminAuth);

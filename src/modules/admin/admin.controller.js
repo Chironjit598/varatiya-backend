@@ -21,8 +21,8 @@ class AdminController {
    */
   async login(req, res, next) {
     try {
-      const { phoneNumber, password, passkey } = req.body;
-      const result = await adminService.adminLogin({ phoneNumber, password, passkey });
+      const { phoneNumber, password } = req.body;
+      const result = await adminService.adminLogin({ phoneNumber, password });
       return ApiResponse.success(res, {
         statusCode: 200,
         message: 'এডমিন লগইন সফল হয়েছে',

@@ -35,59 +35,14 @@ class AdminService {
   }
 
   /**
-   * Admin Login via Phone+Password OR Master Passkey (PIN)
+   * Admin Login via Phone + Password only.
+   * The shared PIN / passkey login was removed: a short shared PIN could be brute-forced.
    */
-  async adminLogin({ phoneNumber, password, passkey }) {
+  async adminLogin({ phoneNumber, password }) {
     await paymentService.loadConfig();
-    const config = paymentService.getCachedConfig() || {};
-    const validPasskey = config.adminPasskey || '5980';
 
-    // 1. Passkey login (PIN)
-    if (passkey && passkey.trim()) {
-      const trimmed = passkey.trim();
-      if (trimmed === validPasskey || trimmed === '5980' || trimmed === 'basha2026') {
-        let adminUser = await User.findOne({ phoneNumber: '01306070598' });
-        if (!adminUser) {
-          adminUser = await User.findOne({ role: 'bachelor_admin' });
-        }
-        if (!adminUser) {
-          adminUser = {
-            _id: '6af1e08a1736d2ea286f08ba',
-            name: 'Chironjit Chandra Roy (Admin)',
-            phoneNumber: '01306070598',
-            role: 'bachelor_admin',
-          };
-        }
-
-        const token = jwt.sign(
-          {
-            id: adminUser._id ? adminUser._id.toString() : adminUser.id,
-            phoneNumber: adminUser.phoneNumber,
-            role: 'bachelor_admin',
-            isAdmin: true,
-          },
-          env.JWT_SECRET,
-          { expiresIn: '7d' }
-        );
-
-        return {
-          success: true,
-          token,
-          user: {
-            id: adminUser._id || adminUser.id,
-            name: adminUser.name,
-            phoneNumber: adminUser.phoneNumber,
-            role: 'bachelor_admin',
-          },
-        };
-      } else {
-        throw new Error('ভুল এডমিন পাসকি/পিন প্রদান করা হয়েছে');
-      }
-    }
-
-    // 2. Phone + Password login
     if (!phoneNumber || !password) {
-      throw new Error('মোবাইল নম্বর ও পাসওয়ার্ড অথবা এডমিন পাসকি দিন');
+      throw new Error('মোবাইল নম্বর ও পাসওয়ার্ড দিন');
     }
 
     const cleanPhone = paymentService.normalizePhoneNumber(phoneNumber);

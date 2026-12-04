@@ -34,6 +34,22 @@ const loginRateLimiter = rateLimit({
 });
 
 /**
+ * Admin Login Rate Limiter (strict: 10 attempts per 15 minutes per IP)
+ */
+const adminLoginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    return ApiResponse.error(res, {
+      statusCode: 429,
+      message: 'অনেকবার ভুল চেষ্টা করা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।',
+    });
+  },
+});
+
+/**
  * General API Rate Limiter
  */
 const generalRateLimiter = rateLimit({
@@ -52,5 +68,6 @@ const generalRateLimiter = rateLimit({
 module.exports = {
   otpRateLimiter,
   loginRateLimiter,
+  adminLoginRateLimiter,
   generalRateLimiter,
 };
