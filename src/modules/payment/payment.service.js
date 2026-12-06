@@ -180,6 +180,15 @@ class PaymentService {
   }
 
   /**
+   * Parse a money string like "1,000.00" -> 1000 (commas break plain parseFloat: "1,000.00" -> 1)
+   */
+  parseAmount(value) {
+    if (value === null || value === undefined) return 0;
+    const n = parseFloat(String(value).replace(/,/g, '').trim());
+    return isNaN(n) ? 0 : n;
+  }
+
+  /**
    * Parse incoming bKash or Nagad SMS body
    */
   parseSms(rawSms) {
@@ -196,9 +205,9 @@ class PaymentService {
     // or "Tk 50.00 received from 01712345678"
     if (/bkash/i.test(text) || /received.*from.*TrxID/i.test(text) || /Tk.*from/i.test(text)) {
       provider = 'BKASH';
-      const amountMatch = text.match(/(?:Tk|TK|BDT)\s*([0-9]+(?:\.[0-9]+)?)/i);
+      const amountMatch = text.match(/(?:Tk|TK|BDT)\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
       if (amountMatch) {
-        amount = parseFloat(amountMatch[1]);
+        amount = this.parseAmount(amountMatch[1]);
       }
 
       const phoneMatch = text.match(/from\s*(?:\+?88)?(01[3-9][0-9]{8})/i);
@@ -216,9 +225,9 @@ class PaymentService {
     // e.g. "Customer: 01712345678 ... Amount: Tk 50.00 ... TxnID: 7K3XYZ9"
     if (/nagad/i.test(text) || /Customer:.*Amount:/i.test(text) || /TxnID:/i.test(text)) {
       provider = 'NAGAD';
-      const amountMatch = text.match(/Amount:\s*(?:Tk|TK)?\s*([0-9]+(?:\.[0-9]+)?)/i);
+      const amountMatch = text.match(/Amount:\s*(?:Tk|TK)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
       if (amountMatch) {
-        amount = parseFloat(amountMatch[1]);
+        amount = this.parseAmount(amountMatch[1]);
       }
 
       const phoneMatch = text.match(/(?:Customer|from):\s*(?:\+?88)?(01[3-9][0-9]{8})/i);
@@ -238,8 +247,8 @@ class PaymentService {
       if (anyPhone) senderNumber = anyPhone[1];
     }
     if (!amount) {
-      const anyAmount = text.match(/(?:Tk|TK|BDT)\s*([0-9]+(?:\.[0-9]+)?)/i);
-      if (anyAmount) amount = parseFloat(anyAmount[1]);
+      const anyAmount = text.match(/(?:Tk|TK|BDT)\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
+      if (anyAmount) amount = this.parseAmount(anyAmount[1]);
     }
 
     senderNumber = this.normalizePhoneNumber(senderNumber);
@@ -278,8 +287,9 @@ class PaymentService {
         parsed.senderNumber = normalizedOverride;
       }
     }
-    if (amountOverride && !isNaN(parseFloat(amountOverride))) {
-      parsed.amount = parseFloat(amountOverride);
+    const overrideAmount = this.parseAmount(amountOverride);
+    if (overrideAmount > 0) {
+      parsed.amount = overrideAmount;
     }
     if (trxIdOverride && String(trxIdOverride).trim()) {
       parsed.trxId = String(trxIdOverride).trim();
