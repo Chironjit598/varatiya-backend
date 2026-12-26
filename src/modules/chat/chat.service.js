@@ -4,6 +4,7 @@ const Property = require('../property/property.model');
 const propertyService = require('../property/property.service');
 const locationHelper = require('../../utils/locationHelper');
 const ChatSession = require('./chatSession.model');
+const SearchDemandLog = require('./searchDemandLog.model');
 
 const BN_TO_EN_DIGITS = {
   '০': '0',
@@ -689,6 +690,97 @@ class ChatService {
     return null;
   }
 
+  async recordSearchDemand({
+    source = 'app_search',
+    sessionId = '',
+    deviceId = '',
+    user = null,
+    queryText = '',
+    area = '',
+    subArea = '',
+    tenantType = '',
+    isMess = null,
+    minPrice = null,
+    budgetMax = null,
+    bedrooms = null,
+    matchedCount = 0,
+    broadenedFromSubArea = false,
+  } = {}) {
+    try {
+      const cleanArea = String(area || '').trim();
+      const cleanSubArea = String(subArea || '').trim();
+      const cleanTenant = String(tenantType || '').trim();
+      const cleanQuery = String(queryText || '').trim();
+      const hasBudget = budgetMax !== null && budgetMax !== undefined && Number(budgetMax) > 0;
+      const hasMinPrice = minPrice !== null && minPrice !== undefined && Number(minPrice) > 0;
+      const hasBeds = bedrooms !== null && bedrooms !== undefined && Number(bedrooms) > 0;
+
+      if (!cleanArea && !cleanSubArea && !cleanTenant && !cleanQuery && !hasBudget && !hasMinPrice && !hasBeds && isMess !== true) {
+        return null;
+      }
+
+      const cleanSid = String(sessionId || '').trim().slice(0, 120);
+      const cleanDid = String(deviceId || '').trim().slice(0, 120);
+      const resolvedUserId = user && user._id ? user._id : null;
+
+      // Avoid logging duplicate retries of the exact same search within 2 minutes
+      const dedupeWindow = new Date(Date.now() - 2 * 60 * 1000);
+      const actorOr = [];
+      if (resolvedUserId) actorOr.push({ userId: resolvedUserId });
+      if (cleanSid) actorOr.push({ sessionId: cleanSid });
+      if (cleanDid) actorOr.push({ deviceId: cleanDid });
+
+      if (actorOr.length > 0) {
+        const recent = await SearchDemandLog.findOne({
+          source,
+          $or: actorOr,
+          area: cleanArea,
+          subArea: cleanSubArea,
+          tenantType: cleanTenant,
+          queryText: cleanQuery,
+          createdAt: { $gte: dedupeWindow },
+        });
+        if (recent) {
+          recent.matchedCount = Number(matchedCount) || 0;
+          recent.isUnmatched = (Number(matchedCount) || 0) === 0;
+          recent.broadenedFromSubArea = Boolean(broadenedFromSubArea);
+          if (hasBudget) recent.budgetMax = Math.round(Number(budgetMax));
+          if (resolvedUserId && !recent.userId) {
+            recent.userId = resolvedUserId;
+            if (user.name) recent.userName = user.name;
+            if (user.phoneNumber) recent.userPhone = user.phoneNumber;
+          }
+          await recent.save();
+          return recent;
+        }
+      }
+
+      const doc = await SearchDemandLog.create({
+        source,
+        sessionId: cleanSid,
+        deviceId: cleanDid,
+        userId: resolvedUserId,
+        userName: user?.name || '',
+        userPhone: user?.phoneNumber || '',
+        queryText: cleanQuery.slice(0, 300),
+        area: cleanArea,
+        subArea: cleanSubArea,
+        tenantType: cleanTenant,
+        isMess: typeof isMess === 'boolean' ? isMess : null,
+        minPrice: hasMinPrice ? Math.round(Number(minPrice)) : null,
+        budgetMax: hasBudget ? Math.round(Number(budgetMax)) : null,
+        bedrooms: hasBeds ? Math.round(Number(bedrooms)) : null,
+        matchedCount: Number(matchedCount) || 0,
+        isUnmatched: (Number(matchedCount) || 0) === 0,
+        broadenedFromSubArea: Boolean(broadenedFromSubArea),
+      });
+      return doc;
+    } catch (err) {
+      console.warn('[ChatService] SearchDemandLog warning:', err.message);
+      return null;
+    }
+  }
+
   async _saveExchange({ sessionId, user, userText, assistantPayload, finalState }) {
     try {
       const resolvedId = this._normalizeSessionId(sessionId, user);
@@ -754,7 +846,7 @@ class ChatService {
     }
   }
 
-  async assist({ message = '', history = [], state = {}, quickAction = null, sessionId = null, user = null } = {}) {
+  async assist({ message = '', history = [], state = {}, quickAction = null, sessionId = null, deviceId = '', user = null } = {}) {
     if (quickAction && quickAction.type === 'reset') {
       await this.clearHistory({ sessionId, user });
     }
@@ -865,6 +957,24 @@ class ChatService {
         assistantPayload: responsePayload,
         finalState,
       });
+
+      if (shouldQuery || intent === 'human_help') {
+        this.recordSearchDemand({
+          source: 'chatbot',
+          sessionId: responsePayload.sessionId,
+          deviceId,
+          user,
+          queryText: message,
+          area: finalState.area || '',
+          subArea: finalState.subArea || '',
+          tenantType: finalState.tenantType || '',
+          isMess: finalState.isMess,
+          budgetMax: finalState.budgetMax,
+          bedrooms: finalState.bedrooms,
+          matchedCount: matchResult.totalMatched || 0,
+          broadenedFromSubArea: matchResult.broadenedFromSubArea,
+        });
+      }
     } else {
       responsePayload.sessionId = this._normalizeSessionId(sessionId, user);
     }

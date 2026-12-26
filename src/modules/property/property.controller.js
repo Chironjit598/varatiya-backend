@@ -1,5 +1,6 @@
 const propertyService = require('./property.service');
 const notificationService = require('../notification/notification.service');
+const chatService = require('../chat/chat.service');
 const ApiResponse = require('../../utils/apiResponse');
 
 class PropertyController {
@@ -32,6 +33,39 @@ class PropertyController {
   async getAllProperties(req, res, next) {
     try {
       const result = await propertyService.getAllProperties(req.query);
+
+      const pageNum = parseInt(req.query?.page, 10) || 1;
+      const q = req.query || {};
+      const hasSearchOrFilter = Boolean(
+        (q.search && String(q.search).trim()) ||
+        (q.area && String(q.area).trim()) ||
+        (q.subArea && String(q.subArea).trim()) ||
+        (q.tenantType && String(q.tenantType).trim()) ||
+        (q.maxPrice && Number(q.maxPrice) > 0) ||
+        (q.minPrice && Number(q.minPrice) > 0) ||
+        (q.minBedrooms && Number(q.minBedrooms) > 0) ||
+        q.isMess === 'true' ||
+        q.isMess === true
+      );
+
+      if (pageNum === 1 && hasSearchOrFilter) {
+        const totalMatched = result?.pagination?.total ?? (Array.isArray(result?.properties) ? result.properties.length : 0);
+        const deviceId = req.headers['x-device-id'] || q.deviceId || '';
+        chatService.recordSearchDemand({
+          source: 'app_search',
+          deviceId,
+          user: req.user || null,
+          queryText: q.search ? String(q.search).trim() : '',
+          area: q.area ? String(q.area).trim() : '',
+          subArea: q.subArea ? String(q.subArea).trim() : '',
+          tenantType: q.tenantType ? String(q.tenantType).trim() : '',
+          isMess: q.isMess === 'true' ? true : (q.isMess === 'false' ? false : null),
+          minPrice: q.minPrice ? Number(q.minPrice) : null,
+          budgetMax: q.maxPrice ? Number(q.maxPrice) : null,
+          bedrooms: q.minBedrooms ? Number(q.minBedrooms) : null,
+          matchedCount: totalMatched,
+        });
+      }
 
       return ApiResponse.success(res, {
         statusCode: 200,

@@ -78,6 +78,7 @@ router.post(
  */
 router.get(
   '/',
+  optionalAuthenticate,
   propertyController.getAllProperties
 );
 

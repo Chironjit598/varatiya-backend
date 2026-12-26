@@ -99,6 +99,12 @@ router.get('/api/notifications/audience-count', adminController.getAudienceCount
 router.post('/api/notifications/send-push', adminController.sendPushNotification.bind(adminController));
 router.get('/api/notifications/push-logs', adminController.getPushLogs.bind(adminController));
 
+// Demand Insights, Unmatched Searches, User Views & WhatsApp Matching
+router.get('/api/demand-insights', adminController.getDemandInsights.bind(adminController));
+router.get('/api/recent-views', adminController.getRecentUserViews.bind(adminController));
+router.get('/api/demand-match', adminController.getDemandMatches.bind(adminController));
+router.patch('/api/demand-insights/:id/status', adminController.updateDemandLeadStatus.bind(adminController));
+
 // App Configuration (Super Admin Only)
 router.get('/api/config', requireSuperAdminAuth, adminController.getConfig.bind(adminController));
 router.post('/api/config', requireSuperAdminAuth, adminController.updateConfig.bind(adminController));

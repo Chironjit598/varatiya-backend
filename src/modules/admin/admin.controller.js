@@ -619,6 +619,74 @@ class AdminController {
       next(error);
     }
   }
+
+  /**
+   * API: Demand Insights (Missed Searches from Chatbot & App Filters)
+   * GET /admin/api/demand-insights
+   */
+  async getDemandInsights(req, res, next) {
+    try {
+      const result = await adminService.getDemandInsights(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ডিমান্ড ইনসাইটস লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * API: Recent User Property Views
+   * GET /admin/api/recent-views
+   */
+  async getRecentUserViews(req, res, next) {
+    try {
+      const result = await adminService.getRecentUserViews(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'সাম্প্রতিক দেখা বাসার তালিকা লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * API: Smart Matching Properties + User Views for WhatsApp Export
+   * GET /admin/api/demand-match
+   */
+  async getDemandMatches(req, res, next) {
+    try {
+      const result = await adminService.getDemandMatches(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ম্যাচিং বাসার তালিকা লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * API: Update Demand Lead Status
+   * PATCH /admin/api/demand-insights/:id/status
+   */
+  async updateDemandLeadStatus(req, res, next) {
+    try {
+      const result = await adminService.updateDemandLeadStatus(req.params.id, req.body?.status);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'লিড স্ট্যাটাস আপডেট হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AdminController();

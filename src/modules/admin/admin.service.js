@@ -12,6 +12,8 @@ const AppConfig = require('./appConfig.model');
 const CrmLead = require('./crmLead.model');
 const PushLog = require('./pushLog.model');
 const HomeServiceBooking = require('../homeService/homeService.model');
+const ChatSession = require('../chat/chatSession.model');
+const SearchDemandLog = require('../chat/searchDemandLog.model');
 const { sendFcmPushNotification, isFirebaseInitialized } = require('../../config/firebase');
 const locationHelper = require('../../utils/locationHelper');
 
@@ -1207,6 +1209,423 @@ class AdminService {
         totalPages: Math.ceil(total / parseInt(limit)) || 1,
       },
     };
+  }
+
+  /**
+   * Demand Insights: Unfulfilled / Missed Searches (Chatbot + App Search/Filter)
+   */
+  async getDemandInsights({ source = 'all', onlyUnmatched = 'true', area = '', page = 1, limit = 25 } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(60, Math.max(1, parseInt(limit, 10) || 25));
+    const skip = (safePage - 1) * safeLimit;
+
+    const filter = {};
+    if (source === 'chatbot' || source === 'app_search') {
+      filter.source = source;
+    }
+    if (onlyUnmatched === 'true' || onlyUnmatched === true) {
+      filter.isUnmatched = true;
+    }
+    if (area && String(area).trim()) {
+      const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ area: rx }, { subArea: rx }, { queryText: rx }];
+    }
+
+    const startOfToday = this.getStartOfTodayBST();
+    const [
+      total,
+      rawItems,
+      totalUnmatchedAll,
+      totalUnmatchedToday,
+      chatbotUnmatchedCount,
+      searchUnmatchedCount,
+      topUnmetAreasRaw,
+    ] = await Promise.all([
+      SearchDemandLog.countDocuments(filter),
+      SearchDemandLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(safeLimit).lean(),
+      SearchDemandLog.countDocuments({ isUnmatched: true }),
+      SearchDemandLog.countDocuments({ isUnmatched: true, createdAt: { $gte: startOfToday } }),
+      SearchDemandLog.countDocuments({ isUnmatched: true, source: 'chatbot' }),
+      SearchDemandLog.countDocuments({ isUnmatched: true, source: 'app_search' }),
+      SearchDemandLog.aggregate([
+        { $match: { isUnmatched: true, area: { $nin: ['', null] } } },
+        { $group: { _id: '$area', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 10 },
+      ]),
+    ]);
+
+    const userIds = rawItems.map((i) => i.userId).filter(Boolean);
+    const deviceIds = Array.from(new Set(rawItems.map((i) => i.deviceId).filter(Boolean)));
+
+    const [users, interestsByUser, interestsByDevice, guestTrackings] = await Promise.all([
+      userIds.length > 0
+        ? User.find({ _id: { $in: userIds } }).select('name phoneNumber isPaid role').lean()
+        : [],
+      userIds.length > 0
+        ? UserInterest.find({ userId: { $in: userIds } }).select('userId deviceId summary viewedProperties').lean()
+        : [],
+      deviceIds.length > 0
+        ? UserInterest.find({ deviceId: { $in: deviceIds } })
+            .populate('userId', 'name phoneNumber isPaid role')
+            .select('userId deviceId summary viewedProperties')
+            .lean()
+        : [],
+      deviceIds.length > 0
+        ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds } })
+            .select('deviceId userId phoneNumber')
+            .lean()
+        : [],
+    ]);
+
+    const userMap = new Map();
+    users.forEach((u) => userMap.set(u._id.toString(), u));
+
+    const interestByUserMap = new Map();
+    interestsByUser.forEach((i) => {
+      if (i.userId) interestByUserMap.set(i.userId.toString(), i);
+    });
+
+    const interestByDeviceMap = new Map();
+    interestsByDevice.forEach((i) => {
+      if (i.deviceId) interestByDeviceMap.set(i.deviceId, i);
+    });
+
+    const guestByDeviceMap = new Map();
+    guestTrackings.forEach((g) => {
+      if (g.deviceId && (g.phoneNumber || g.userId)) guestByDeviceMap.set(g.deviceId, g);
+    });
+
+    const items = rawItems.map((item) => {
+      let u = item.userId ? userMap.get(item.userId.toString()) : null;
+      const devInt = item.deviceId ? interestByDeviceMap.get(item.deviceId) : null;
+      if (!u && devInt?.userId && typeof devInt.userId === 'object') {
+        u = devInt.userId;
+      }
+      const gTrack = item.deviceId ? guestByDeviceMap.get(item.deviceId) : null;
+      const intDoc = (u?._id ? interestByUserMap.get(u._id.toString()) : null) || devInt;
+
+      const resolvedPhone = u?.phoneNumber || item.userPhone || gTrack?.phoneNumber || '';
+      const resolvedName = u?.name || item.userName || (resolvedPhone ? 'গেস্ট গ্রাহক' : 'অজানা গেস্ট');
+
+      return {
+        ...item,
+        resolvedUserId: u?._id?.toString() || (item.userId ? item.userId.toString() : ''),
+        resolvedName,
+        resolvedPhone,
+        isPaid: Boolean(u?.isPaid),
+        viewedCount: intDoc?.viewedProperties?.length || 0,
+      };
+    });
+
+    return {
+      summary: {
+        totalUnmatchedAll,
+        totalUnmatchedToday,
+        chatbotUnmatchedCount,
+        searchUnmatchedCount,
+        topUnmetAreas: topUnmetAreasRaw.map((a) => ({ area: a._id, count: a.count })),
+      },
+      items,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  /**
+   * Recent User Property Views ("কোন ইউজার কোন বাসা দেখেছে")
+   */
+  async getRecentUserViews({ page = 1, limit = 25, area = '', phone = '' } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 25));
+    const skip = (safePage - 1) * safeLimit;
+
+    const filter = { 'viewedProperties.0': { $exists: true } };
+    if (area && String(area).trim()) {
+      const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ 'summary.primaryArea': rx }, { 'viewedProperties.area': rx }];
+    }
+
+    if (phone && String(phone).trim()) {
+      const rxPhone = new RegExp(String(phone).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const matchedUsers = await User.find({
+        $or: [{ phoneNumber: rxPhone }, { name: rxPhone }],
+      })
+        .select('_id')
+        .lean();
+      filter.userId = { $in: matchedUsers.map((u) => u._id) };
+    }
+
+    const [total, rawInterests] = await Promise.all([
+      UserInterest.countDocuments(filter),
+      UserInterest.find(filter)
+        .sort({ lastActiveAt: -1 })
+        .skip(skip)
+        .limit(safeLimit)
+        .populate('userId', 'name phoneNumber isPaid role')
+        .lean(),
+    ]);
+
+    const propIds = [];
+    const deviceIds = [];
+    rawInterests.forEach((doc) => {
+      if (doc.deviceId) deviceIds.push(doc.deviceId);
+      const recentSlice = (doc.viewedProperties || []).slice(-6);
+      recentSlice.forEach((v) => {
+        if (v.propertyId) propIds.push(v.propertyId);
+      });
+    });
+
+    const [props, guestTrackings] = await Promise.all([
+      propIds.length > 0
+        ? Property.find({ _id: { $in: propIds } })
+            .select('propertyCode title area subArea rentPrice displayPrice tenantType isMess isActive')
+            .lean()
+        : [],
+      deviceIds.length > 0
+        ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds }, phoneNumber: { $nin: ['', null] } })
+            .select('deviceId phoneNumber')
+            .lean()
+        : [],
+    ]);
+
+    const propMap = new Map();
+    props.forEach((p) => propMap.set(p._id.toString(), p));
+
+    const guestPhoneMap = new Map();
+    guestTrackings.forEach((g) => {
+      if (g.deviceId && g.phoneNumber) guestPhoneMap.set(g.deviceId, g.phoneNumber);
+    });
+
+    const items = rawInterests.map((doc) => {
+      const u = doc.userId && typeof doc.userId === 'object' ? doc.userId : null;
+      const phoneNum = u?.phoneNumber || (doc.deviceId ? guestPhoneMap.get(doc.deviceId) : '') || '';
+      const recentViews = (doc.viewedProperties || [])
+        .slice(-5)
+        .reverse()
+        .map((v) => {
+          const p = v.propertyId ? propMap.get(v.propertyId.toString()) : null;
+          return {
+            propertyId: v.propertyId?.toString() || '',
+            propertyCode: p?.propertyCode || 'N/A',
+            title: p?.title || `${v.area || ''} ${v.tenantType || ''}`.trim(),
+            area: p?.area || v.area || '',
+            subArea: p?.subArea || v.subArea || '',
+            rentPrice: p?.rentPrice ?? v.rentPrice ?? 0,
+            displayPrice: p?.displayPrice || '',
+            isActive: p ? p.isActive !== false : true,
+            viewedAt: v.viewedAt,
+          };
+        });
+
+      return {
+        userId: u?._id?.toString() || '',
+        deviceId: doc.deviceId || '',
+        userName: u?.name || (phoneNum ? 'গেস্ট গ্রাহক' : 'গেস্ট ডিভাইস'),
+        userPhone: phoneNum,
+        isPaid: Boolean(u?.isPaid),
+        totalViews: (doc.viewedProperties || []).length,
+        summary: doc.summary || {},
+        lastActiveAt: doc.lastActiveAt,
+        recentViews,
+      };
+    });
+
+    return {
+      items,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  /**
+   * Find Matching Houses for a User / Demand Lead + Format Ready-to-Send WhatsApp List
+   */
+  async getDemandMatches({
+    area = '',
+    subArea = '',
+    tenantType = '',
+    isMess = '',
+    maxPrice = '',
+    userId = '',
+    phone = '',
+    deviceId = '',
+    sessionId = '',
+  } = {}) {
+    let user = null;
+    if (userId && /^[a-f\d]{24}$/i.test(String(userId).trim())) {
+      user = await User.findById(String(userId).trim())
+        .select('name phoneNumber role isPaid paidMonth createdAt')
+        .lean();
+    } else if (phone && String(phone).trim()) {
+      user = await User.findOne({ phoneNumber: String(phone).trim() })
+        .select('name phoneNumber role isPaid paidMonth createdAt')
+        .lean();
+    }
+
+    const interestQueryOr = [];
+    if (user?._id) interestQueryOr.push({ userId: user._id });
+    if (deviceId && String(deviceId).trim()) interestQueryOr.push({ deviceId: String(deviceId).trim() });
+
+    let viewedProperties = [];
+    if (interestQueryOr.length > 0) {
+      const interests = await UserInterest.find({ $or: interestQueryOr }).lean();
+      const viewedIds = [];
+      const viewedAtMap = new Map();
+      interests.forEach((doc) => {
+        (doc.viewedProperties || []).forEach((v) => {
+          if (v.propertyId) {
+            const idStr = v.propertyId.toString();
+            viewedIds.push(v.propertyId);
+            viewedAtMap.set(idStr, v.viewedAt);
+          }
+        });
+      });
+
+      if (viewedIds.length > 0) {
+        const viewedDocs = await Property.find({ _id: { $in: viewedIds } })
+          .select('propertyCode title area subArea rentPrice displayPrice tenantType isMess isActive')
+          .lean();
+        viewedProperties = viewedDocs.map((p) => ({
+          ...p,
+          viewedAt: viewedAtMap.get(p._id.toString()) || p.createdAt,
+        }));
+        viewedProperties.sort((a, b) => new Date(b.viewedAt) - new Date(a.viewedAt));
+      }
+    }
+
+    const viewedIdSet = new Set(viewedProperties.map((p) => p._id.toString()));
+
+    let chatMessages = [];
+    const chatQueryOr = [];
+    if (sessionId && String(sessionId).trim()) chatQueryOr.push({ sessionId: String(sessionId).trim() });
+    if (user?._id) chatQueryOr.push({ userId: user._id });
+    if (chatQueryOr.length > 0) {
+      const sessionDoc = await ChatSession.findOne({ $or: chatQueryOr })
+        .sort({ lastMessageAt: -1 })
+        .select('messages state lastMessageAt')
+        .lean();
+      if (sessionDoc?.messages) {
+        chatMessages = sessionDoc.messages.slice(-10).map((m) => ({
+          role: m.role,
+          text: m.text,
+          createdAt: m.createdAt,
+        }));
+      }
+    }
+
+    const cleanArea = String(area || '').trim();
+    const cleanSubArea = String(subArea || '').trim();
+    const cleanTenant = String(tenantType || '').trim();
+    const messBool = isMess === 'true' || isMess === true;
+    const budgetNum = maxPrice && Number(maxPrice) > 0 ? Math.round(Number(maxPrice)) : 0;
+
+    const buildPropFilter = ({ useArea = true, useSubArea = true, useTenant = true, useBudget = true } = {}) => {
+      const f = { isActive: true, isCommunityPaused: { $ne: true } };
+      const ands = [];
+      if (useArea && cleanArea) {
+        const rxA = new RegExp(cleanArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        ands.push({ $or: [{ area: rxA }, { subArea: rxA }, { detailedAddress: rxA }, { title: rxA }] });
+      }
+      if (useSubArea && cleanSubArea) {
+        const rxS = new RegExp(cleanSubArea.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        ands.push({ $or: [{ subArea: rxS }, { detailedAddress: rxS }, { title: rxS }] });
+      }
+      if (useTenant) {
+        if (messBool) {
+          ands.push({ isMess: true });
+        } else if (cleanTenant) {
+          if (cleanTenant === 'Sublet') {
+            ands.push({ $or: [{ rentType: 'single_room', isMess: false }, { tenantTypes: 'Sublet' }, { tenantType: 'Sublet' }] });
+          } else {
+            ands.push({ $or: [{ tenantTypes: cleanTenant }, { tenantType: cleanTenant }] });
+          }
+        }
+      }
+      if (useBudget && budgetNum > 0) {
+        ands.push({ $or: [{ rentPrice: { $lte: Math.round(budgetNum * 1.25) } }, { rentPrice: 0 }, { isNegotiable: true }] });
+      }
+      if (ands.length > 0) f.$and = ands;
+      return f;
+    };
+
+    const selectFields =
+      'propertyCode title area subArea detailedAddress rentPrice displayPrice isNegotiable tenantType tenantTypes rentType isMess bedrooms bathrooms availableMonth contactPhone landlordPhone landlordName imageUrls createdAt';
+
+    let matches = await Property.find(buildPropFilter({ useArea: true, useSubArea: Boolean(cleanSubArea), useTenant: true, useBudget: true }))
+      .select(selectFields)
+      .sort({ createdAt: -1 })
+      .limit(12)
+      .lean();
+    let matchTier = 'exact';
+
+    if (matches.length < 4 && cleanSubArea) {
+      matches = await Property.find(buildPropFilter({ useArea: true, useSubArea: false, useTenant: true, useBudget: true }))
+        .select(selectFields)
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .lean();
+      matchTier = 'area_tenant_budget';
+    }
+    if (matches.length < 4 && budgetNum > 0) {
+      matches = await Property.find(buildPropFilter({ useArea: true, useSubArea: false, useTenant: true, useBudget: false }))
+        .select(selectFields)
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .lean();
+      matchTier = 'area_tenant';
+    }
+    if (matches.length === 0 && cleanArea) {
+      matches = await Property.find(buildPropFilter({ useArea: true, useSubArea: false, useTenant: false, useBudget: false }))
+        .select(selectFields)
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .lean();
+      matchTier = 'area_only';
+    }
+
+    const matchingProperties = matches.map((p) => ({
+      ...p,
+      alreadyViewed: viewedIdSet.has(p._id.toString()),
+    }));
+
+    return {
+      user: user || {
+        _id: userId || '',
+        name: phone ? 'গেস্ট গ্রাহক' : 'অজানা গেস্ট',
+        phoneNumber: phone || '',
+        isPaid: false,
+      },
+      matchTier,
+      viewedProperties: viewedProperties.slice(0, 15),
+      matchingProperties,
+      chatMessages,
+    };
+  }
+
+  /**
+   * Update status on a SearchDemandLog entry
+   */
+  async updateDemandLeadStatus(id, status) {
+    const allowed = ['NEW', 'CONTACTED', 'SENT_WHATSAPP', 'CONVERTED'];
+    if (!allowed.includes(status)) {
+      throw new Error('অবৈধ স্ট্যাটাস');
+    }
+    const updated = await SearchDemandLog.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    ).lean();
+    if (!updated) throw new Error('ডিমান্ড রেকর্ড পাওয়া যায়নি');
+    return updated;
   }
 }
 

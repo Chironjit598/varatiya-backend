@@ -137,6 +137,11 @@
             <i class="fa-solid fa-users text-indigo-500"></i>
             <span>ইউজার কন্ট্রোল</span>
           </button>
+          <button onclick="switchTab('demandLeads')" id="nav-demandLeads" class="tab-inactive px-3 py-2.5 rounded-lg flex items-center gap-2 whitespace-nowrap transition-all">
+            <i class="fa-solid fa-magnifying-glass-chart text-rose-500"></i>
+            <span>চ্যাট ও ডিমান্ড লিড</span>
+            <span id="tabDemandBadge" class="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+          </button>
           <button onclick="switchTab('properties')" id="nav-properties" class="tab-inactive px-3 py-2.5 rounded-lg flex items-center gap-2 whitespace-nowrap transition-all">
             <i class="fa-solid fa-house-chimney text-amber-500"></i>
             <span>বাসা ও পোস্ট</span>
@@ -1024,6 +1029,127 @@
       </section>
 
       <!-- ═══════════════════════════════════════════════════════════ -->
+      <!-- TAB: DEMAND LEADS, MISSED SEARCHES & USER VIEWS            -->
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <section id="view-demandLeads" class="space-y-5 hidden">
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-rose-200 bg-rose-50/30 shadow-sm">
+            <div class="text-xs font-bold text-rose-700 flex items-center justify-between">
+              <span>মোট বাসা পায়নি (All)</span>
+              <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 mt-1" id="dlStatTotalUnmatched">0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">চ্যাটবট + অ্যাপ সার্চ মিলে</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/30 shadow-sm">
+            <div class="text-xs font-bold text-emerald-700 flex items-center justify-between">
+              <span>আজকের মিসড ডিমান্ড</span>
+              <i class="fa-solid fa-calendar-day text-emerald-600"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 mt-1" id="dlStatTodayUnmatched">0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">আজ যে চাহিদায় বাসা পাওয়া যায়নি</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-indigo-200 bg-indigo-50/30 shadow-sm">
+            <div class="text-xs font-bold text-indigo-700 flex items-center justify-between">
+              <span>চ্যাটবটে পায়নি</span>
+              <i class="fa-solid fa-robot text-indigo-600"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 mt-1" id="dlStatChatbotUnmatched">0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">AI চ্যাটে ০টি ম্যাচ হয়েছে</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/30 shadow-sm">
+            <div class="text-xs font-bold text-amber-800 flex items-center justify-between">
+              <span>সার্চ ও ফিল্টারে পায়নি</span>
+              <i class="fa-solid fa-filter text-amber-600"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 mt-1" id="dlStatSearchUnmatched">0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">অ্যাপ সার্চ / ফিল্টারে ০টি</div>
+          </div>
+        </div>
+
+        <!-- Top Unmet Areas Chips -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h3 class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-fire text-rose-500"></i>
+              <span>যেসব এলাকায় বাসা না পেয়ে বেশি ফিরে গেছে (ক্লিক করলে ফিল্টার হবে):</span>
+            </h3>
+            <button onclick="resetDemandAreaFilter()" class="text-[11px] font-bold text-emerald-700 hover:underline">সব এলাকা দেখুন</button>
+          </div>
+          <div id="dlTopAreasWrap" class="flex flex-wrap gap-2 text-xs text-slate-500">
+            <span>লোড হচ্ছে...</span>
+          </div>
+        </div>
+
+        <!-- Sub-Tab Switcher -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+            <div class="flex items-center gap-2">
+              <button onclick="switchDemandSubTab('missed')" id="dlSubBtn-missed" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm transition-all">
+                <i class="fa-solid fa-circle-exclamation mr-1"></i> বাসা পায়নি / সার্চ ও চ্যাট লিড
+              </button>
+              <button onclick="switchDemandSubTab('views')" id="dlSubBtn-views" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
+                <i class="fa-solid fa-eye mr-1"></i> কে কোন বাসা দেখেছে (রিসেন্ট ভিউ)
+              </button>
+            </div>
+            <button onclick="fetchDemandDashboard(true)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 self-start sm:self-auto">
+              <i class="fa-solid fa-rotate mr-1"></i> রিফ্রেশ
+            </button>
+          </div>
+
+          <!-- SUB-TAB 1: MISSED SEARCHES & CHAT DEMAND -->
+          <div id="dlPanel-missed" class="p-4 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <select id="dlSourceFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="all">উৎস: সব (চ্যাটবট + সার্চ)</option>
+                <option value="chatbot">শুধু চ্যাটবট</option>
+                <option value="app_search">শুধু অ্যাপ সার্চ/ফিল্টার</option>
+              </select>
+              <select id="dlMatchedFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="true">শুধু বাসা পায়নি (0 রেজাল্ট)</option>
+                <option value="false">সব সার্চ ও চ্যাট দেখান</option>
+              </select>
+              <input type="text" id="dlAreaInput" placeholder="এলাকা বা কিওয়ার্ড লিখুন..." onkeydown="if(event.key==='Enter') fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+              <button onclick="fetchDemandInsights(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase bg-slate-50/70">
+                    <th class="py-2.5 px-3">গ্রাহক ও নম্বর</th>
+                    <th class="py-2.5 px-3">উৎস</th>
+                    <th class="py-2.5 px-3">কোন লোকেশন / ধরন খুঁজেছে</th>
+                    <th class="py-2.5 px-3">ফলাফল</th>
+                    <th class="py-2.5 px-3">স্ট্যাটাস ও সময়</th>
+                    <th class="py-2.5 px-3 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody id="dlMissedTableBody" class="divide-y divide-slate-100 text-xs">
+                  <tr><td colspan="6" class="py-8 text-center text-slate-400">লোড হচ্ছে...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="dlMissedPagination" class="flex justify-between items-center text-xs text-slate-500 pt-1"></div>
+          </div>
+
+          <!-- SUB-TAB 2: RECENT USER PROPERTY VIEWS -->
+          <div id="dlPanel-views" class="p-4 space-y-4 hidden">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input type="text" id="dlViewsPhoneInput" placeholder="ইউজারের নাম বা ফোন নম্বর..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+              <input type="text" id="dlViewsAreaInput" placeholder="পছন্দের এলাকা (যেমন: Mirpur)..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+              <button onclick="fetchRecentUserViews(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
+            </div>
+            <div id="dlRecentViewsList" class="space-y-3">
+              <div class="py-8 text-center text-slate-400 text-xs">লোড হচ্ছে...</div>
+            </div>
+            <div id="dlViewsPagination" class="flex justify-between items-center text-xs text-slate-500 pt-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════ -->
       <!-- TAB 7: APP CONFIG & SETTINGS                               -->
       <!-- ═══════════════════════════════════════════════════════════ -->
       <section id="view-settings" class="space-y-6 hidden">
@@ -1123,6 +1249,10 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
+          <button onclick="openDemandMatchFromViewedModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all" title="এই ইউজারের জন্য ম্যাচিং বাসা খুঁজে WhatsApp লিস্ট বানান">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span class="hidden sm:inline">ম্যাচিং বাসা পাঠান</span>
+          </button>
           <!-- Call & WhatsApp Quick Buttons -->
           <a id="uvmCallBtn" href="#" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
             <i class="fa-solid fa-phone"></i>
@@ -1249,6 +1379,84 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- 1.5 SMART MATCH & WHATSAPP SENDER MODAL -->
+  <div id="demandMatchModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-3 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col border border-slate-100 overflow-hidden">
+      <div class="p-4 sm:p-5 bg-slate-900 text-white flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="font-extrabold text-base" id="dmUserName">গ্রাহক</h3>
+            <span id="dmPaidBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200">...</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5" id="dmCriteriaSummary">চাহিদা লোড হচ্ছে...</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="dmCallBtn" href="#" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold hidden">
+            <i class="fa-solid fa-phone mr-1"></i> কল
+          </a>
+          <button onclick="closeDemandMatchModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50">
+        <!-- Context: What user searched / chatted + what they viewed -->
+        <div id="dmUserContextBox" class="grid grid-cols-1 md:grid-cols-2 gap-3 hidden">
+          <div id="dmChatHistoryBox" class="bg-white rounded-2xl p-3 border border-slate-200 hidden">
+            <h4 class="text-xs font-extrabold text-slate-800 mb-2"><i class="fa-solid fa-comments text-indigo-600 mr-1"></i> সাম্প্রতিক চ্যাট</h4>
+            <div id="dmChatHistoryList" class="space-y-1.5 max-h-32 overflow-y-auto text-xs"></div>
+          </div>
+          <div id="dmViewedHistoryBox" class="bg-white rounded-2xl p-3 border border-slate-200 hidden">
+            <h4 class="text-xs font-extrabold text-slate-800 mb-2"><i class="fa-solid fa-eye text-emerald-600 mr-1"></i> আগে যে বাসাগুলো দেখেছে</h4>
+            <div id="dmViewedHistoryList" class="space-y-1.5 max-h-32 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Matching Properties Checkboxes -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-extrabold text-slate-900">তার চাহিদার সাথে মিলে যাওয়া বাসা (টিক দিয়ে সিলেক্ট করুন)</h4>
+              <p class="text-[11px] text-slate-500" id="dmMatchHint">সিলেক্ট করা মাত্রই নিচের WhatsApp মেসেজ অটো তৈরি হবে</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="selectAllDemandMatches(true)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">সব সিলেক্ট</button>
+              <button onclick="selectAllDemandMatches(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">সব বাদ</button>
+            </div>
+          </div>
+          <div id="dmMatchingList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto">
+            <div class="py-6 text-center text-xs text-slate-400 col-span-2">ম্যাচিং বাসা খোঁজা হচ্ছে...</div>
+          </div>
+        </div>
+
+        <!-- Auto-Formatted WhatsApp Message Box -->
+        <div class="bg-emerald-50/70 rounded-2xl p-4 border border-emerald-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5">
+              <i class="fa-brands fa-whatsapp text-emerald-600 text-base"></i>
+              <span>গ্রাহককে পাঠানোর রেডি WhatsApp মেসেজ (পোস্ট আইডিসহ)</span>
+            </h4>
+            <div class="flex items-center gap-2">
+              <input type="text" id="dmCustomPhoneInput" placeholder="ফোন নম্বর (যেমন: 017...)" class="text-xs py-1.5 px-2.5 rounded-lg border border-emerald-300 bg-white font-mono w-44">
+            </div>
+          </div>
+          <textarea id="dmWaMessageBox" rows="9" class="w-full text-xs leading-relaxed p-3 rounded-xl border border-emerald-200 bg-white font-sans focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button onclick="copyDemandWaMessage()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+              <i class="fa-regular fa-copy"></i>
+              <span>পুরো মেসেজ কপি করুন</span>
+            </button>
+            <button onclick="sendDemandWaDirect()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+              <i class="fa-brands fa-whatsapp text-sm"></i>
+              <span>সরাসরি WhatsApp-এ পাঠান</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2881,7 +3089,7 @@
     // ─────────────────────────────────────────────────────────────
     // TAB NAVIGATION
     // ─────────────────────────────────────────────────────────────
-    const tabs = ['overview', 'limits', 'users', 'properties', 'houseHunter', 'homeServices', 'houseFinders', 'reports', 'notifications', 'settings'];
+    const tabs = ['overview', 'limits', 'users', 'demandLeads', 'properties', 'houseHunter', 'homeServices', 'houseFinders', 'reports', 'notifications', 'settings'];
 
     function switchTab(target) {
       if (target === 'settings' && currentAdmin && currentAdmin.role === 'manager') {
@@ -2905,6 +3113,7 @@
       if (activeView) activeView.classList.remove('hidden');
 
       if (target === 'users') fetchUsers();
+      if (target === 'demandLeads') fetchDemandDashboard();
       if (target === 'properties') fetchProperties();
       if (target === 'houseHunter') refreshCurrentHouseHunterTab();
       if (target === 'homeServices') fetchHomeServices();
@@ -7011,6 +7220,491 @@
           }
         }
       });
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // DEMAND LEADS, MISSED SEARCHES, USER VIEWS & WHATSAPP MATCHER
+    // ─────────────────────────────────────────────────────────────
+    let currentDemandSubTab = 'missed';
+    let currentDemandLogId = null;
+    let currentDemandData = null;
+    let currentDemandContext = {};
+    let currentViewedData = null;
+
+    const origRenderUserViewedModal = renderUserViewedModal;
+    renderUserViewedModal = function(data) {
+      currentViewedData = data;
+      return origRenderUserViewedModal(data);
+    };
+
+    function openDemandMatchFromViewedModal() {
+      if (!currentViewedData || !currentViewedData.user) return;
+      const u = currentViewedData.user;
+      const props = currentViewedData.properties || [];
+      const firstArea = props.find(p => p.area)?.area || '';
+      const firstSub = props.find(p => p.subArea)?.subArea || '';
+      const firstTenant = props.find(p => p.tenantType)?.tenantType || '';
+      const avgBudget = props.filter(p => p.rentPrice > 0).reduce((s, p, _, arr) => s + (p.rentPrice / arr.length), 0);
+
+      openDemandMatchModal({
+        userId: u._id || '',
+        phone: u.phoneNumber || '',
+        name: u.name || '',
+        area: firstArea,
+        subArea: firstSub,
+        tenantType: firstTenant,
+        maxPrice: avgBudget ? Math.round(avgBudget) : '',
+      });
+    }
+
+    function switchDemandSubTab(sub) {
+      currentDemandSubTab = sub;
+      ['missed', 'views'].forEach(k => {
+        const btn = document.getElementById(`dlSubBtn-${k}`);
+        const panel = document.getElementById(`dlPanel-${k}`);
+        if (btn) {
+          btn.className = k === sub
+            ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm transition-all'
+            : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all';
+        }
+        if (panel) panel.classList.toggle('hidden', k !== sub);
+      });
+      if (sub === 'missed') fetchDemandInsights(1);
+      if (sub === 'views') fetchRecentUserViews(1);
+    }
+
+    async function fetchDemandDashboard(isManual = false) {
+      if (currentDemandSubTab === 'missed') {
+        await fetchDemandInsights(1);
+      } else {
+        await fetchRecentUserViews(1);
+      }
+      if (isManual) showToast('ডিমান্ড ও ভিউ ডেটা রিফ্রেশ হয়েছে');
+    }
+
+    function filterDemandByArea(area) {
+      document.getElementById('dlAreaInput').value = area;
+      switchDemandSubTab('missed');
+    }
+
+    function resetDemandAreaFilter() {
+      document.getElementById('dlAreaInput').value = '';
+      fetchDemandInsights(1);
+    }
+
+    async function fetchDemandInsights(page = 1) {
+      const source = document.getElementById('dlSourceFilter')?.value || 'all';
+      const onlyUnmatched = document.getElementById('dlMatchedFilter')?.value || 'true';
+      const area = (document.getElementById('dlAreaInput')?.value || '').trim();
+      const tbody = document.getElementById('dlMissedTableBody');
+      if (!tbody) return;
+
+      try {
+        const params = new URLSearchParams({ source, onlyUnmatched, page, limit: 25 });
+        if (area) params.set('area', area);
+        const res = await apiCall(`/demand-insights?${params.toString()}`);
+
+        const s = res.summary || {};
+        document.getElementById('dlStatTotalUnmatched').textContent = s.totalUnmatchedAll || 0;
+        document.getElementById('dlStatTodayUnmatched').textContent = s.totalUnmatchedToday || 0;
+        document.getElementById('dlStatChatbotUnmatched').textContent = s.chatbotUnmatchedCount || 0;
+        document.getElementById('dlStatSearchUnmatched').textContent = s.searchUnmatchedCount || 0;
+        const badge = document.getElementById('tabDemandBadge');
+        if (badge) badge.textContent = s.totalUnmatchedAll || 0;
+
+        const topWrap = document.getElementById('dlTopAreasWrap');
+        const areas = s.topUnmetAreas || [];
+        if (areas.length === 0) {
+          topWrap.innerHTML = '<span class="text-slate-400">এখনো কোনো মিসড এরিয়া রেকর্ড হয়নি</span>';
+        } else {
+          topWrap.innerHTML = areas.map(a => `
+            <button onclick="filterDemandByArea('${escapeHtmlAttr(a.area)}')" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs transition-all">
+              ${escapeHtml(a.area)} <span class="ml-1 px-1.5 py-0.2 bg-rose-600 text-white rounded-full text-[10px]">${a.count}</span>
+            </button>
+          `).join('');
+        }
+
+        const items = res.items || [];
+        if (items.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">এই ফিল্টারে কোনো রেকর্ড পাওয়া যায়নি</td></tr>';
+        } else {
+          tbody.innerHTML = items.map(item => {
+            const srcBadge = item.source === 'chatbot'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800"><i class="fa-solid fa-robot mr-1"></i>চ্যাটবট</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800"><i class="fa-solid fa-magnifying-glass mr-1"></i>সার্চ/ফিল্টার</span>';
+
+            const resBadge = item.matchedCount === 0
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">বাসা পায়নি (0)</span>'
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">${item.matchedCount}টি পেয়েছে</span>`;
+
+            const statusColors = {
+              NEW: 'bg-slate-100 text-slate-700',
+              CONTACTED: 'bg-sky-100 text-sky-700',
+              SENT_WHATSAPP: 'bg-emerald-100 text-emerald-800',
+              CONVERTED: 'bg-purple-100 text-purple-800',
+            };
+            const stBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColors[item.status] || statusColors.NEW}">${item.status || 'NEW'}</span>`;
+
+            const criteriaParts = [];
+            if (item.area) criteriaParts.push(`<strong>${escapeHtml(item.area)}</strong>${item.subArea ? ` (${escapeHtml(item.subArea)})` : ''}`);
+            if (item.isMess === true) criteriaParts.push('মেস সিট');
+            else if (item.tenantType) criteriaParts.push(escapeHtml(item.tenantType));
+            if (item.budgetMax) criteriaParts.push(`≤ ৳${Number(item.budgetMax).toLocaleString('en-US')}`);
+            if (item.bedrooms) criteriaParts.push(`${item.bedrooms} রুম`);
+
+            const payloadJson = encodeURIComponent(JSON.stringify({
+              logId: item._id || item.id,
+              userId: item.resolvedUserId || '',
+              phone: item.resolvedPhone || '',
+              name: item.resolvedName || '',
+              area: item.area || '',
+              subArea: item.subArea || '',
+              tenantType: item.tenantType || '',
+              isMess: item.isMess === true,
+              maxPrice: item.budgetMax || '',
+              sessionId: item.sessionId || '',
+              deviceId: item.deviceId || '',
+              queryText: item.queryText || '',
+            }));
+
+            return `
+              <tr class="hover:bg-emerald-50/40 cursor-pointer transition-all" onclick="openDemandMatchFromEncoded('${payloadJson}')">
+                <td class="py-3 px-3">
+                  <div class="font-bold text-slate-900">${escapeHtml(item.resolvedName || 'অজানা গেস্ট')}</div>
+                  <div class="font-mono text-[11px] text-slate-500">${escapeHtml(item.resolvedPhone || 'ফোন নম্বর নেই')}</div>
+                  <div class="text-[10px] text-indigo-600 font-semibold mt-0.5">${item.viewedCount ? `দেখা বাসা: ${item.viewedCount}টি` : ''}</div>
+                </td>
+                <td class="py-3 px-3">${srcBadge}</td>
+                <td class="py-3 px-3">
+                  <div class="text-slate-800">${criteriaParts.join(' • ') || 'সাধারণ সার্চ'}</div>
+                  ${item.queryText ? `<div class="text-[11px] text-slate-500 italic mt-0.5">"${escapeHtml(item.queryText)}"</div>` : ''}
+                </td>
+                <td class="py-3 px-3">${resBadge}</td>
+                <td class="py-3 px-3">
+                  <div>${stBadge}</div>
+                  <div class="text-[10px] text-slate-400 mt-1">${new Date(item.createdAt).toLocaleString('bn-BD', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                </td>
+                <td class="py-3 px-3 text-right">
+                  <button onclick="event.stopPropagation(); openDemandMatchFromEncoded('${payloadJson}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm">
+                    <i class="fa-brands fa-whatsapp mr-1"></i> ম্যাচ ও মেসেজ
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const p = res.pagination || {};
+        document.getElementById('dlMissedPagination').innerHTML = `
+          <span>মোট: ${p.total || 0}টি • পেজ ${p.page || 1} / ${p.totalPages || 1}</span>
+          <div class="flex gap-2">
+            ${(p.page || 1) > 1 ? `<button onclick="fetchDemandInsights(${p.page - 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">আগের</button>` : ''}
+            ${(p.page || 1) < (p.totalPages || 1) ? `<button onclick="fetchDemandInsights(${p.page + 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">পরের</button>` : ''}
+          </div>
+        `;
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-500 font-bold">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function fetchRecentUserViews(page = 1) {
+      const phone = (document.getElementById('dlViewsPhoneInput')?.value || '').trim();
+      const area = (document.getElementById('dlViewsAreaInput')?.value || '').trim();
+      const container = document.getElementById('dlRecentViewsList');
+      if (!container) return;
+
+      try {
+        const params = new URLSearchParams({ page, limit: 20 });
+        if (phone) params.set('phone', phone);
+        if (area) params.set('area', area);
+        const res = await apiCall(`/recent-views?${params.toString()}`);
+        const items = res.items || [];
+
+        if (items.length === 0) {
+          container.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs">কোনো ভিউ হিস্ট্রি পাওয়া যায়নি</div>';
+        } else {
+          container.innerHTML = items.map(u => {
+            const sum = u.summary || {};
+            const payloadJson = encodeURIComponent(JSON.stringify({
+              userId: u.userId || '',
+              deviceId: u.deviceId || '',
+              phone: u.userPhone || '',
+              name: u.userName || '',
+              area: sum.primaryArea || (u.recentViews[0]?.area || ''),
+              subArea: sum.primarySubArea || '',
+              tenantType: sum.primaryTenantType === 'Mess' ? '' : (sum.primaryTenantType || ''),
+              isMess: sum.primaryTenantType === 'Mess',
+              maxPrice: sum.maxBudget || '',
+            }));
+
+            return `
+              <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(u.userName)}</span>
+                      <span class="font-mono text-xs text-slate-600">${escapeHtml(u.userPhone || 'গেস্ট ডিভাইস')}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                        ${u.isPaid ? 'পেইড' : 'ফ্রি'}
+                      </span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">
+                      মোট দেখা: <strong>${u.totalViews}টি</strong>
+                      ${sum.primaryArea ? ` • মূল পছন্দ: <strong>${escapeHtml(sum.primaryArea)}</strong>` : ''}
+                      ${sum.primaryTenantType ? ` (${escapeHtml(sum.primaryTenantType)})` : ''}
+                      ${sum.avgBudget ? ` • গড় বাজেট ~৳${Number(sum.avgBudget).toLocaleString('en-US')}` : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${(u.userId || u.userPhone) ? `<button onclick="openUserViewedModal('${escapeHtmlAttr(u.userId || u.userPhone)}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">সব দেখা বাসা</button>` : ''}
+                    <button onclick="openDemandMatchFromEncoded('${payloadJson}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                      <i class="fa-brands fa-whatsapp mr-1"></i> ম্যাচিং বাসা পাঠান
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${(u.recentViews || []).map(v => `
+                    <div class="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] flex items-center gap-2">
+                      <span class="font-mono font-extrabold text-emerald-700">#${escapeHtml(v.propertyCode)}</span>
+                      <span class="font-semibold text-slate-800 max-w-[190px] truncate">${escapeHtml(v.title)}</span>
+                      <span class="text-slate-500">(${escapeHtml(v.area)}${v.rentPrice ? ` • ৳${v.rentPrice}` : ''})</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const p = res.pagination || {};
+        document.getElementById('dlViewsPagination').innerHTML = `
+          <span>মোট ইউজার/ডিভাইস: ${p.total || 0} • পেজ ${p.page || 1} / ${p.totalPages || 1}</span>
+          <div class="flex gap-2">
+            ${(p.page || 1) > 1 ? `<button onclick="fetchRecentUserViews(${p.page - 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">আগের</button>` : ''}
+            ${(p.page || 1) < (p.totalPages || 1) ? `<button onclick="fetchRecentUserViews(${p.page + 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">পরের</button>` : ''}
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = `<div class="py-8 text-center text-rose-500 font-bold text-xs">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function openDemandMatchFromEncoded(encoded) {
+      const ctx = JSON.parse(decodeURIComponent(encoded));
+      openDemandMatchModal(ctx);
+    }
+
+    async function openDemandMatchModal(ctx) {
+      currentDemandLogId = ctx.logId || null;
+      currentDemandContext = ctx || {};
+      const modal = document.getElementById('demandMatchModal');
+      modal.classList.remove('hidden');
+
+      document.getElementById('dmUserName').textContent = ctx.name || 'গ্রাহক';
+      document.getElementById('dmCustomPhoneInput').value = ctx.phone || '';
+      const criteriaList = [ctx.area, ctx.subArea, ctx.isMess ? 'মেস সিট' : ctx.tenantType, ctx.maxPrice ? `বাজেট ≤ ৳${ctx.maxPrice}` : ''].filter(Boolean);
+      document.getElementById('dmCriteriaSummary').textContent = criteriaList.length ? `চাহিদা: ${criteriaList.join(' • ')}` : 'সকল চলমান বাসা';
+      document.getElementById('dmMatchingList').innerHTML = '<div class="py-6 text-center text-xs text-slate-400 col-span-2"><i class="fa-solid fa-spinner animate-spin mr-1"></i> ম্যাচিং বাসা খোঁজা হচ্ছে...</div>';
+      document.getElementById('dmWaMessageBox').value = 'মেসেজ তৈরি হচ্ছে...';
+
+      const callBtn = document.getElementById('dmCallBtn');
+      if (ctx.phone) {
+        callBtn.href = `tel:${ctx.phone}`;
+        callBtn.classList.remove('hidden');
+      } else {
+        callBtn.classList.add('hidden');
+      }
+
+      try {
+        const params = new URLSearchParams();
+        ['area', 'subArea', 'tenantType', 'isMess', 'maxPrice', 'userId', 'phone', 'deviceId', 'sessionId'].forEach(k => {
+          if (ctx[k] !== undefined && ctx[k] !== null && String(ctx[k]).trim() !== '') {
+            params.set(k, String(ctx[k]).trim());
+          }
+        });
+        const res = await apiCall(`/demand-match?${params.toString()}`);
+        currentDemandData = res;
+
+        const u = res.user || {};
+        if (u.name) document.getElementById('dmUserName').textContent = u.name;
+        if (u.phoneNumber && !document.getElementById('dmCustomPhoneInput').value) {
+          document.getElementById('dmCustomPhoneInput').value = u.phoneNumber;
+          callBtn.href = `tel:${u.phoneNumber}`;
+          callBtn.classList.remove('hidden');
+        }
+        const pb = document.getElementById('dmPaidBadge');
+        pb.textContent = u.isPaid ? '✓ পেইড গ্রাহক' : 'ফ্রি ইউজার';
+        pb.className = u.isPaid
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200';
+
+        // Context boxes: chat & viewed
+        const chatMsgs = res.chatMessages || [];
+        const viewedProps = res.viewedProperties || [];
+        const ctxBox = document.getElementById('dmUserContextBox');
+        const chatBox = document.getElementById('dmChatHistoryBox');
+        const viewBox = document.getElementById('dmViewedHistoryBox');
+        ctxBox.classList.toggle('hidden', chatMsgs.length === 0 && viewedProps.length === 0);
+
+        if (chatMsgs.length > 0) {
+          chatBox.classList.remove('hidden');
+          document.getElementById('dmChatHistoryList').innerHTML = chatMsgs.map(m => `
+            <div class="p-1.5 rounded-lg ${m.role === 'user' ? 'bg-emerald-50 text-emerald-950 font-semibold' : 'bg-slate-50 text-slate-700'}">
+              <span class="text-[10px] font-bold uppercase mr-1">${m.role === 'user' ? 'গ্রাহক:' : 'বট:'}</span>
+              <span>${escapeHtml(m.text)}</span>
+            </div>
+          `).join('');
+        } else {
+          chatBox.classList.add('hidden');
+        }
+
+        if (viewedProps.length > 0) {
+          viewBox.classList.remove('hidden');
+          document.getElementById('dmViewedHistoryList').innerHTML = viewedProps.map(v => `
+            <div class="p-1.5 rounded-lg bg-slate-50 border border-slate-100 flex justify-between gap-2">
+              <span class="truncate"><strong class="font-mono text-emerald-700">#${escapeHtml(v.propertyCode || 'N/A')}</strong> ${escapeHtml(v.title)}</span>
+              <span class="shrink-0 font-mono font-bold text-slate-600">${v.rentPrice ? `৳${v.rentPrice}` : ''}</span>
+            </div>
+          `).join('');
+        } else {
+          viewBox.classList.add('hidden');
+        }
+
+        // Render matching properties with checkboxes (auto-select top 5 not-yet-viewed)
+        const matches = res.matchingProperties || [];
+        const listEl = document.getElementById('dmMatchingList');
+        if (matches.length === 0) {
+          listEl.innerHTML = '<div class="py-6 text-center text-xs text-rose-600 font-bold col-span-2">এই মুহূর্তে এই এলাকার সক্রিয় কোনো ম্যাচিং বাসা পাওয়া যায়নি। নতুন বাসা যোগ করে পাঠাতে পারেন।</div>';
+          buildDemandWaMessage();
+          return;
+        }
+
+        let autoSelected = 0;
+        listEl.innerHTML = matches.map((p, idx) => {
+          const shouldCheck = !p.alreadyViewed && autoSelected < 5;
+          if (shouldCheck) autoSelected++;
+          const priceLabel = p.displayPrice || (p.rentPrice ? `৳${Number(p.rentPrice).toLocaleString('en-US')}/মাস` : 'আলোচনা সাপেক্ষে');
+
+          return `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/50 cursor-pointer transition-all">
+              <input type="checkbox" class="dm-prop-check mt-1 rounded text-emerald-600 focus:ring-emerald-500" value="${idx}" ${shouldCheck ? 'checked' : ''} onchange="buildDemandWaMessage()">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-extrabold text-[10px]">#${escapeHtml(p.propertyCode || 'N/A')}</span>
+                  <span class="font-mono font-bold text-emerald-700 text-[11px]">${escapeHtml(priceLabel)}</span>
+                  ${p.alreadyViewed ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">আগে দেখেছে</span>' : ''}
+                </div>
+                <div class="font-bold text-slate-900 text-xs mt-1 line-clamp-1">${escapeHtml(p.title)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(p.area || '')}${p.subArea ? `, ${escapeHtml(p.subArea)}` : ''} • ${p.isMess ? 'মেস' : escapeHtml(p.tenantType || '')}</div>
+              </div>
+            </label>
+          `;
+        }).join('');
+
+        // If all were already viewed, check top 3 anyway
+        if (autoSelected === 0 && matches.length > 0) {
+          document.querySelectorAll('.dm-prop-check').forEach((cb, i) => {
+            if (i < 3) cb.checked = true;
+          });
+        }
+
+        buildDemandWaMessage();
+      } catch (err) {
+        document.getElementById('dmMatchingList').innerHTML = `<div class="py-6 text-center text-xs text-rose-500 font-bold col-span-2">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function selectAllDemandMatches(checked) {
+      document.querySelectorAll('.dm-prop-check').forEach(cb => { cb.checked = checked; });
+      buildDemandWaMessage();
+    }
+
+    function buildDemandWaMessage() {
+      const box = document.getElementById('dmWaMessageBox');
+      const matches = currentDemandData?.matchingProperties || [];
+      const checkedIndices = Array.from(document.querySelectorAll('.dm-prop-check'))
+        .filter(cb => cb.checked)
+        .map(cb => Number(cb.value));
+      const selected = checkedIndices.map(i => matches[i]).filter(Boolean);
+
+      const uName = (currentDemandData?.user?.name || currentDemandContext?.name || '').trim();
+      const greetingName = uName && !uName.includes('গেস্ট') ? `${uName} ভাই/আপু` : 'ভাই/আপু';
+      const areaText = currentDemandContext?.area ? `${currentDemandContext.area} এলাকায় ` : '';
+      const typeText = currentDemandContext?.isMess
+        ? 'মেস সিট'
+        : (currentDemandContext?.tenantType || 'বাসা');
+
+      if (selected.length === 0) {
+        box.value = `আসসালামু আলাইকুম ${greetingName},\nবাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আমাদের কাছে নতুন বাসা এলেই আপনাকে জানিয়ে দেব!`;
+        return;
+      }
+
+      const bnNums = ['১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯', '১০', '১১', '১২'];
+      const lines = selected.map((p, i) => {
+        const num = bnNums[i] || `${i + 1}`;
+        const loc = p.subArea ? `${p.area}, ${p.subArea}` : (p.area || 'ঢাকা');
+        const rent = p.displayPrice || (p.rentPrice ? `৳${Number(p.rentPrice).toLocaleString('en-US')} / মাস` : 'আলোচনা সাপেক্ষে');
+        const code = p.propertyCode ? `#${p.propertyCode}` : p._id;
+        return `${num}. ${p.title}\n📍 এলাকা: ${loc}\n💰 ভাড়া: ${rent}\n🆔 পোস্ট আইডি: ${code}`;
+      }).join('\n\n');
+
+      box.value = `আসসালামু আলাইকুম ${greetingName},\nবাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদার সাথে মিলে যাওয়া সেরা ${selected.length}টি বাসার তালিকা নিচে দেওয়া হলো:\n\n${lines}\n\n📲 বাসাবন্ধু অ্যাপের সার্চ বক্সে গিয়ে এই পোস্ট আইডিগুলো (যেমন: ${selected[0]?.propertyCode || ''}) লিখে সার্চ করলেই সরাসরি প্রতিটি বাসার ছবি, বিস্তারিত ও বাড়িওয়ালার নম্বর দেখতে পারবেন!`;
+    }
+
+    async function markCurrentDemandSent() {
+      if (!currentDemandLogId) return;
+      try {
+        await apiCall(`/demand-insights/${currentDemandLogId}/status`, 'PATCH', { status: 'SENT_WHATSAPP' });
+        if (currentDemandSubTab === 'missed') fetchDemandInsights(1);
+      } catch (_) {}
+    }
+
+    async function copyDemandWaMessage() {
+      const text = document.getElementById('dmWaMessageBox').value;
+      if (!text.trim()) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('পুরো WhatsApp মেসেজ কপি করা হয়েছে! এখন পেস্ট করে পাঠাতে পারেন');
+        markCurrentDemandSent();
+      } catch (_) {
+        document.getElementById('dmWaMessageBox').select();
+        document.execCommand('copy');
+        showToast('মেসেজ কপি করা হয়েছে');
+        markCurrentDemandSent();
+      }
+    }
+
+    function sendDemandWaDirect() {
+      const text = document.getElementById('dmWaMessageBox').value;
+      let phone = (document.getElementById('dmCustomPhoneInput').value || '').replace(/\D/g, '');
+      if (!phone) {
+        copyDemandWaMessage();
+        showToast('ফোন নম্বর দেওয়া নেই—মেসেজটি কপি করা হয়েছে!', true);
+        return;
+      }
+      if (phone.startsWith('01') && phone.length === 11) phone = '88' + phone;
+      markCurrentDemandSent();
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    }
+
+    function closeDemandMatchModal() {
+      document.getElementById('demandMatchModal').classList.add('hidden');
+      currentDemandLogId = null;
+      currentDemandData = null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeHtmlAttr(str) {
+      return escapeHtml(str).replace(/'/g, "\\'");
     }
 
     // Initialize on page load

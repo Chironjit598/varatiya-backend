@@ -9,12 +9,14 @@ class ChatController {
   async assist(req, res, next) {
     try {
       const { message, history, state, quickAction, sessionId } = req.body || {};
+      const deviceId = req.headers['x-device-id'] || req.body?.deviceId || '';
       const result = await chatService.assist({
         message,
         history,
         state,
         quickAction,
         sessionId,
+        deviceId,
         user: req.user || null,
       });
 
