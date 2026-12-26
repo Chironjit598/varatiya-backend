@@ -1,7 +1,9 @@
 const env = require('../../config/env');
+const crypto = require('crypto');
 const Property = require('../property/property.model');
 const propertyService = require('../property/property.service');
 const locationHelper = require('../../utils/locationHelper');
+const ChatSession = require('./chatSession.model');
 
 const BN_TO_EN_DIGITS = {
   '০': '0',
@@ -664,7 +666,99 @@ function buildFallbackReply({ intent, state, properties, broadenedFromSubArea, t
 }
 
 class ChatService {
-  async assist({ message = '', history = [], state = {}, quickAction = null } = {}) {
+  _normalizeSessionId(sessionId, user) {
+    const clean = typeof sessionId === 'string' ? sessionId.trim().slice(0, 120) : '';
+    if (clean) return clean;
+    if (user && user._id) return `user_${user._id.toString()}`;
+    return `anon_${crypto.randomUUID()}`;
+  }
+
+  async _findExistingSession({ sessionId, user }) {
+    const clean = typeof sessionId === 'string' ? sessionId.trim().slice(0, 120) : '';
+    if (user && user._id && clean) {
+      return ChatSession.findOne({
+        $or: [{ sessionId: clean }, { userId: user._id }],
+      }).sort({ lastMessageAt: -1 });
+    }
+    if (user && user._id) {
+      return ChatSession.findOne({ userId: user._id }).sort({ lastMessageAt: -1 });
+    }
+    if (clean) {
+      return ChatSession.findOne({ sessionId: clean });
+    }
+    return null;
+  }
+
+  async _saveExchange({ sessionId, user, userText, assistantPayload, finalState }) {
+    try {
+      const resolvedId = this._normalizeSessionId(sessionId, user);
+      const now = new Date();
+      const newMessages = [];
+
+      const trimmedUser = typeof userText === 'string' ? userText.trim() : '';
+      if (trimmedUser) {
+        newMessages.push({
+          role: 'user',
+          text: trimmedUser,
+          createdAt: now,
+        });
+      }
+
+      const propertyIds = Array.isArray(assistantPayload.properties)
+        ? assistantPayload.properties.map((p) => p._id || p.id).filter(Boolean)
+        : [];
+
+      newMessages.push({
+        role: 'assistant',
+        text: assistantPayload.replyText,
+        propertyIds,
+        totalMatched: assistantPayload.totalMatched || 0,
+        showAlertCta: Boolean(assistantPayload.showAlertCta),
+        showHouseHunterCta: Boolean(assistantPayload.showHouseHunterCta),
+        stateSnapshot: finalState || {},
+        createdAt: new Date(now.getTime() + 1),
+      });
+
+      const setFields = {
+        state: finalState || {},
+        lastMessageAt: now,
+      };
+      if (trimmedUser) {
+        setFields.lastUserMessage = trimmedUser;
+      }
+      if (user && user._id) {
+        setFields.userId = user._id;
+        if (user.name) setFields.userName = user.name;
+        if (user.phoneNumber) setFields.userPhone = user.phoneNumber;
+      }
+
+      await ChatSession.findOneAndUpdate(
+        { sessionId: resolvedId },
+        {
+          $setOnInsert: { sessionId: resolvedId },
+          $set: setFields,
+          $push: {
+            messages: {
+              $each: newMessages,
+              $slice: -60,
+            },
+          },
+          $inc: { messageCount: newMessages.length },
+        },
+        { upsert: true, new: true }
+      );
+      return resolvedId;
+    } catch (err) {
+      console.warn('[ChatService] Persist warning:', err.message);
+      return this._normalizeSessionId(sessionId, user);
+    }
+  }
+
+  async assist({ message = '', history = [], state = {}, quickAction = null, sessionId = null, user = null } = {}) {
+    if (quickAction && quickAction.type === 'reset') {
+      await this.clearHistory({ sessionId, user });
+    }
+
     const parsed = parseLocalCriteria(message, state, quickAction);
     let finalState = parsed.state;
     let aiReply = null;
@@ -679,7 +773,14 @@ class ChatService {
 
       if (aiResult && typeof aiResult === 'object') {
         if (aiResult.intent === 'reset') {
-          return this.assist({ message: '', history: [], state: {}, quickAction: { type: 'reset' } });
+          return this.assist({
+            message: '',
+            history: [],
+            state: {},
+            quickAction: { type: 'reset' },
+            sessionId,
+            user,
+          });
         }
 
         if (aiResult.area && typeof aiResult.area === 'string') {
@@ -745,7 +846,7 @@ class ChatService {
     const showHouseHunterCta =
       intent === 'human_help' || (hasSearchedArea && matchResult.properties.length === 0);
 
-    return {
+    const responsePayload = {
       replyText,
       state: finalState,
       properties: matchResult.properties,
@@ -754,6 +855,106 @@ class ChatService {
       quickReplies,
       showAlertCta,
       showHouseHunterCta,
+    };
+
+    if (intent !== 'reset') {
+      responsePayload.sessionId = await this._saveExchange({
+        sessionId,
+        user,
+        userText: message,
+        assistantPayload: responsePayload,
+        finalState,
+      });
+    } else {
+      responsePayload.sessionId = this._normalizeSessionId(sessionId, user);
+    }
+
+    return responsePayload;
+  }
+
+  async getHistory({ sessionId = null, user = null } = {}) {
+    const existing = await this._findExistingSession({ sessionId, user });
+    if (!existing) {
+      return {
+        sessionId: this._normalizeSessionId(sessionId, user),
+        state: {},
+        messages: [],
+      };
+    }
+
+    await existing.populate({
+      path: 'messages.propertyIds',
+      populate: { path: 'owner', select: 'name phoneNumber avatar isPhoneVerified createdAt' },
+    });
+
+    const formattedMessages = (existing.messages || []).map((m) => {
+      const populatedProps = Array.isArray(m.propertyIds)
+        ? m.propertyIds
+            .filter((p) => p && typeof p === 'object' && p._id)
+            .map((doc) => propertyService.formatProperty(typeof doc.toObject === 'function' ? doc.toObject() : doc))
+        : [];
+
+      return {
+        id: m._id ? m._id.toString() : `${existing.sessionId}_${Date.now()}`,
+        isUser: m.role === 'user',
+        text: m.text || '',
+        properties: populatedProps,
+        totalMatched: m.totalMatched || populatedProps.length,
+        showAlertCta: Boolean(m.showAlertCta),
+        showHouseHunterCta: Boolean(m.showHouseHunterCta),
+        stateSnapshot: m.stateSnapshot || {},
+        timestamp: m.createdAt ? new Date(m.createdAt).toISOString() : new Date().toISOString(),
+      };
+    });
+
+    return {
+      sessionId: existing.sessionId,
+      state: existing.state || {},
+      messages: formattedMessages,
+    };
+  }
+
+  async clearHistory({ sessionId = null, user = null } = {}) {
+    const clean = typeof sessionId === 'string' ? sessionId.trim().slice(0, 120) : '';
+    const conditions = [];
+    if (clean) conditions.push({ sessionId: clean });
+    if (user && user._id) conditions.push({ userId: user._id });
+    if (conditions.length === 0) return;
+
+    await ChatSession.updateMany(
+      { $or: conditions },
+      { $set: { messages: [], state: {} } }
+    );
+  }
+
+  async getAdminSessions({ page = 1, limit = 20, area = '', tenantType = '' } = {}) {
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(50, Math.max(1, Number(limit) || 20));
+    const filter = { messageCount: { $gt: 0 } };
+    if (area && typeof area === 'string' && area.trim()) {
+      filter['state.area'] = new RegExp(area.trim(), 'i');
+    }
+    if (tenantType && typeof tenantType === 'string' && tenantType.trim()) {
+      filter['state.tenantType'] = tenantType.trim();
+    }
+
+    const [sessions, total] = await Promise.all([
+      ChatSession.find(filter)
+        .sort({ lastMessageAt: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .lean(),
+      ChatSession.countDocuments(filter),
+    ]);
+
+    return {
+      sessions,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit),
+      },
     };
   }
 }
