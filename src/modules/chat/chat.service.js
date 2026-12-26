@@ -1,0 +1,761 @@
+const env = require('../../config/env');
+const Property = require('../property/property.model');
+const propertyService = require('../property/property.service');
+const locationHelper = require('../../utils/locationHelper');
+
+const BN_TO_EN_DIGITS = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+const POPULAR_AREAS = [
+  'Mirpur',
+  'Dhanmondi',
+  'Mohammadpur',
+  'Adabor',
+  'Uttara',
+  'Badda',
+  'Banasree',
+  'Rampura',
+  'Khilgaon',
+  'Mohakhali',
+  'Bashundhara R/A',
+  'Gulshan',
+  'Banani',
+  'Farmgate',
+  'Shahbagh',
+  'Jatrabari',
+];
+
+const AREA_BANGLA_LABELS = {
+  Mirpur: 'মিরপুর',
+  Dhanmondi: 'ধানমন্ডি',
+  Mohammadpur: 'মোহাম্মদপুর',
+  Adabor: 'আদাবর',
+  Uttara: 'উত্তরা',
+  Badda: 'বাড্ডা',
+  Banasree: 'বনশ্রী',
+  Rampura: 'রামপুরা',
+  Khilgaon: 'খিলগাঁও',
+  Mohakhali: 'মহাখালী',
+  'Bashundhara R/A': 'বসুন্ধরা',
+  Gulshan: 'গুলশান',
+  Banani: 'বনানী',
+  Farmgate: 'ফার্মগেট',
+  Shahbagh: 'শাহবাগ',
+  Jatrabari: 'যাত্রাবাড়ী',
+  Motijheel: 'মতিঝিল',
+  Moghbazar: 'মগবাজার',
+  Malibagh: 'মালিবাগ',
+  Shyamoli: 'শ্যামলী',
+  Agargaon: 'আগারগাঁও',
+  Cantonment: 'ক্যান্টনমেন্ট / কাফরুল',
+  Bhatara: 'ভাটারা',
+  Khilkhet: 'খিলক্ষেত',
+  'Old Dhaka': 'পুরান ঢাকা',
+  Aftabnagar: 'আফতাবনগর',
+  Savar: 'সাভার',
+  Gazipur: 'গাজীপুর',
+  Narayanganj: 'নারায়ণগঞ্জ',
+};
+
+const EXTRA_AREA_KEYWORDS = [
+  { area: 'Mirpur', subArea: 'Section 10', keywords: ['mirpur 10', 'mirpur-10', 'মিরপুর ১০', 'মিরপুর-১০', 'benaroshi', 'বেনারসি', 'প্যারিস রোড'] },
+  { area: 'Mirpur', subArea: 'Section 11', keywords: ['mirpur 11', 'mirpur-11', 'মিরপুর ১১', 'মিরপুর-১১', 'সাংবাদিক'] },
+  { area: 'Mirpur', subArea: 'Section 12', keywords: ['mirpur 12', 'mirpur-12', 'মিরপুর ১২', 'মিরপুর-১২', 'ইস্টার্ন হাউজিং', 'eastern housing', 'kalshi', 'কালশী'] },
+  { area: 'Mirpur', subArea: 'Section 1', keywords: ['mirpur 1', 'mirpur-1', 'মিরপুর ১', 'মিরপুর-১', 'টোলারবাগ', 'মাজার রোড', 'turag city', 'priyanka'] },
+  { area: 'Mirpur', subArea: 'Section 2', keywords: ['mirpur 2', 'mirpur-2', 'মিরপুর ২', 'মিরপুর-২', 'স্টেডিয়াম', 'commerce college'] },
+  { area: 'Mirpur', subArea: 'Section 6', keywords: ['mirpur 6', 'mirpur-6', 'মিরপুর ৬', 'মিরপুর-৬'] },
+  { area: 'Mirpur', subArea: 'Section 7', keywords: ['mirpur 7', 'mirpur-7', 'মিরপুর ৭', 'মিরপুর-৭', 'চলন্তিকা', 'chalantika'] },
+  { area: 'Mirpur', subArea: 'Section 14', keywords: ['mirpur 14', 'mirpur-14', 'মিরপুর ১৪', 'মিরপুর-১৪'] },
+  { area: 'Mirpur', subArea: 'Kazipara', keywords: ['kazipara', 'কাজীপাড়া', 'কাজীপাড়া'] },
+  { area: 'Mirpur', subArea: 'Shewrapara', keywords: ['shewrapara', 'শেওড়াপাড়া', 'শেওড়াপাড়া'] },
+  { area: 'Mirpur', subArea: 'Pallabi', keywords: ['pallabi', 'পল্লবী'] },
+  { area: 'Adabor', subArea: 'Shekhertek', keywords: ['shekhertek', 'sekhertek', 'শেখেরটেক', 'শেকরটেক', 'adabor', 'আদাবর'] },
+  { area: 'Dhanmondi', subArea: 'Jigatola', keywords: ['jigatola', 'zigatola', 'জিগাতলা'] },
+  { area: 'Dhanmondi', subArea: 'Kalabagan', keywords: ['kalabagan', 'কলাবাগান'] },
+  { area: 'Dhanmondi', subArea: 'Shankar', keywords: ['shankar', 'শংকর'] },
+  { area: 'Dhanmondi', subArea: 'Sukrabad', keywords: ['sukrabad', 'শুক্রাবাদ', 'daffodil', 'ড্যাফোডিল'] },
+  { area: 'Mohammadpur', subArea: 'Nobodoy Housing', keywords: ['nobodoy', 'নবোদয়', 'নবোদয়'] },
+  { area: 'Mohammadpur', subArea: 'Shia Masjid', keywords: ['shia masjid', 'শিয়া মসজিদ', 'শিয়া মসজিদ'] },
+  { area: 'Mohammadpur', subArea: 'Bosila', keywords: ['bosila', 'বসিলা', 'বছিলা'] },
+  { area: 'Mohammadpur', subArea: 'Tajmahal Road', keywords: ['tajmahal', 'তাজমহল'] },
+  { area: 'Mohammadpur', subArea: 'Town Hall', keywords: ['town hall', 'টাউন হল'] },
+  { area: 'Badda', subArea: 'North Badda', keywords: ['north badda', 'uttar badda', 'উত্তর বাড্ডা'] },
+  { area: 'Badda', subArea: 'Merul Badda', keywords: ['merul', 'মেরুল', 'dit project', 'ডিআইটি', 'brac', 'ব্র্যাক'] },
+  { area: 'Badda', subArea: 'Middle Badda', keywords: ['middle badda', 'মধ্য বাড্ডা'] },
+  { area: 'Badda', subArea: '', keywords: ['badda', 'বাড্ডা'] },
+  { area: 'Bashundhara R/A', subArea: '', keywords: ['bashundhara', 'basundhara', 'বসুন্ধরা', 'nsu', 'iub', 'aiub'] },
+  { area: 'Shahbagh', subArea: 'Azimpur', keywords: ['azimpur', 'আজিমপুর', 'নীলক্ষেত', 'nilkhet', 'palashi', 'পলাশী'] },
+  { area: 'Khilgaon', subArea: 'Basabo', keywords: ['basabo', 'bashabo', 'বাসাবো', 'কদমতলা', 'kadamtala'] },
+  { area: 'Cantonment', subArea: 'Ibrahimpur', keywords: ['ibrahimpur', 'ইব্রাহিমপুর', 'kafrul', 'কাফরুল'] },
+  { area: 'Mohakhali', subArea: 'TB Gate', keywords: ['tb gate', 'টিবি গেট', 'টিবি গেইট', 'mohakhali', 'মহাখালী'] },
+];
+
+const TENANT_LABELS_BN = {
+  Family: 'ফ্যামিলি',
+  'Bachelor (Male)': 'ব্যাচেলর (ছেলে)',
+  'Bachelor (Female)': 'ব্যাচেলর (মেয়ে)',
+  Sublet: 'সাবলেট',
+  'Hindu Mess': 'হিন্দু মেস',
+  Mess: 'মেস সিট',
+};
+
+function toEnglishDigits(str = '') {
+  return String(str).replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d);
+}
+
+function normalizeSubAreaValue(rawSubArea) {
+  if (!rawSubArea || typeof rawSubArea !== 'string') return null;
+  const low = toEnglishDigits(rawSubArea).toLowerCase().trim();
+  for (const item of EXTRA_AREA_KEYWORDS) {
+    if (item.subArea && item.keywords.some((kw) => low.includes(kw.toLowerCase()))) {
+      return item.subArea;
+    }
+  }
+  return rawSubArea.trim();
+}
+
+function getAreaDisplayName(area, subArea) {
+  const areaBn = AREA_BANGLA_LABELS[area] || area || '';
+  if (subArea && subArea.trim()) {
+    return `${areaBn} (${subArea.trim()})`;
+  }
+  return areaBn;
+}
+
+/**
+ * Fast zero-token parser for Bangla/Banglish location, tenantType, budget, bedrooms, and intent.
+ */
+function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null) {
+  const text = String(rawMessage || '').trim();
+  const normalized = toEnglishDigits(text).toLowerCase();
+
+  const state = {
+    area: prevState.area || null,
+    subArea: prevState.subArea || null,
+    tenantType: prevState.tenantType || null,
+    isMess: typeof prevState.isMess === 'boolean' ? prevState.isMess : null,
+    budgetMax: prevState.budgetMax ? Number(prevState.budgetMax) : null,
+    bedrooms: prevState.bedrooms ? Number(prevState.bedrooms) : null,
+    moveDate: prevState.moveDate || null,
+  };
+
+  let intent = 'search';
+
+  if (quickAction && typeof quickAction === 'object') {
+    if (quickAction.type === 'reset') {
+      return {
+        intent: 'reset',
+        state: {
+          area: null,
+          subArea: null,
+          tenantType: null,
+          isMess: null,
+          budgetMax: null,
+          bedrooms: null,
+          moveDate: null,
+        },
+        usedAiNeeded: false,
+      };
+    }
+    if (quickAction.area !== undefined) {
+      state.area = quickAction.area || null;
+      if (quickAction.subArea !== undefined) {
+        state.subArea = quickAction.subArea || null;
+      } else {
+        state.subArea = null;
+      }
+    }
+    if (quickAction.tenantType !== undefined) {
+      state.tenantType = quickAction.tenantType || null;
+    }
+    if (quickAction.isMess !== undefined) {
+      state.isMess = quickAction.isMess;
+    }
+    if (quickAction.budgetMax !== undefined) {
+      state.budgetMax = quickAction.budgetMax ? Number(quickAction.budgetMax) : null;
+    }
+    if (quickAction.intent) {
+      intent = quickAction.intent;
+    }
+    return { intent, state, usedAiNeeded: false };
+  }
+
+  // 1. Check explicit reset / team help intents
+  if (/^(নতুন|reset|clear|start over|নতুন করে|আবার শুরু)/i.test(normalized)) {
+    return {
+      intent: 'reset',
+      state: {
+        area: null,
+        subArea: null,
+        tenantType: null,
+        isMess: null,
+        budgetMax: null,
+        bedrooms: null,
+        moveDate: null,
+      },
+      usedAiNeeded: false,
+    };
+  }
+
+  if (/(টিম দিয়ে|1000|১০০০|অর্ডার করতে|সময় নেই|somoy nei|khuje pachi na|খুঁজে পাচ্ছি না)/i.test(normalized)) {
+    intent = 'human_help';
+  } else if (/^(hi|hello|assalam|আসসালামু|হ্যালো|হাই|kemon achen|কেমন আছেন)/i.test(normalized) && normalized.length < 28) {
+    intent = 'greeting';
+  }
+
+  // 2. Check specific subArea keywords first (e.g., Mirpur 10, Shekhertek, Kazipara)
+  let detectedArea = null;
+  let detectedSubArea = null;
+
+  for (const item of EXTRA_AREA_KEYWORDS) {
+    if (item.keywords.some((kw) => normalized.includes(kw.toLowerCase()))) {
+      detectedArea = item.area;
+      detectedSubArea = item.subArea || null;
+      break;
+    }
+  }
+
+  // 3. Fallback to BD_AREAS dictionary from locationHelper
+  if (!detectedArea && Array.isArray(locationHelper.BD_AREAS)) {
+    for (const areaObj of locationHelper.BD_AREAS) {
+      const subMatches = Array.isArray(areaObj.subAreas)
+        ? areaObj.subAreas.find((sub) => {
+            const tokens = [sub.name, sub.banglaName, ...(sub.aliases || [])]
+              .map((t) => String(t || '').toLowerCase().trim())
+              .filter((t) => t.length >= 3);
+            return tokens.some((tok) => normalized.includes(tok));
+          })
+        : null;
+
+      if (subMatches) {
+        detectedArea = areaObj.name;
+        detectedSubArea = subMatches.name;
+        break;
+      }
+
+      const areaTokens = [areaObj.name, areaObj.banglaName, ...(areaObj.aliases || [])]
+        .map((t) => String(t || '').toLowerCase().trim())
+        .filter((t) => t.length >= 3);
+      if (areaTokens.some((tok) => normalized.includes(tok))) {
+        detectedArea = areaObj.name;
+        break;
+      }
+    }
+  }
+
+  if (detectedArea) {
+    state.area = detectedArea;
+    state.subArea = detectedSubArea;
+  }
+
+  // 4. Tenant type & mess detection
+  if (/(hindu|হিন্দু)/i.test(normalized)) {
+    state.tenantType = 'Hindu Mess';
+    state.isMess = true;
+  } else if (/(sublet|সাবলেট|sub-let)/i.test(normalized)) {
+    state.tenantType = 'Sublet';
+    state.isMess = false;
+  } else if (/(family|ফ্যামিলি|পরিবার|স্বামী|স্ত্রী|husband|wife|couple)/i.test(normalized)) {
+    state.tenantType = 'Family';
+    state.isMess = false;
+  } else if (/(female|girl|girls|ladies|ছাত্রী|মেয়ে|মেয়ে|মহিলা|নারী|আপু|sister)/i.test(normalized)) {
+    state.tenantType = 'Bachelor (Female)';
+    if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
+      state.isMess = true;
+    }
+  } else if (/(bachelor|ব্যাচেলর|ব্যচেলর|ছেলে|ছাত্র|student|male|boys)/i.test(normalized)) {
+    state.tenantType = 'Bachelor (Male)';
+    if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
+      state.isMess = true;
+    }
+  } else if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
+    state.isMess = true;
+    if (!state.tenantType) state.tenantType = 'Bachelor (Male)';
+  }
+
+  if (/(পুরো বাসা|ফ্ল্যাট|flat|entire|apartment)/i.test(normalized) && !/(সিট|seat|মেস|mess|সাবলেট|sublet)/i.test(normalized)) {
+    state.isMess = false;
+  }
+
+  // 5. Budget parsing (supports "12000", "12,000", "12k", "১২ হাজার", "৮-১০ হাজার")
+  const cleanNumText = normalized.replace(/,/g, '');
+  const rangeMatch = cleanNumText.match(/(\d+)\s*(?:to|থেকে|-|–)\s*(\d+)\s*(k|হাজার|hajar|tk|taka|টাকা)?/i);
+  const kMatch = cleanNumText.match(/(\d+(?:\.\d+)?)\s*(k|হাজার|hajar)/i);
+  const plainPriceMatch = cleanNumText.match(/\b(\d{4,5})\b/);
+
+  if (rangeMatch) {
+    let high = Number(rangeMatch[2]);
+    if (rangeMatch[3] && /(k|হাজার|hajar)/i.test(rangeMatch[3]) && high < 200) {
+      high *= 1000;
+    } else if (high < 200) {
+      high *= 1000;
+    }
+    if (high >= 1000 && high <= 200000) state.budgetMax = Math.round(high);
+  } else if (kMatch) {
+    const val = Number(kMatch[1]) * 1000;
+    if (val >= 1000 && val <= 200000) state.budgetMax = Math.round(val);
+  } else if (plainPriceMatch) {
+    const val = Number(plainPriceMatch[1]);
+    if (val >= 1000 && val <= 200000) state.budgetMax = val;
+  }
+
+  // 6. Bedrooms count
+  const bedMatch = cleanNumText.match(/(\d+)\s*(?:bed|bedroom|বেড|বেডরুম|রুম|room)/i);
+  if (bedMatch) {
+    const beds = Number(bedMatch[1]);
+    if (beds >= 1 && beds <= 8) state.bedrooms = beds;
+  }
+
+  // Decide if Gemini is helpful for nuance (free-text with richer context or ambiguous queries)
+  const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10);
+  const usedAiNeeded = hasKey && text.length >= 4 && intent !== 'greeting';
+
+  return { intent, state, usedAiNeeded };
+}
+
+/**
+ * Call Google Gemini API (Flash-Lite) using x-goog-api-key header (compatible with both AQ. and AIza keys).
+ */
+async function callGeminiExtractor({ message, history = [], currentState = {} }) {
+  const apiKey = (env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+
+  const modelCandidates = Array.from(
+    new Set([env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'])
+  );
+
+  const validAreaNames = (locationHelper.BD_AREAS || []).slice(0, 45).map((a) => a.name).join(', ');
+  const recentHistory = Array.isArray(history)
+    ? history
+        .slice(-4)
+        .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 220)}`)
+        .join('\n')
+    : '';
+
+  const systemPrompt = [
+    'You are "বাসাবন্ধু AI" (BasaBondhu Assistant), a warm, helpful Bangladeshi house-rental assistant.',
+    'Understand both Bengali and Banglish messages cleanly.',
+    `Known area enum names (use exact English name when possible): ${validAreaNames}`,
+    'Allowed tenantType values: "Family", "Bachelor (Male)", "Bachelor (Female)", "Sublet", "Hindu Mess", or null.',
+    `Already collected state: ${JSON.stringify(currentState)}`,
+    'Update only the fields the user mentioned or clarified; preserve existing state unless user explicitly changes/replaces it.',
+    'IMPORTANT: Never invent fake apartments, rents, or phone numbers. Backend DB provides actual listings.',
+    'Respond ONLY as valid JSON with schema:',
+    '{',
+    '  "area": string|null,',
+    '  "subArea": string|null,',
+    '  "tenantType": "Family"|"Bachelor (Male)"|"Bachelor (Female)"|"Sublet"|"Hindu Mess"|null,',
+    '  "isMess": boolean|null,',
+    '  "budgetMax": number|null,',
+    '  "bedrooms": number|null,',
+    '  "moveDate": string|null,',
+    '  "intent": "search"|"clarify"|"human_help"|"reset",',
+    '  "replyText": "Warm, concise 1-3 sentence Bengali reply acknowledging what the user asked or politely asking missing area / Family-or-Bachelor details."',
+    '}',
+  ].join('\n');
+
+  const userPrompt = recentHistory
+    ? `Recent chat:\n${recentHistory}\n\nLatest User message: ${message}`
+    : `User message: ${message}`;
+
+  for (const model of modelCandidates) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 320,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (res.status === 404) {
+        // Model name not enabled on this endpoint; try next fallback model
+        continue;
+      }
+
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        console.warn(`[AI Chat] Gemini (${model}) HTTP ${res.status}: ${errTxt.slice(0, 200)}`);
+        return null;
+      }
+
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!rawText) return null;
+
+      const cleanedJson = rawText
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      return JSON.parse(cleanedJson);
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        console.warn(`[AI Chat] Gemini (${model}) timed out`);
+        return null;
+      }
+      console.warn(`[AI Chat] Gemini (${model}) error:`, err?.message || err);
+      return null;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Query MongoDB Property collection based on normalized state criteria.
+ */
+async function findMatchingProperties(state) {
+  if (!state.area && !state.subArea && !state.tenantType && state.isMess !== true) {
+    return { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
+  }
+
+  const buildQuery = ({ includeSubArea = true, includeBedrooms = true } = {}) => {
+    const filter = {
+      isActive: true,
+      isCommunityPaused: { $ne: true },
+    };
+    const andConditions = [];
+
+    if (state.area) {
+      const areaPattern = locationHelper.buildAreaRegexPattern(state.area);
+      if (areaPattern) {
+        const areaRegex = new RegExp(areaPattern, 'i');
+        andConditions.push({
+          $or: [{ area: areaRegex }, { subArea: areaRegex }, { detailedAddress: areaRegex }],
+        });
+      }
+    }
+
+    if (includeSubArea && state.subArea) {
+      const subPattern = locationHelper.buildSubAreaRegexPattern(state.subArea);
+      if (subPattern) {
+        const subRegex = new RegExp(subPattern, 'i');
+        andConditions.push({
+          $or: [{ subArea: subRegex }, { detailedAddress: subRegex }, { title: subRegex }],
+        });
+      }
+    }
+
+    if (state.isMess === true) {
+      andConditions.push({ isMess: true });
+    } else if (state.isMess === false && state.tenantType !== 'Sublet') {
+      andConditions.push({ isMess: { $ne: true } });
+    }
+
+    if (state.tenantType) {
+      if (state.tenantType === 'Sublet') {
+        andConditions.push({
+          $or: [
+            { tenantTypes: { $in: ['Sublet', 'sublet'] } },
+            { tenantType: /sublet/i },
+            { rentType: 'single_room', isMess: { $ne: true } },
+          ],
+        });
+      } else {
+        const escaped = state.tenantType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        andConditions.push({
+          $or: [
+            { tenantTypes: { $in: [state.tenantType, 'Any'] } },
+            { tenantType: new RegExp(escaped, 'i') },
+            { tenantType: 'Any' },
+          ],
+        });
+      }
+    }
+
+    if (includeBedrooms && state.bedrooms && state.bedrooms > 0 && state.isMess !== true) {
+      andConditions.push({ bedrooms: { $gte: state.bedrooms } });
+    }
+
+    if (state.budgetMax && state.budgetMax > 0) {
+      const softCeiling = Math.round(state.budgetMax * 1.15);
+      // Include negotiable listings only when budget is realistic (>= 4000 Tk for mess/sublet or >= 6000 Tk for family)
+      const allowNegotiable = state.tenantType === 'Family' ? state.budgetMax >= 6000 : state.budgetMax >= 3500;
+      if (allowNegotiable) {
+        andConditions.push({
+          $or: [
+            { rentPrice: { $gt: 0, $lte: softCeiling } },
+            { isNegotiable: true },
+            { rentPrice: 0 },
+          ],
+        });
+      } else {
+        andConditions.push({ rentPrice: { $gt: 0, $lte: softCeiling } });
+      }
+    }
+
+    if (andConditions.length > 0) {
+      filter.$and = andConditions;
+    }
+    return filter;
+  };
+
+  let broadenedFromSubArea = false;
+  let candidates = await Property.find(buildQuery({ includeSubArea: true, includeBedrooms: true }))
+    .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
+    .sort({ createdAt: -1 })
+    .limit(24)
+    .lean();
+
+  if (candidates.length === 0 && state.subArea && state.area) {
+    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: true }))
+      .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
+      .sort({ createdAt: -1 })
+      .limit(24)
+      .lean();
+    if (candidates.length > 0) {
+      broadenedFromSubArea = true;
+    }
+  }
+
+  if (candidates.length === 0 && state.bedrooms && state.area) {
+    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: false }))
+      .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
+      .sort({ createdAt: -1 })
+      .limit(24)
+      .lean();
+  }
+
+  // Rank candidates so exact budget matches & non-default-banner posts with real photos appear first
+  const maxBudget = state.budgetMax || 0;
+  candidates.sort((a, b) => {
+    const aHasImg = Array.isArray(a.imageUrls) && a.imageUrls.length > 0 ? 1 : 0;
+    const bHasImg = Array.isArray(b.imageUrls) && b.imageUrls.length > 0 ? 1 : 0;
+    if (aHasImg !== bHasImg) return bHasImg - aHasImg;
+
+    if (maxBudget > 0) {
+      const aExact = a.rentPrice > 0 && a.rentPrice <= maxBudget ? 2 : a.rentPrice > 0 ? 1 : 0;
+      const bExact = b.rentPrice > 0 && b.rentPrice <= maxBudget ? 2 : b.rentPrice > 0 ? 1 : 0;
+      if (aExact !== bExact) return bExact - aExact;
+    }
+
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const formatted = candidates.slice(0, 6).map((doc) => propertyService.formatProperty(doc));
+  return {
+    properties: formatted,
+    broadenedFromSubArea,
+    totalMatched: candidates.length,
+  };
+}
+
+function buildQuickReplies(state, matchCount, intent) {
+  if (intent === 'reset') {
+    return [
+      { label: 'ফ্যামিলি বাসা', action: { tenantType: 'Family', isMess: false } },
+      { label: 'ব্যাচেলর (ছেলে)', action: { tenantType: 'Bachelor (Male)' } },
+      { label: 'ব্যাচেলর (মেয়ে)', action: { tenantType: 'Bachelor (Female)' } },
+      { label: 'সাবলেট / সিঙ্গেল রুম', action: { tenantType: 'Sublet', isMess: false } },
+      { label: 'মেস সিট', action: { tenantType: 'Bachelor (Male)', isMess: true } },
+    ];
+  }
+
+  if (!state.area) {
+    return POPULAR_AREAS.slice(0, 6).map((a) => ({
+      label: AREA_BANGLA_LABELS[a] || a,
+      action: { area: a },
+    }));
+  }
+
+  if (!state.tenantType && state.isMess !== true) {
+    return [
+      { label: 'ফ্যামিলি', action: { tenantType: 'Family', isMess: false } },
+      { label: 'ব্যাচেলর (ছেলে)', action: { tenantType: 'Bachelor (Male)' } },
+      { label: 'ব্যাচেলর (মেয়ে)', action: { tenantType: 'Bachelor (Female)' } },
+      { label: 'সাবলেট', action: { tenantType: 'Sublet', isMess: false } },
+      { label: 'মেস সিট', action: { tenantType: 'Bachelor (Male)', isMess: true } },
+    ];
+  }
+
+  if (matchCount > 0) {
+    const chips = [];
+    if (!state.budgetMax) {
+      chips.push(
+        { label: '৫–১০ হাজার', action: { budgetMax: 10000 } },
+        { label: '১০–১৫ হাজার', action: { budgetMax: 15000 } },
+        { label: '১৫–২৫ হাজার', action: { budgetMax: 25000 } }
+      );
+    }
+    chips.push(
+      { label: 'অন্য এলাকা দেখব', action: { area: null, subArea: null } },
+      { label: 'নতুন করে খুঁজুন', action: { type: 'reset' } }
+    );
+    return chips;
+  }
+
+  return [
+    { label: 'সব এলাকা দেখান', action: { area: null, subArea: null } },
+    { label: 'নতুন করে খুঁজুন', action: { type: 'reset' } },
+  ];
+}
+
+function buildFallbackReply({ intent, state, properties, broadenedFromSubArea, totalMatched }) {
+  if (intent === 'reset') {
+    return 'চলুন নতুন করে শুরু করি! আপনার কোন লোকেশনে এবং কেমন বাসা (ফ্যামিলি, ব্যাচেলর, সাবলেট নাকি মেস সিট) লাগবে? নিচের বাটনে চাপ দিন অথবা লিখে জানান।';
+  }
+
+  if (intent === 'human_help') {
+    return 'কোনো চিন্তা নেই! আপনার সময় কম থাকলে বা নির্দিষ্ট চাহিদামতো বাসা না পেলে আমাদের ফিল্ড টিম ৭ দিনের মধ্যে আপনার লোকেশনে বাসা খুঁজে দেবে (সার্ভিস চার্জ ১,০০০ টাকা)। নিচের বাটনে চাপ দিয়ে সরাসরি রিকোয়েস্ট দিতে পারেন।';
+  }
+
+  if (intent === 'greeting' && !state.area && !state.tenantType) {
+    return 'আসসালামু আলাইকুম! আপনার কোন লোকেশনে বাসা লাগবে? ফ্যামিলি নাকি ব্যাচেলর (বা সাবলেট/মেস) এবং বাজেটসহ বিস্তারিত বলুন, আমি আপনার জন্য সেরা বাসা খুঁজে দিচ্ছি।';
+  }
+
+  if (!state.area && state.tenantType) {
+    const tLabel = TENANT_LABELS_BN[state.tenantType] || state.tenantType;
+    return `বুঝেছি, আপনার ${tLabel} বাসা প্রয়োজন। এবার কোন এলাকায় (যেমন: মিরপুর, ধানমন্ডি, মোহাম্মদপুর, উত্তরা, বাড্ডা) বাসা খুঁজছেন তা লিখুন বা নিচের অপশন থেকে বেছে নিন।`;
+  }
+
+  if (state.area && !state.tenantType && state.isMess !== true) {
+    const loc = getAreaDisplayName(state.area, state.subArea);
+    return `${loc} এলাকায় বাসা খুঁজছেন—দারুণ! আপনার কোন ধরনের বাসা লাগবে: ফ্যামিলি, ব্যাচেলর (ছেলে/মেয়ে), সাবলেট নাকি মেস সিট? জানালে এখনই ম্যাচিং বাসা দেখাচ্ছি।`;
+  }
+
+  if (properties.length > 0) {
+    const loc = getAreaDisplayName(state.area, state.subArea);
+    const tLabel = state.isMess
+      ? 'মেস/সিট'
+      : TENANT_LABELS_BN[state.tenantType] || 'বাসা';
+    const budgetText = state.budgetMax ? ` (${state.budgetMax.toLocaleString('en-US')} টাকার আশেপাশে)` : '';
+
+    if (broadenedFromSubArea) {
+      return `ঠিক ওই নির্দিষ্ট ব্লকে এই মুহূর্তে খালি বাসা পাইনি, তবে ${AREA_BANGLA_LABELS[state.area] || state.area} এলাকার কাছাকাছি ${totalMatched}টি ${tLabel} পাওয়া গেছে। নিচের কার্ডগুলোতে ক্লিক করে বিস্তারিত দেখতে পারেন:`;
+    }
+    return `${loc} এলাকায় ${tLabel}${budgetText} হিসেবে ${totalMatched}টি অপশন পেয়েছি! নিচের কার্ডগুলো দেখুন — চাইলে বাজেট বা এলাকা পরিবর্তন করে আরও খুঁজতে পারেন।`;
+  }
+
+  const loc = getAreaDisplayName(state.area, state.subArea);
+  return `এই মুহূর্তে ${loc}-এ আপনার দেওয়া শর্তে কোনো সক্রিয় বিজ্ঞাপন পাওয়া যায়নি। তবে আপনি চাইলে ফ্রি এলার্ট চালু রাখতে পারেন (নতুন বাসা এলেই নোটিফিকেশন পাবেন) অথবা আমাদের টিম দিয়ে ১,০০০ টাকায় সরাসরি বাসা খুঁজে নিতে পারেন।`;
+}
+
+class ChatService {
+  async assist({ message = '', history = [], state = {}, quickAction = null } = {}) {
+    const parsed = parseLocalCriteria(message, state, quickAction);
+    let finalState = parsed.state;
+    let aiReply = null;
+    let intent = parsed.intent;
+
+    if (parsed.usedAiNeeded && intent !== 'reset') {
+      const aiResult = await callGeminiExtractor({
+        message,
+        history,
+        currentState: finalState,
+      });
+
+      if (aiResult && typeof aiResult === 'object') {
+        if (aiResult.intent === 'reset') {
+          return this.assist({ message: '', history: [], state: {}, quickAction: { type: 'reset' } });
+        }
+
+        if (aiResult.area && typeof aiResult.area === 'string') {
+          finalState.area = aiResult.area.trim();
+        }
+        if (aiResult.subArea !== undefined) {
+          finalState.subArea = aiResult.subArea
+            ? normalizeSubAreaValue(String(aiResult.subArea))
+            : finalState.subArea;
+        }
+        if (
+          aiResult.tenantType &&
+          ['Family', 'Bachelor (Male)', 'Bachelor (Female)', 'Sublet', 'Hindu Mess'].includes(aiResult.tenantType)
+        ) {
+          finalState.tenantType = aiResult.tenantType;
+        }
+        if (typeof aiResult.isMess === 'boolean') {
+          finalState.isMess = aiResult.isMess;
+        }
+        if (aiResult.budgetMax && !isNaN(Number(aiResult.budgetMax)) && Number(aiResult.budgetMax) >= 1000) {
+          finalState.budgetMax = Math.round(Number(aiResult.budgetMax));
+        }
+        if (aiResult.bedrooms && !isNaN(Number(aiResult.bedrooms)) && Number(aiResult.bedrooms) >= 1) {
+          finalState.bedrooms = Math.round(Number(aiResult.bedrooms));
+        }
+        if (aiResult.moveDate && typeof aiResult.moveDate === 'string') {
+          finalState.moveDate = aiResult.moveDate.trim();
+        }
+        if (aiResult.intent && ['search', 'clarify', 'human_help'].includes(aiResult.intent)) {
+          intent = aiResult.intent;
+        }
+        if (aiResult.replyText && typeof aiResult.replyText === 'string') {
+          aiReply = aiResult.replyText.trim();
+        }
+      }
+    }
+
+    const shouldQuery =
+      intent !== 'reset' &&
+      Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax));
+
+    let matchResult = { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
+    if (shouldQuery) {
+      matchResult = await findMatchingProperties(finalState);
+    }
+
+    // Always prefer an accurate DB-grounded summary when results exist or 0 results found after searching
+    const replyText =
+      shouldQuery || intent === 'reset' || intent === 'human_help' || !aiReply
+        ? buildFallbackReply({
+            intent,
+            state: finalState,
+            properties: matchResult.properties,
+            broadenedFromSubArea: matchResult.broadenedFromSubArea,
+            totalMatched: matchResult.totalMatched,
+          })
+        : aiReply;
+
+    const quickReplies = buildQuickReplies(finalState, matchResult.properties.length, intent);
+
+    const hasSearchedArea = Boolean(finalState.area);
+    const showAlertCta = hasSearchedArea && (matchResult.properties.length === 0 || intent === 'human_help');
+    const showHouseHunterCta =
+      intent === 'human_help' || (hasSearchedArea && matchResult.properties.length === 0);
+
+    return {
+      replyText,
+      state: finalState,
+      properties: matchResult.properties,
+      totalMatched: matchResult.totalMatched,
+      broadenedFromSubArea: matchResult.broadenedFromSubArea,
+      quickReplies,
+      showAlertCta,
+      showHouseHunterCta,
+    };
+  }
+}
+
+module.exports = new ChatService();

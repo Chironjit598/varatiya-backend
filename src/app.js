@@ -16,6 +16,7 @@ const paymentRoutes = require('./modules/payment/payment.routes');
 const houseHunterRoutes = require('./modules/houseHunter/houseHunter.routes');
 const homeServiceRoutes = require('./modules/homeService/homeService.routes');
 const houseFinderRoutes = require('./modules/houseFinder/houseFinder.routes');
+const chatRoutes = require('./modules/chat/chat.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
 const { generalRateLimiter } = require('./middlewares/rateLimiter');
@@ -132,6 +133,7 @@ app.use('/api/house-hunter', houseHunterRoutes);
 app.use('/api/home-services', homeServiceRoutes);
 app.use('/house-finder', houseFinderRoutes);
 app.use('/api/house-finder', houseFinderRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Catch 404 and forward to error handler
 app.use(notFoundHandler);
