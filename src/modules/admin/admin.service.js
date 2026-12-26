@@ -37,6 +37,41 @@ class AdminService {
   }
 
   /**
+   * Build MongoDB date range { $gte, $lte } in Bangladesh Time (UTC+6)
+   */
+  getDateRangeBST(dateFilter = 'all', customDate = '') {
+    const startToday = this.getStartOfTodayBST();
+    const now = new Date();
+
+    if (dateFilter === 'today') {
+      return { $gte: startToday, $lte: now };
+    }
+    if (dateFilter === 'yesterday') {
+      const startYesterday = new Date(startToday.getTime() - 24 * 3600 * 1000);
+      const endYesterday = new Date(startToday.getTime() - 1);
+      return { $gte: startYesterday, $lte: endYesterday };
+    }
+    if (dateFilter === 'last7days') {
+      const start7 = new Date(startToday.getTime() - 6 * 24 * 3600 * 1000);
+      return { $gte: start7, $lte: now };
+    }
+    if (dateFilter === 'thisMonth') {
+      const nowBST = new Date(now.getTime() + 6 * 3600 * 1000);
+      const startMonth = new Date(
+        Date.UTC(nowBST.getUTCFullYear(), nowBST.getUTCMonth(), 1, 0, 0, 0) - 6 * 3600 * 1000
+      );
+      return { $gte: startMonth, $lte: now };
+    }
+    if (dateFilter === 'custom' && customDate && /^\d{4}-\d{2}-\d{2}$/.test(String(customDate).trim())) {
+      const [y, m, d] = String(customDate).trim().split('-').map(Number);
+      const startMs = Date.UTC(y, m - 1, d, 0, 0, 0) - 6 * 3600 * 1000;
+      const endMs = startMs + 24 * 3600 * 1000 - 1;
+      return { $gte: new Date(startMs), $lte: new Date(endMs) };
+    }
+    return null;
+  }
+
+  /**
    * Admin Login via Phone + Password only.
    * The shared PIN / passkey login was removed: a short shared PIN could be brute-forced.
    */
@@ -235,14 +270,30 @@ class AdminService {
   /**
    * User Management: Search & filter users
    */
-  async getAllUsers({ search, filter, page = 1, limit = 50 }) {
+  async getAllUsers({
+    search,
+    filter,
+    dateFilter = 'all',
+    customDate = '',
+    activityFilter = 'all',
+    page = 1,
+    limit = 50,
+  }) {
     const query = {};
-    const startOfToday = this.getStartOfTodayBST();
     const currentMonthYear = paymentService.getCurrentMonthYear();
 
-    if (filter === 'today') {
-      query.createdAt = { $gte: startOfToday };
-    } else if (filter === 'paid') {
+    const effectiveDateFilter = filter === 'today' ? 'today' : dateFilter;
+    const regRange = this.getDateRangeBST(effectiveDateFilter, customDate);
+    if (regRange) {
+      query.createdAt = regRange;
+    }
+
+    const activeRange = this.getDateRangeBST(activityFilter, '');
+    if (activeRange) {
+      query.lastActiveAt = activeRange;
+    }
+
+    if (filter === 'paid') {
       query.isPaid = true;
       query.paidMonth = currentMonthYear;
     } else if (filter === 'free') {
@@ -268,10 +319,10 @@ class AdminService {
     const [total, users] = await Promise.all([
       User.countDocuments(query),
       User.find(query)
-        .sort({ createdAt: -1 })
+        .sort(activityFilter !== 'all' ? { lastActiveAt: -1, createdAt: -1 } : { createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
-        .select('name phoneNumber role isPaid paidMonth paidUntil createdAt'),
+        .select('name phoneNumber role isPaid paidMonth paidUntil createdAt lastActiveAt'),
     ]);
 
     // Enrich users with viewed property count & CRM correlation
@@ -1214,12 +1265,25 @@ class AdminService {
   /**
    * Demand Insights: Unfulfilled / Missed Searches (Chatbot + App Search/Filter)
    */
-  async getDemandInsights({ source = 'all', onlyUnmatched = 'true', onlyIdentified = 'false', area = '', page = 1, limit = 25 } = {}) {
+  async getDemandInsights({
+    source = 'all',
+    onlyUnmatched = 'true',
+    onlyIdentified = 'false',
+    dateFilter = 'all',
+    customDate = '',
+    area = '',
+    page = 1,
+    limit = 25,
+  } = {}) {
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(60, Math.max(1, parseInt(limit, 10) || 25));
     const skip = (safePage - 1) * safeLimit;
 
     const filter = {};
+    const dateRange = this.getDateRangeBST(dateFilter, customDate);
+    if (dateRange) {
+      filter.createdAt = dateRange;
+    }
     if (source === 'chatbot' || source === 'app_search') {
       filter.source = source;
     }
@@ -1379,12 +1443,26 @@ class AdminService {
    * Recent User Property Views ("কোন ইউজার কোন বাসা দেখেছে")
    * Resolves real users via userId, deviceId, GuestDeviceTracking, and FCM token; deduplicates viewed houses.
    */
-  async getRecentUserViews({ page = 1, limit = 25, area = '', phone = '', onlyIdentified = 'true' } = {}) {
+  async getRecentUserViews({
+    page = 1,
+    limit = 25,
+    area = '',
+    phone = '',
+    onlyIdentified = 'true',
+    dateFilter = 'all',
+    customDate = '',
+  } = {}) {
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 25));
     const skip = (safePage - 1) * safeLimit;
 
     const filter = { 'viewedProperties.0': { $exists: true } };
+    const dateRange = this.getDateRangeBST(dateFilter, customDate);
+    if (dateRange) {
+      filter.$and = (filter.$and || []).concat([
+        { $or: [{ lastActiveAt: dateRange }, { 'viewedProperties.viewedAt': dateRange }] },
+      ]);
+    }
     if (area && String(area).trim()) {
       const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$and = (filter.$and || []).concat([
@@ -1432,7 +1510,7 @@ class AdminService {
         .sort({ lastActiveAt: -1 })
         .skip(skip)
         .limit(safeLimit)
-        .populate('userId', 'name phoneNumber isPaid role')
+        .populate('userId', 'name phoneNumber isPaid role createdAt lastActiveAt')
         .lean(),
     ]);
 
@@ -1525,6 +1603,7 @@ class AdminService {
         userName: u?.name || (phoneNum ? 'গ্রাহক' : 'অশনাক্তকৃত ডিভাইস'),
         userPhone: phoneNum,
         isPaid: Boolean(u?.isPaid),
+        userCreatedAt: u?.createdAt || null,
         totalViews: rawViews.length,
         uniquePropertyCount: uniqueMap.size,
         summary: doc.summary || {},

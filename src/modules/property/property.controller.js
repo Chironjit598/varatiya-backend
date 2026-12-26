@@ -1,6 +1,7 @@
 const propertyService = require('./property.service');
 const notificationService = require('../notification/notification.service');
 const chatService = require('../chat/chat.service');
+const User = require('../auth/user.model');
 const ApiResponse = require('../../utils/apiResponse');
 
 class PropertyController {
@@ -33,6 +34,17 @@ class PropertyController {
   async getAllProperties(req, res, next) {
     try {
       const result = await propertyService.getAllProperties(req.query);
+
+      if (req.user && req.user._id) {
+        const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
+        User.updateOne(
+          {
+            _id: req.user._id,
+            $or: [{ lastActiveAt: { $lt: fiveMinsAgo } }, { lastActiveAt: null }, { lastActiveAt: { $exists: false } }],
+          },
+          { $set: { lastActiveAt: new Date() } }
+        ).catch(() => {});
+      }
 
       const pageNum = parseInt(req.query?.page, 10) || 1;
       const q = req.query || {};

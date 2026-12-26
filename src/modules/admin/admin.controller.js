@@ -59,8 +59,16 @@ class AdminController {
    */
   async getUsers(req, res, next) {
     try {
-      const { search, filter, page, limit } = req.query;
-      const result = await adminService.getAllUsers({ search, filter, page, limit });
+      const { search, filter, dateFilter, customDate, activityFilter, page, limit } = req.query;
+      const result = await adminService.getAllUsers({
+        search,
+        filter,
+        dateFilter,
+        customDate,
+        activityFilter,
+        page,
+        limit,
+      });
       return ApiResponse.success(res, {
         statusCode: 200,
         message: 'Users loaded successfully',
