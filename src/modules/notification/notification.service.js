@@ -2,6 +2,8 @@ const Notification = require('./notification.model');
 const UserInterest = require('./userInterest.model');
 const Property = require('../property/property.model');
 const User = require('../auth/user.model');
+const SearchDemandLog = require('../chat/searchDemandLog.model');
+const ChatSession = require('../chat/chatSession.model');
 const { sendFcmPushNotification } = require('../../config/firebase');
 const {
   sendNotificationToUser,
@@ -114,6 +116,114 @@ class NotificationService {
     return { markedCount: result.modifiedCount || 0 };
   }
 
+  _computeSummary(views = [], fallbackProp = {}) {
+    const typeCount = {};
+    const areaCount = {};
+    const subAreaCount = {};
+    let totalBudget = 0;
+    let budgetItems = 0;
+    let minBudget = Infinity;
+    let maxBudget = 0;
+
+    for (const v of views) {
+      const t = v.tenantType || 'Family';
+      typeCount[t] = (typeCount[t] || 0) + 1;
+      if (v.area) areaCount[v.area] = (areaCount[v.area] || 0) + 1;
+      if (v.subArea) subAreaCount[v.subArea] = (subAreaCount[v.subArea] || 0) + 1;
+      if (v.rentPrice > 0) {
+        totalBudget += v.rentPrice;
+        budgetItems++;
+        if (v.rentPrice < minBudget) minBudget = v.rentPrice;
+        if (v.rentPrice > maxBudget) maxBudget = v.rentPrice;
+      }
+    }
+
+    const pickTop = (counts, fallback = '') => {
+      let best = fallback;
+      let bestFreq = 0;
+      for (const [k, freq] of Object.entries(counts)) {
+        if (freq > bestFreq) {
+          bestFreq = freq;
+          best = k;
+        }
+      }
+      return best;
+    };
+
+    return {
+      primaryTenantType: pickTop(typeCount, fallbackProp.tenantType || 'Family'),
+      primaryArea: pickTop(areaCount, fallbackProp.area || ''),
+      primarySubArea: pickTop(subAreaCount, fallbackProp.subArea || ''),
+      avgBudget: budgetItems > 0 ? Math.round(totalBudget / budgetItems) : 0,
+      minBudget: minBudget === Infinity ? 0 : minBudget,
+      maxBudget,
+      totalViews: views.length,
+    };
+  }
+
+  /**
+   * Merge any anonymous/device-only UserInterest & SearchDemandLog records into authenticated userId
+   */
+  async mergeDeviceHistoryToUser({ userId, deviceId, fcmToken = null } = {}) {
+    if (!userId || !deviceId) return;
+    try {
+      const orphan = await UserInterest.findOne({
+        deviceId,
+        $or: [{ userId: null }, { userId: { $exists: false } }],
+      });
+
+      if (orphan) {
+        const userInterest = await UserInterest.findOne({ userId });
+        if (userInterest) {
+          const seen = new Set(
+            userInterest.viewedProperties.map(
+              (v) => `${v.propertyId}_${new Date(v.viewedAt).getTime()}`
+            )
+          );
+          for (const v of orphan.viewedProperties || []) {
+            const key = `${v.propertyId}_${new Date(v.viewedAt).getTime()}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              userInterest.viewedProperties.push(v);
+            }
+          }
+          userInterest.viewedProperties.sort(
+            (a, b) => new Date(a.viewedAt) - new Date(b.viewedAt)
+          );
+          if (userInterest.viewedProperties.length > 50) {
+            userInterest.viewedProperties = userInterest.viewedProperties.slice(-50);
+          }
+          userInterest.deviceId = userInterest.deviceId || deviceId;
+          if (fcmToken) userInterest.fcmToken = fcmToken;
+          userInterest.summary = this._computeSummary(userInterest.viewedProperties);
+          userInterest.lastActiveAt = new Date();
+          await userInterest.save();
+          await UserInterest.deleteOne({ _id: orphan._id });
+        } else {
+          orphan.userId = userId;
+          if (fcmToken) orphan.fcmToken = fcmToken;
+          await orphan.save();
+        }
+      }
+
+      const u = await User.findById(userId).select('name phoneNumber').lean();
+      if (u) {
+        await Promise.all([
+          SearchDemandLog.updateMany(
+            { deviceId, $or: [{ userId: null }, { userId: { $exists: false } }] },
+            { $set: { userId, userName: u.name || '', userPhone: u.phoneNumber || '' } }
+          ),
+          ChatSession.updateMany(
+            { sessionId: deviceId, $or: [{ userId: null }, { userId: { $exists: false } }] },
+            { $set: { userId, userName: u.name || '', userPhone: u.phoneNumber || '' } }
+          ),
+        ]);
+      }
+    } catch (err) {
+      console.warn('[MergeDeviceHistory Error]:', err.message);
+    }
+  }
+
   /**
    * Save user's FCM device push token
    */
@@ -128,6 +238,9 @@ class NotificationService {
 
     if (userId) {
       await User.findByIdAndUpdate(userId, { fcmToken: cleanToken, lastActiveAt: new Date() });
+      if (deviceId) {
+        await this.mergeDeviceHistoryToUser({ userId, deviceId, fcmToken: cleanToken });
+      }
       await UserInterest.findOneAndUpdate(
         { userId },
         { fcmToken: cleanToken, ...(deviceId ? { deviceId } : {}) },
@@ -153,10 +266,19 @@ class NotificationService {
     const property = await Property.findById(propertyId).lean();
     if (!property) return null;
 
+    if (userId && deviceId) {
+      await this.mergeDeviceHistoryToUser({ userId, deviceId });
+    }
+
     const query = userId ? { userId } : { deviceId };
     if (!userId && !deviceId) return null;
 
     let interest = await UserInterest.findOne(query);
+    if (!interest && !userId && deviceId) {
+      // Check if this deviceId is already linked to a user
+      const linked = await UserInterest.findOne({ deviceId }).lean();
+      if (linked) interest = await UserInterest.findById(linked._id);
+    }
     if (!interest) {
       interest = new UserInterest({
         ...(userId ? { userId } : {}),
@@ -164,6 +286,8 @@ class NotificationService {
         viewedProperties: [],
         summary: {},
       });
+    } else if (deviceId && !interest.deviceId) {
+      interest.deviceId = deviceId;
     }
 
     // Check if viewed very recently (within 30 seconds) to avoid rapid spam clicks
@@ -190,58 +314,7 @@ class NotificationService {
       }
     }
 
-    // Recalculate summary interest profile
-    const typeCount = {};
-    const areaCount = {};
-    let totalBudget = 0;
-    let minBudget = Infinity;
-    let maxBudget = 0;
-    const views = interest.viewedProperties;
-
-    for (const v of views) {
-      const t = v.tenantType || 'Family';
-      typeCount[t] = (typeCount[t] || 0) + 1;
-
-      if (v.area) {
-        areaCount[v.area] = (areaCount[v.area] || 0) + 1;
-      }
-
-      if (v.rentPrice > 0) {
-        totalBudget += v.rentPrice;
-        if (v.rentPrice < minBudget) minBudget = v.rentPrice;
-        if (v.rentPrice > maxBudget) maxBudget = v.rentPrice;
-      }
-    }
-
-    // Determine primary tenant type
-    let topType = '';
-    let maxTypeFreq = 0;
-    for (const [t, freq] of Object.entries(typeCount)) {
-      if (freq > maxTypeFreq) {
-        maxTypeFreq = freq;
-        topType = t;
-      }
-    }
-
-    // Determine primary area
-    let topArea = '';
-    let maxAreaFreq = 0;
-    for (const [a, freq] of Object.entries(areaCount)) {
-      if (freq > maxAreaFreq) {
-        maxAreaFreq = freq;
-        topArea = a;
-      }
-    }
-
-    interest.summary = {
-      primaryTenantType: topType || property.tenantType || 'Family',
-      primaryArea: topArea || property.area || '',
-      primarySubArea: property.subArea || '',
-      avgBudget: views.length > 0 ? Math.round(totalBudget / views.length) : 0,
-      minBudget: minBudget === Infinity ? 0 : minBudget,
-      maxBudget: maxBudget,
-      totalViews: views.length,
-    };
+    interest.summary = this._computeSummary(interest.viewedProperties, property);
 
     interest.lastActiveAt = new Date();
     await interest.save();

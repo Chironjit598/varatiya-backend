@@ -1214,7 +1214,7 @@ class AdminService {
   /**
    * Demand Insights: Unfulfilled / Missed Searches (Chatbot + App Search/Filter)
    */
-  async getDemandInsights({ source = 'all', onlyUnmatched = 'true', area = '', page = 1, limit = 25 } = {}) {
+  async getDemandInsights({ source = 'all', onlyUnmatched = 'true', onlyIdentified = 'false', area = '', page = 1, limit = 25 } = {}) {
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(60, Math.max(1, parseInt(limit, 10) || 25));
     const skip = (safePage - 1) * safeLimit;
@@ -1226,9 +1226,16 @@ class AdminService {
     if (onlyUnmatched === 'true' || onlyUnmatched === true) {
       filter.isUnmatched = true;
     }
+    if (onlyIdentified === 'true' || onlyIdentified === true) {
+      filter.$and = (filter.$and || []).concat([
+        { $or: [{ userId: { $ne: null } }, { userPhone: { $nin: ['', null] } }] },
+      ]);
+    }
     if (area && String(area).trim()) {
       const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ area: rx }, { subArea: rx }, { queryText: rx }];
+      filter.$and = (filter.$and || []).concat([
+        { $or: [{ area: rx }, { subArea: rx }, { queryText: rx }] },
+      ]);
     }
 
     const startOfToday = this.getStartOfTodayBST();
@@ -1257,8 +1264,9 @@ class AdminService {
 
     const userIds = rawItems.map((i) => i.userId).filter(Boolean);
     const deviceIds = Array.from(new Set(rawItems.map((i) => i.deviceId).filter(Boolean)));
+    const sessionIds = Array.from(new Set(rawItems.map((i) => i.sessionId).filter(Boolean)));
 
-    const [users, interestsByUser, interestsByDevice, guestTrackings] = await Promise.all([
+    const [users, interestsByUser, interestsByDevice, guestTrackings, chatSessions] = await Promise.all([
       userIds.length > 0
         ? User.find({ _id: { $in: userIds } }).select('name phoneNumber isPaid role').lean()
         : [],
@@ -1268,18 +1276,34 @@ class AdminService {
       deviceIds.length > 0
         ? UserInterest.find({ deviceId: { $in: deviceIds } })
             .populate('userId', 'name phoneNumber isPaid role')
-            .select('userId deviceId summary viewedProperties')
+            .select('userId deviceId fcmToken summary viewedProperties')
             .lean()
         : [],
       deviceIds.length > 0
         ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds } })
+            .populate('userId', 'name phoneNumber isPaid role')
             .select('deviceId userId phoneNumber')
+            .lean()
+        : [],
+      sessionIds.length > 0
+        ? ChatSession.find({ sessionId: { $in: sessionIds } })
+            .populate('userId', 'name phoneNumber isPaid role')
+            .select('sessionId userId userName userPhone')
             .lean()
         : [],
     ]);
 
+    const fcmTokens = Array.from(new Set(interestsByDevice.map((i) => i.fcmToken).filter(Boolean)));
+    const usersByFcm = fcmTokens.length > 0
+      ? await User.find({ fcmToken: { $in: fcmTokens } }).select('name phoneNumber isPaid role fcmToken').lean()
+      : [];
+
     const userMap = new Map();
     users.forEach((u) => userMap.set(u._id.toString(), u));
+    const userByFcmMap = new Map();
+    usersByFcm.forEach((u) => {
+      if (u.fcmToken) userByFcmMap.set(u.fcmToken, u);
+    });
 
     const interestByUserMap = new Map();
     interestsByUser.forEach((i) => {
@@ -1296,17 +1320,32 @@ class AdminService {
       if (g.deviceId && (g.phoneNumber || g.userId)) guestByDeviceMap.set(g.deviceId, g);
     });
 
+    const chatBySidMap = new Map();
+    chatSessions.forEach((c) => {
+      if (c.sessionId) chatBySidMap.set(c.sessionId, c);
+    });
+
     const items = rawItems.map((item) => {
       let u = item.userId ? userMap.get(item.userId.toString()) : null;
       const devInt = item.deviceId ? interestByDeviceMap.get(item.deviceId) : null;
       if (!u && devInt?.userId && typeof devInt.userId === 'object') {
         u = devInt.userId;
       }
+      if (!u && devInt?.fcmToken) {
+        u = userByFcmMap.get(devInt.fcmToken) || null;
+      }
       const gTrack = item.deviceId ? guestByDeviceMap.get(item.deviceId) : null;
-      const intDoc = (u?._id ? interestByUserMap.get(u._id.toString()) : null) || devInt;
+      if (!u && gTrack?.userId && typeof gTrack.userId === 'object') {
+        u = gTrack.userId;
+      }
+      const cSess = item.sessionId ? chatBySidMap.get(item.sessionId) : null;
+      if (!u && cSess?.userId && typeof cSess.userId === 'object') {
+        u = cSess.userId;
+      }
 
-      const resolvedPhone = u?.phoneNumber || item.userPhone || gTrack?.phoneNumber || '';
-      const resolvedName = u?.name || item.userName || (resolvedPhone ? 'গেস্ট গ্রাহক' : 'অজানা গেস্ট');
+      const intDoc = (u?._id ? interestByUserMap.get(u._id.toString()) : null) || devInt;
+      const resolvedPhone = u?.phoneNumber || item.userPhone || gTrack?.phoneNumber || cSess?.userPhone || '';
+      const resolvedName = u?.name || item.userName || cSess?.userName || (resolvedPhone ? 'গ্রাহক' : 'অশনাক্তকৃত (পুরোনো অ্যাপ)');
 
       return {
         ...item,
@@ -1338,8 +1377,9 @@ class AdminService {
 
   /**
    * Recent User Property Views ("কোন ইউজার কোন বাসা দেখেছে")
+   * Resolves real users via userId, deviceId, GuestDeviceTracking, and FCM token; deduplicates viewed houses.
    */
-  async getRecentUserViews({ page = 1, limit = 25, area = '', phone = '' } = {}) {
+  async getRecentUserViews({ page = 1, limit = 25, area = '', phone = '', onlyIdentified = 'true' } = {}) {
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 25));
     const skip = (safePage - 1) * safeLimit;
@@ -1347,7 +1387,9 @@ class AdminService {
     const filter = { 'viewedProperties.0': { $exists: true } };
     if (area && String(area).trim()) {
       const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ 'summary.primaryArea': rx }, { 'viewedProperties.area': rx }];
+      filter.$and = (filter.$and || []).concat([
+        { $or: [{ 'summary.primaryArea': rx }, { 'viewedProperties.area': rx }] },
+      ]);
     }
 
     if (phone && String(phone).trim()) {
@@ -1358,6 +1400,30 @@ class AdminService {
         .select('_id')
         .lean();
       filter.userId = { $in: matchedUsers.map((u) => u._id) };
+    }
+
+    if (onlyIdentified === 'true' || onlyIdentified === true) {
+      // Include docs with userId OR matching fcmToken/deviceId so FCM backfill can resolve them too
+      const knownUsersWithFcm = await User.find({ fcmToken: { $nin: ['', null] } })
+        .select('fcmToken')
+        .lean();
+      const knownFcms = knownUsersWithFcm.map((u) => u.fcmToken).filter(Boolean);
+      const guestLinkedDevices = await GuestDeviceTracking.find({
+        $or: [{ userId: { $ne: null } }, { phoneNumber: { $nin: ['', null] } }],
+      })
+        .select('deviceId')
+        .lean();
+      const knownDevs = guestLinkedDevices.map((g) => g.deviceId).filter(Boolean);
+
+      filter.$and = (filter.$and || []).concat([
+        {
+          $or: [
+            { userId: { $ne: null } },
+            ...(knownFcms.length > 0 ? [{ fcmToken: { $in: knownFcms } }] : []),
+            ...(knownDevs.length > 0 ? [{ deviceId: { $in: knownDevs } }] : []),
+          ],
+        },
+      ]);
     }
 
     const [total, rawInterests] = await Promise.all([
@@ -1372,23 +1438,30 @@ class AdminService {
 
     const propIds = [];
     const deviceIds = [];
+    const fcmTokens = [];
     rawInterests.forEach((doc) => {
       if (doc.deviceId) deviceIds.push(doc.deviceId);
-      const recentSlice = (doc.viewedProperties || []).slice(-6);
-      recentSlice.forEach((v) => {
+      if (doc.fcmToken) fcmTokens.push(doc.fcmToken);
+      (doc.viewedProperties || []).slice(-15).forEach((v) => {
         if (v.propertyId) propIds.push(v.propertyId);
       });
     });
 
-    const [props, guestTrackings] = await Promise.all([
+    const [props, guestTrackings, usersByFcm] = await Promise.all([
       propIds.length > 0
         ? Property.find({ _id: { $in: propIds } })
             .select('propertyCode title area subArea rentPrice displayPrice tenantType isMess isActive')
             .lean()
         : [],
       deviceIds.length > 0
-        ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds }, phoneNumber: { $nin: ['', null] } })
-            .select('deviceId phoneNumber')
+        ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds }, $or: [{ phoneNumber: { $nin: ['', null] } }, { userId: { $ne: null } }] })
+            .populate('userId', 'name phoneNumber isPaid role')
+            .select('deviceId userId phoneNumber')
+            .lean()
+        : [],
+      fcmTokens.length > 0
+        ? User.find({ fcmToken: { $in: fcmTokens } })
+            .select('name phoneNumber isPaid role fcmToken')
             .lean()
         : [],
     ]);
@@ -1396,21 +1469,39 @@ class AdminService {
     const propMap = new Map();
     props.forEach((p) => propMap.set(p._id.toString(), p));
 
-    const guestPhoneMap = new Map();
+    const guestMap = new Map();
     guestTrackings.forEach((g) => {
-      if (g.deviceId && g.phoneNumber) guestPhoneMap.set(g.deviceId, g.phoneNumber);
+      if (g.deviceId) guestMap.set(g.deviceId, g);
+    });
+
+    const fcmUserMap = new Map();
+    usersByFcm.forEach((u) => {
+      if (u.fcmToken) fcmUserMap.set(u.fcmToken, u);
     });
 
     const items = rawInterests.map((doc) => {
-      const u = doc.userId && typeof doc.userId === 'object' ? doc.userId : null;
-      const phoneNum = u?.phoneNumber || (doc.deviceId ? guestPhoneMap.get(doc.deviceId) : '') || '';
-      const recentViews = (doc.viewedProperties || [])
-        .slice(-5)
-        .reverse()
-        .map((v) => {
-          const p = v.propertyId ? propMap.get(v.propertyId.toString()) : null;
-          return {
-            propertyId: v.propertyId?.toString() || '',
+      let u = doc.userId && typeof doc.userId === 'object' ? doc.userId : null;
+      const gTrack = doc.deviceId ? guestMap.get(doc.deviceId) : null;
+      if (!u && gTrack?.userId && typeof gTrack.userId === 'object') {
+        u = gTrack.userId;
+      }
+      if (!u && doc.fcmToken) {
+        u = fcmUserMap.get(doc.fcmToken) || null;
+      }
+
+      const phoneNum = u?.phoneNumber || gTrack?.phoneNumber || '';
+
+      // Deduplicate viewed properties by propertyId keeping most recent timestamp + count
+      const uniqueMap = new Map();
+      const rawViews = doc.viewedProperties || [];
+      for (let i = rawViews.length - 1; i >= 0; i--) {
+        const v = rawViews[i];
+        const pid = v.propertyId?.toString();
+        if (!pid) continue;
+        if (!uniqueMap.has(pid)) {
+          const p = propMap.get(pid);
+          uniqueMap.set(pid, {
+            propertyId: pid,
             propertyCode: p?.propertyCode || 'N/A',
             title: p?.title || `${v.area || ''} ${v.tenantType || ''}`.trim(),
             area: p?.area || v.area || '',
@@ -1419,16 +1510,23 @@ class AdminService {
             displayPrice: p?.displayPrice || '',
             isActive: p ? p.isActive !== false : true,
             viewedAt: v.viewedAt,
-          };
-        });
+            viewCount: 1,
+          });
+        } else {
+          uniqueMap.get(pid).viewCount += 1;
+        }
+      }
+
+      const recentViews = Array.from(uniqueMap.values()).slice(0, 6);
 
       return {
         userId: u?._id?.toString() || '',
         deviceId: doc.deviceId || '',
-        userName: u?.name || (phoneNum ? 'গেস্ট গ্রাহক' : 'গেস্ট ডিভাইস'),
+        userName: u?.name || (phoneNum ? 'গ্রাহক' : 'অশনাক্তকৃত ডিভাইস'),
         userPhone: phoneNum,
         isPaid: Boolean(u?.isPaid),
-        totalViews: (doc.viewedProperties || []).length,
+        totalViews: rawViews.length,
+        uniquePropertyCount: uniqueMap.size,
         summary: doc.summary || {},
         lastActiveAt: doc.lastActiveAt,
         recentViews,

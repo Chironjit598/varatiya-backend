@@ -1100,7 +1100,7 @@
 
           <!-- SUB-TAB 1: MISSED SEARCHES & CHAT DEMAND -->
           <div id="dlPanel-missed" class="p-4 space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
               <select id="dlSourceFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
                 <option value="all">উৎস: সব (চ্যাটবট + সার্চ)</option>
                 <option value="chatbot">শুধু চ্যাটবট</option>
@@ -1109,6 +1109,10 @@
               <select id="dlMatchedFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
                 <option value="true">শুধু বাসা পায়নি (0 রেজাল্ট)</option>
                 <option value="false">সব সার্চ ও চ্যাট দেখান</option>
+              </select>
+              <select id="dlIdentifiedFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="false">ইউজার: সবাই</option>
+                <option value="true">শুধু নম্বরসহ লগইন ইউজার</option>
               </select>
               <input type="text" id="dlAreaInput" placeholder="এলাকা বা কিওয়ার্ড লিখুন..." onkeydown="if(event.key==='Enter') fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
               <button onclick="fetchDemandInsights(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
@@ -1136,9 +1140,13 @@
 
           <!-- SUB-TAB 2: RECENT USER PROPERTY VIEWS -->
           <div id="dlPanel-views" class="p-4 space-y-4 hidden">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
               <input type="text" id="dlViewsPhoneInput" placeholder="ইউজারের নাম বা ফোন নম্বর..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
               <input type="text" id="dlViewsAreaInput" placeholder="পছন্দের এলাকা (যেমন: Mirpur)..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+              <select id="dlViewsIdentifiedFilter" onchange="fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="true">শুধু নম্বরসহ লগইন ইউজার</option>
+                <option value="false">সব ডিভাইস (পুরোনো সহ)</option>
+              </select>
               <button onclick="fetchRecentUserViews(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
             </div>
             <div id="dlRecentViewsList" class="space-y-3">
@@ -7295,12 +7303,13 @@
     async function fetchDemandInsights(page = 1) {
       const source = document.getElementById('dlSourceFilter')?.value || 'all';
       const onlyUnmatched = document.getElementById('dlMatchedFilter')?.value || 'true';
+      const onlyIdentified = document.getElementById('dlIdentifiedFilter')?.value || 'false';
       const area = (document.getElementById('dlAreaInput')?.value || '').trim();
       const tbody = document.getElementById('dlMissedTableBody');
       if (!tbody) return;
 
       try {
-        const params = new URLSearchParams({ source, onlyUnmatched, page, limit: 25 });
+        const params = new URLSearchParams({ source, onlyUnmatched, onlyIdentified, page, limit: 25 });
         if (area) params.set('area', area);
         const res = await apiCall(`/demand-insights?${params.toString()}`);
 
@@ -7410,11 +7419,12 @@
     async function fetchRecentUserViews(page = 1) {
       const phone = (document.getElementById('dlViewsPhoneInput')?.value || '').trim();
       const area = (document.getElementById('dlViewsAreaInput')?.value || '').trim();
+      const onlyIdentified = document.getElementById('dlViewsIdentifiedFilter')?.value || 'true';
       const container = document.getElementById('dlRecentViewsList');
       if (!container) return;
 
       try {
-        const params = new URLSearchParams({ page, limit: 20 });
+        const params = new URLSearchParams({ page, limit: 20, onlyIdentified });
         if (phone) params.set('phone', phone);
         if (area) params.set('area', area);
         const res = await apiCall(`/recent-views?${params.toString()}`);

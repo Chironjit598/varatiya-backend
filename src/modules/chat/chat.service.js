@@ -723,6 +723,13 @@ class ChatService {
       const cleanDid = String(deviceId || '').trim().slice(0, 120);
       const resolvedUserId = user && user._id ? user._id : null;
 
+      if (resolvedUserId && cleanDid) {
+        SearchDemandLog.updateMany(
+          { deviceId: cleanDid, $or: [{ userId: null }, { userId: { $exists: false } }] },
+          { $set: { userId: resolvedUserId, userName: user.name || '', userPhone: user.phoneNumber || '' } }
+        ).catch(() => {});
+      }
+
       // Avoid logging duplicate retries of the exact same search within 2 minutes
       const dedupeWindow = new Date(Date.now() - 2 * 60 * 1000);
       const actorOr = [];

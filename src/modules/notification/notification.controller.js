@@ -60,7 +60,8 @@ class NotificationController {
   async saveFcmToken(req, res, next) {
     try {
       const userId = req.user ? req.user._id : null;
-      const { fcmToken, deviceId } = req.body;
+      const fcmToken = req.body?.fcmToken;
+      const deviceId = req.body?.deviceId || req.headers['x-device-id'] || null;
       const result = await notificationService.saveFcmToken(userId, fcmToken, deviceId);
       return ApiResponse.success(res, {
         statusCode: 200,
@@ -79,7 +80,8 @@ class NotificationController {
   async trackView(req, res, next) {
     try {
       const userId = req.user ? req.user._id : null;
-      const { propertyId, deviceId } = req.body;
+      const propertyId = req.body?.propertyId;
+      const deviceId = req.body?.deviceId || req.headers['x-device-id'] || null;
 
       if (!propertyId) {
         return ApiResponse.error(res, {
