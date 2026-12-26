@@ -282,7 +282,7 @@ class AdminService {
     const query = {};
     const currentMonthYear = paymentService.getCurrentMonthYear();
 
-    const effectiveDateFilter = filter === 'today' ? 'today' : dateFilter;
+    const effectiveDateFilter = (filter === 'today' || filter === 'yesterday') ? filter : dateFilter;
     const regRange = this.getDateRangeBST(effectiveDateFilter, customDate);
     if (regRange) {
       query.createdAt = regRange;
@@ -1269,6 +1269,7 @@ class AdminService {
     source = 'all',
     onlyUnmatched = 'true',
     onlyIdentified = 'false',
+    accountFilter = 'all',
     dateFilter = 'all',
     customDate = '',
     area = '',
@@ -1283,6 +1284,22 @@ class AdminService {
     const dateRange = this.getDateRangeBST(dateFilter, customDate);
     if (dateRange) {
       filter.createdAt = dateRange;
+    }
+    if (accountFilter && accountFilter !== 'all') {
+      const accRange = this.getDateRangeBST(accountFilter, '');
+      if (accRange) {
+        const accUsers = await User.find({ createdAt: accRange }).select('_id phoneNumber').lean();
+        const accIds = accUsers.map((u) => u._id);
+        const accPhones = accUsers.map((u) => u.phoneNumber).filter(Boolean);
+        filter.$and = (filter.$and || []).concat([
+          {
+            $or: [
+              { userId: { $in: accIds } },
+              ...(accPhones.length > 0 ? [{ userPhone: { $in: accPhones } }] : []),
+            ],
+          },
+        ]);
+      }
     }
     if (source === 'chatbot' || source === 'app_search') {
       filter.source = source;
@@ -1332,26 +1349,26 @@ class AdminService {
 
     const [users, interestsByUser, interestsByDevice, guestTrackings, chatSessions] = await Promise.all([
       userIds.length > 0
-        ? User.find({ _id: { $in: userIds } }).select('name phoneNumber isPaid role').lean()
+        ? User.find({ _id: { $in: userIds } }).select('name phoneNumber isPaid role createdAt').lean()
         : [],
       userIds.length > 0
         ? UserInterest.find({ userId: { $in: userIds } }).select('userId deviceId summary viewedProperties').lean()
         : [],
       deviceIds.length > 0
         ? UserInterest.find({ deviceId: { $in: deviceIds } })
-            .populate('userId', 'name phoneNumber isPaid role')
+            .populate('userId', 'name phoneNumber isPaid role createdAt')
             .select('userId deviceId fcmToken summary viewedProperties')
             .lean()
         : [],
       deviceIds.length > 0
         ? GuestDeviceTracking.find({ deviceId: { $in: deviceIds } })
-            .populate('userId', 'name phoneNumber isPaid role')
+            .populate('userId', 'name phoneNumber isPaid role createdAt')
             .select('deviceId userId phoneNumber')
             .lean()
         : [],
       sessionIds.length > 0
         ? ChatSession.find({ sessionId: { $in: sessionIds } })
-            .populate('userId', 'name phoneNumber isPaid role')
+            .populate('userId', 'name phoneNumber isPaid role createdAt')
             .select('sessionId userId userName userPhone')
             .lean()
         : [],
@@ -1359,7 +1376,7 @@ class AdminService {
 
     const fcmTokens = Array.from(new Set(interestsByDevice.map((i) => i.fcmToken).filter(Boolean)));
     const usersByFcm = fcmTokens.length > 0
-      ? await User.find({ fcmToken: { $in: fcmTokens } }).select('name phoneNumber isPaid role fcmToken').lean()
+      ? await User.find({ fcmToken: { $in: fcmTokens } }).select('name phoneNumber isPaid role createdAt fcmToken').lean()
       : [];
 
     const userMap = new Map();
@@ -1417,6 +1434,7 @@ class AdminService {
         resolvedName,
         resolvedPhone,
         isPaid: Boolean(u?.isPaid),
+        userCreatedAt: u?.createdAt || null,
         viewedCount: intDoc?.viewedProperties?.length || 0,
       };
     });
@@ -1449,6 +1467,7 @@ class AdminService {
     area = '',
     phone = '',
     onlyIdentified = 'true',
+    accountFilter = 'all',
     dateFilter = 'all',
     customDate = '',
   } = {}) {
@@ -1462,6 +1481,22 @@ class AdminService {
       filter.$and = (filter.$and || []).concat([
         { $or: [{ lastActiveAt: dateRange }, { 'viewedProperties.viewedAt': dateRange }] },
       ]);
+    }
+    if (accountFilter && accountFilter !== 'all') {
+      const accRange = this.getDateRangeBST(accountFilter, '');
+      if (accRange) {
+        const accUsers = await User.find({ createdAt: accRange }).select('_id fcmToken').lean();
+        const accIds = accUsers.map((u) => u._id);
+        const accFcms = accUsers.map((u) => u.fcmToken).filter(Boolean);
+        filter.$and = (filter.$and || []).concat([
+          {
+            $or: [
+              { userId: { $in: accIds } },
+              ...(accFcms.length > 0 ? [{ fcmToken: { $in: accFcms } }] : []),
+            ],
+          },
+        ]);
+      }
     }
     if (area && String(area).trim()) {
       const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');

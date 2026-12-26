@@ -439,9 +439,10 @@
             </div>
             
             <!-- User Filters -->
-            <div class="flex items-center gap-1.5 text-xs font-bold rounded-xl bg-slate-100 p-1">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold rounded-xl bg-slate-100 p-1">
               <button onclick="filterUsers('all')" id="btnUserFilter-all" class="px-3 py-1.5 rounded-lg bg-white text-emerald-700 shadow-sm transition-all">সব ইউজার</button>
-              <button onclick="filterUsers('today')" id="btnUserFilter-today" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">আজকের নতুন</button>
+              <button onclick="filterUsers('today')" id="btnUserFilter-today" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">আজকে করেছে</button>
+              <button onclick="filterUsers('yesterday')" id="btnUserFilter-yesterday" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">গতকাল করেছে</button>
               <button onclick="filterUsers('paid')" id="btnUserFilter-paid" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">পেইড ইউজার</button>
               <button onclick="filterUsers('free')" id="btnUserFilter-free" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">ফ্রি ইউজার</button>
             </div>
@@ -1121,16 +1122,24 @@
 
           <!-- SUB-TAB 1: MISSED SEARCHES & CHAT DEMAND -->
           <div id="dlPanel-missed" class="p-4 space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <select id="dlDateFilter" onchange="onDemandDateFilterChange()" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
-                <option value="all">তারিখ: সব দিন</option>
-                <option value="today">আজকে সার্চ করেছে</option>
-                <option value="yesterday">গতকাল সার্চ করেছে</option>
-                <option value="last7days">শেষ ৭ দিন</option>
-                <option value="thisMonth">এই মাস</option>
-                <option value="custom">নির্দিষ্ট তারিখ</option>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div class="flex gap-1.5">
+                <select id="dlDateFilter" onchange="onDemandDateFilterChange()" class="flex-1 min-w-0 text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                  <option value="all">সার্চের তারিখ: সব দিন</option>
+                  <option value="today">আজকে সার্চ করেছে</option>
+                  <option value="yesterday">গতকাল সার্চ করেছে</option>
+                  <option value="last7days">শেষ ৭ দিন</option>
+                  <option value="thisMonth">এই মাস</option>
+                  <option value="custom">নির্দিষ্ট তারিখ</option>
+                </select>
+                <input type="date" id="dlCustomDateInput" onchange="fetchDemandInsights(1)" class="hidden text-xs py-2 px-2 rounded-xl border border-emerald-300 bg-white font-mono">
+              </div>
+              <select id="dlAccountFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="all">অ্যাকাউন্ট: সব ইউজার</option>
+                <option value="today">আজকে অ্যাকাউন্ট করেছে</option>
+                <option value="yesterday">গতকাল অ্যাকাউন্ট করেছে</option>
+                <option value="last7days">শেষ ৭ দিনে অ্যাকাউন্ট করেছে</option>
               </select>
-              <input type="date" id="dlCustomDateInput" onchange="fetchDemandInsights(1)" class="hidden text-xs py-2 px-2 rounded-xl border border-emerald-300 bg-white font-mono">
               <select id="dlSourceFilter" onchange="fetchDemandInsights(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
                 <option value="all">উৎস: সব (চ্যাটবট + সার্চ)</option>
                 <option value="chatbot">শুধু চ্যাটবট</option>
@@ -1172,25 +1181,31 @@
 
           <!-- SUB-TAB 2: RECENT USER PROPERTY VIEWS -->
           <div id="dlPanel-views" class="p-4 space-y-4 hidden">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-              <select id="dlViewsDateFilter" onchange="onViewsDateFilterChange()" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
-                <option value="all">তারিখ: সব দিন</option>
-                <option value="today">আজকে ঢুকেছে / দেখেছে</option>
-                <option value="yesterday">গতকাল ঢুকেছে / দেখেছে</option>
-                <option value="last7days">শেষ ৭ দিন</option>
-                <option value="thisMonth">এই মাস</option>
-                <option value="custom">নির্দিষ্ট তারিখ</option>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div class="flex gap-1.5">
+                <select id="dlViewsDateFilter" onchange="onViewsDateFilterChange()" class="flex-1 min-w-0 text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                  <option value="all">ঢুকেছে: সব দিন</option>
+                  <option value="today">আজকে ঢুকেছে / দেখেছে</option>
+                  <option value="yesterday">গতকাল ঢুকেছে / দেখেছে</option>
+                  <option value="last7days">শেষ ৭ দিন</option>
+                  <option value="thisMonth">এই মাস</option>
+                  <option value="custom">নির্দিষ্ট তারিখ</option>
+                </select>
+                <input type="date" id="dlViewsCustomDateInput" onchange="fetchRecentUserViews(1)" class="hidden text-xs py-2 px-2 rounded-xl border border-emerald-300 bg-white font-mono">
+              </div>
+              <select id="dlViewsAccountFilter" onchange="fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="all">অ্যাকাউন্ট: সব ইউজার</option>
+                <option value="today">আজকে অ্যাকাউন্ট করেছে</option>
+                <option value="yesterday">গতকাল অ্যাকাউন্ট করেছে</option>
+                <option value="last7days">শেষ ৭ দিনে অ্যাকাউন্ট করেছে</option>
               </select>
-              <input type="date" id="dlViewsCustomDateInput" onchange="fetchRecentUserViews(1)" class="hidden text-xs py-2 px-2 rounded-xl border border-emerald-300 bg-white font-mono">
               <input type="text" id="dlViewsPhoneInput" placeholder="ইউজারের নাম বা ফোন নম্বর..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
               <input type="text" id="dlViewsAreaInput" placeholder="পছন্দের এলাকা (যেমন: Mirpur)..." onkeydown="if(event.key==='Enter') fetchRecentUserViews(1)" class="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
-              <div class="flex gap-1.5">
-                <select id="dlViewsIdentifiedFilter" onchange="fetchRecentUserViews(1)" class="flex-1 min-w-0 text-xs py-2 px-2.5 rounded-xl border border-slate-200 font-bold bg-white">
-                  <option value="true">শুধু নম্বরসহ লগইন ইউজার</option>
-                  <option value="false">সব ডিভাইস (পুরোনো সহ)</option>
-                </select>
-                <button onclick="fetchRecentUserViews(1)" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shrink-0">খুঁজুন</button>
-              </div>
+              <select id="dlViewsIdentifiedFilter" onchange="fetchRecentUserViews(1)" class="text-xs py-2 px-2.5 rounded-xl border border-slate-200 font-bold bg-white">
+                <option value="true">শুধু নম্বরসহ লগইন ইউজার</option>
+                <option value="false">সব ডিভাইস (পুরোনো সহ)</option>
+              </select>
+              <button onclick="fetchRecentUserViews(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
             </div>
             <div id="dlRecentViewsList" class="space-y-3">
               <div class="py-8 text-center text-slate-400 text-xs">লোড হচ্ছে...</div>
@@ -3557,14 +3572,20 @@
     function filterUsers(type) {
       userFilter = type;
       userPage = 1;
-      if (type === 'today') {
-        userDateFilter = 'today';
+      if (type === 'today' || type === 'yesterday') {
+        userDateFilter = type;
         const sel = document.getElementById('userDateFilter');
-        if (sel) sel.value = 'today';
+        if (sel) sel.value = type;
+        const customEl = document.getElementById('userCustomDateInput');
+        if (customEl) customEl.classList.add('hidden');
+      } else if (type === 'all') {
+        userDateFilter = 'all';
+        const sel = document.getElementById('userDateFilter');
+        if (sel) sel.value = 'all';
         const customEl = document.getElementById('userCustomDateInput');
         if (customEl) customEl.classList.add('hidden');
       }
-      ['all', 'today', 'paid', 'free'].forEach(f => {
+      ['all', 'today', 'yesterday', 'paid', 'free'].forEach(f => {
         const btn = document.getElementById(`btnUserFilter-${f}`);
         if (btn) {
           btn.className = f === type 
@@ -3592,13 +3613,20 @@
       userDateFilter = sel ? sel.value : 'all';
       userCustomDate = customEl ? customEl.value : '';
       userActivityFilter = actEl ? actEl.value : 'all';
-      if (userFilter === 'today' && userDateFilter !== 'today') {
+      if ((userFilter === 'today' || userFilter === 'yesterday') && userDateFilter !== userFilter) {
         userFilter = 'all';
-        const btnAll = document.getElementById('btnUserFilter-all');
-        const btnToday = document.getElementById('btnUserFilter-today');
-        if (btnAll) btnAll.className = 'px-3 py-1.5 rounded-lg bg-white text-emerald-700 shadow-sm transition-all';
-        if (btnToday) btnToday.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
       }
+      if (userFilter === 'all' && (userDateFilter === 'today' || userDateFilter === 'yesterday')) {
+        userFilter = userDateFilter;
+      }
+      ['all', 'today', 'yesterday', 'paid', 'free'].forEach(f => {
+        const btn = document.getElementById(`btnUserFilter-${f}`);
+        if (btn) {
+          btn.className = f === userFilter
+            ? 'px-3 py-1.5 rounded-lg bg-white text-emerald-700 shadow-sm transition-all'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+        }
+      });
       userPage = 1;
       fetchUsers();
     }
@@ -7440,6 +7468,7 @@
     async function fetchDemandInsights(page = 1) {
       const dateFilter = document.getElementById('dlDateFilter')?.value || 'all';
       const customDate = document.getElementById('dlCustomDateInput')?.value || '';
+      const accountFilter = document.getElementById('dlAccountFilter')?.value || 'all';
       const source = document.getElementById('dlSourceFilter')?.value || 'all';
       const onlyUnmatched = document.getElementById('dlMatchedFilter')?.value || 'true';
       const onlyIdentified = document.getElementById('dlIdentifiedFilter')?.value || 'false';
@@ -7448,7 +7477,7 @@
       if (!tbody) return;
 
       try {
-        const params = new URLSearchParams({ source, onlyUnmatched, onlyIdentified, dateFilter, page, limit: 25 });
+        const params = new URLSearchParams({ source, onlyUnmatched, onlyIdentified, accountFilter, dateFilter, page, limit: 25 });
         if (dateFilter === 'custom' && customDate) params.set('customDate', customDate);
         if (area) params.set('area', area);
         const res = await apiCall(`/demand-insights?${params.toString()}`);
@@ -7519,7 +7548,10 @@
             return `
               <tr class="hover:bg-emerald-50/40 cursor-pointer transition-all" onclick="openDemandMatchFromEncoded('${payloadJson}')">
                 <td class="py-3 px-3">
-                  <div class="font-bold text-slate-900">${escapeHtml(item.resolvedName || 'অজানা গেস্ট')}</div>
+                  <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                    <span>${escapeHtml(item.resolvedName || 'অজানা গেস্ট')}</span>
+                    ${getBstDayTag(item.userCreatedAt) ? `<span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">অ্যাকাউন্ট: ${getBstDayTag(item.userCreatedAt).badge || getBstDayTag(item.userCreatedAt).dateText}</span>` : ''}
+                  </div>
                   <div class="font-mono text-[11px] text-slate-500">${escapeHtml(item.resolvedPhone || 'ফোন নম্বর নেই')}</div>
                   <div class="text-[10px] text-indigo-600 font-semibold mt-0.5">${item.viewedCount ? `দেখা বাসা: ${item.viewedCount}টি` : ''}</div>
                 </td>
@@ -7559,6 +7591,7 @@
     async function fetchRecentUserViews(page = 1) {
       const dateFilter = document.getElementById('dlViewsDateFilter')?.value || 'all';
       const customDate = document.getElementById('dlViewsCustomDateInput')?.value || '';
+      const accountFilter = document.getElementById('dlViewsAccountFilter')?.value || 'all';
       const phone = (document.getElementById('dlViewsPhoneInput')?.value || '').trim();
       const area = (document.getElementById('dlViewsAreaInput')?.value || '').trim();
       const onlyIdentified = document.getElementById('dlViewsIdentifiedFilter')?.value || 'true';
@@ -7566,7 +7599,7 @@
       if (!container) return;
 
       try {
-        const params = new URLSearchParams({ page, limit: 20, onlyIdentified, dateFilter });
+        const params = new URLSearchParams({ page, limit: 20, onlyIdentified, accountFilter, dateFilter });
         if (dateFilter === 'custom' && customDate) params.set('customDate', customDate);
         if (phone) params.set('phone', phone);
         if (area) params.set('area', area);
