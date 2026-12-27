@@ -465,89 +465,136 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     ? `Recent chat:\n${recentHistory}\n\nLatest User message: ${message}`
     : `User message: ${message}`;
 
-  let lastDiagnostic = 'unknown';
+  const keyPrefix = apiKey.startsWith('AQ.') ? 'AQ' : apiKey.startsWith('AIza') ? 'AIza' : 'other';
+  const diagnostics = [`key:${keyPrefix}`];
 
   for (const endpointType of endpointTypes) {
     for (const model of modelCandidates) {
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 9000);
-        const url =
-          endpointType === 'aiplatform'
-            ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-            : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const url =
+        endpointType === 'aiplatform'
+          ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+          : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-        const headers =
-          endpointType === 'aiplatform'
-            ? { 'Content-Type': 'application/json' }
-            : { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
+      const headers =
+        endpointType === 'aiplatform'
+          ? { 'Content-Type': 'application/json' }
+          : { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
 
-        const res = await fetch(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: systemPrompt }],
-            },
-            contents: [
+      const payloadVariants =
+        endpointType === 'aiplatform'
+          ? [
               {
-                role: 'user',
-                parts: [{ text: userPrompt }],
+                name: 'full',
+                body: {
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                  generationConfig: {
+                    temperature: 0.45,
+                    maxOutputTokens: 420,
+                    responseMimeType: 'application/json',
+                  },
+                },
               },
-            ],
-            generationConfig: {
-              temperature: 0.45,
-              maxOutputTokens: 420,
-              responseMimeType: 'application/json',
-            },
-          }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeout);
+              {
+                name: 'plain',
+                body: {
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
+                    },
+                  ],
+                  generationConfig: {
+                    temperature: 0.45,
+                    maxOutputTokens: 420,
+                  },
+                },
+              },
+            ]
+          : [
+              {
+                name: 'full',
+                body: {
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                  generationConfig: {
+                    temperature: 0.45,
+                    maxOutputTokens: 420,
+                    responseMimeType: 'application/json',
+                  },
+                },
+              },
+            ];
 
-        if (res.status === 404) {
-          lastDiagnostic = `${endpointType}_${model}_404`;
-          continue;
-        }
+      let stopModelLoop = false;
 
-        if (!res.ok) {
-          const errTxt = await res.text().catch(() => '');
-          lastDiagnostic = `${endpointType}_${model}_http_${res.status}`;
-          console.warn(`[AI Chat] ${lastDiagnostic}: ${errTxt.slice(0, 180)}`);
-          // Break inner model loop and try alternate endpoint type if auth/key rejected
-          if (res.status === 400 || res.status === 401 || res.status === 403) {
+      for (const variant of payloadVariants) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 9000);
+          const res = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(variant.body),
+            signal: controller.signal,
+          });
+          clearTimeout(timeout);
+
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => '');
+            let shortReason = '';
+            try {
+              const errJson = JSON.parse(errTxt);
+              shortReason = String(errJson?.error?.message || '').replace(/\s+/g, ' ').slice(0, 90);
+            } catch (_) {
+              shortReason = String(errTxt || '').replace(/\s+/g, ' ').slice(0, 90);
+            }
+            const diag = `${endpointType}_${model}_${variant.name}_${res.status}${shortReason ? `(${shortReason})` : ''}`;
+            diagnostics.push(diag);
+            console.warn(`[AI Chat] ${diag}`);
+
+            // If 400 on 'full' variant for aiplatform, allow falling back to 'plain' variant
+            if (res.status === 400 && variant.name === 'full' && payloadVariants.length > 1) {
+              continue;
+            }
+            if (res.status === 401 || res.status === 403) {
+              stopModelLoop = true;
+            }
             break;
           }
-          continue;
-        }
 
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!rawText) {
-          lastDiagnostic = `${endpointType}_${model}_empty`;
-          continue;
-        }
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (!rawText) {
+            diagnostics.push(`${endpointType}_${model}_${variant.name}_empty`);
+            break;
+          }
 
-        const cleanedJson = rawText
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/```$/i, '')
-          .trim();
-        const parsed = JSON.parse(cleanedJson);
-        return { result: parsed, diagnostic: `ok_${endpointType}_${model}` };
-      } catch (err) {
-        if (err?.name === 'AbortError') {
-          lastDiagnostic = `${endpointType}_${model}_timeout`;
-          console.warn(`[AI Chat] ${lastDiagnostic}`);
+          const cleanedJson = rawText
+            .replace(/^```json\s*/i, '')
+            .replace(/^```\s*/i, '')
+            .replace(/```$/i, '')
+            .trim();
+          const parsed = JSON.parse(cleanedJson);
+          return { result: parsed, diagnostic: `ok_${endpointType}_${model}_${variant.name}` };
+        } catch (err) {
+          if (err?.name === 'AbortError') {
+            diagnostics.push(`${endpointType}_${model}_${variant.name}_timeout`);
+            stopModelLoop = true;
+            break;
+          }
+          diagnostics.push(`${endpointType}_${model}_${variant.name}_err(${String(err?.message || err).slice(0, 60)})`);
           break;
         }
-        lastDiagnostic = `${endpointType}_${model}_err`;
-        console.warn(`[AI Chat] ${lastDiagnostic}:`, err?.message || err);
+      }
+
+      if (stopModelLoop) {
+        break;
       }
     }
   }
 
-  return { result: null, diagnostic: lastDiagnostic };
+  return { result: null, diagnostic: diagnostics.join(' | ') };
 }
 
 function getStartOfTodayBST() {
