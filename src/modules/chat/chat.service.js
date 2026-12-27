@@ -153,11 +153,13 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
   };
 
   let intent = 'search';
+  let hasNewSearchSignal = false;
 
   if (quickAction && typeof quickAction === 'object') {
     if (quickAction.type === 'reset') {
       return {
         intent: 'reset',
+        hasNewSearchSignal: false,
         state: {
           area: null,
           subArea: null,
@@ -172,31 +174,32 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     }
     if (quickAction.area !== undefined) {
       state.area = quickAction.area || null;
-      if (quickAction.subArea !== undefined) {
-        state.subArea = quickAction.subArea || null;
-      } else {
-        state.subArea = null;
-      }
+      state.subArea = quickAction.subArea !== undefined ? (quickAction.subArea || null) : null;
+      hasNewSearchSignal = true;
     }
     if (quickAction.tenantType !== undefined) {
       state.tenantType = quickAction.tenantType || null;
+      hasNewSearchSignal = true;
     }
     if (quickAction.isMess !== undefined) {
       state.isMess = quickAction.isMess;
+      hasNewSearchSignal = true;
     }
     if (quickAction.budgetMax !== undefined) {
       state.budgetMax = quickAction.budgetMax ? Number(quickAction.budgetMax) : null;
+      hasNewSearchSignal = true;
     }
     if (quickAction.intent) {
       intent = quickAction.intent;
     }
-    return { intent, state, usedAiNeeded: false };
+    return { intent, state, hasNewSearchSignal, usedAiNeeded: false };
   }
 
-  // 1. Check explicit reset / team help intents
+  // 1. Check explicit reset / team help / greeting intents
   if (/^(নতুন|reset|clear|start over|নতুন করে|আবার শুরু)/i.test(normalized)) {
     return {
       intent: 'reset',
+      hasNewSearchSignal: false,
       state: {
         area: null,
         subArea: null,
@@ -210,10 +213,29 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     };
   }
 
-  if (/(টিম দিয়ে|1000|১০০০|অর্ডার করতে|সময় নেই|somoy nei|khuje pachi na|খুঁজে পাচ্ছি না)/i.test(normalized)) {
-    intent = 'human_help';
+  if (/(টিম দিয়ে|টিম কীভাবে|1000|১০০০|অর্ডার করতে|সময় নেই|somoy nei|khuje pachi na|খুঁজে পাচ্ছি না)/i.test(normalized)) {
+    if (/(কিভাবে|কীভাবে|kivabe|কি ভাবে|কী ভাবে|কেমন|koto|কত|\?)/i.test(normalized)) {
+      intent = 'question';
+    } else {
+      intent = 'human_help';
+    }
   } else if (/^(hi|hello|assalam|আসসালামু|হ্যালো|হাই|kemon achen|কেমন আছেন)/i.test(normalized) && normalized.length < 28) {
     intent = 'greeting';
+  }
+
+  const asksTodayNew =
+    /(আজকে|আজ|ajke|ajk|today|নতুন|notun|new|latest|সম্প্রতি|এইমাত্র)/i.test(normalized) &&
+    /(আসছে|এসেছে|esece|asche|asece|উঠেছে|uthece|পোস্ট|post|বাসা|basa|রুম|room|সিট|seat|ফ্ল্যাট|flat|টু-লেট|tolet|অপশন)/i.test(normalized) &&
+    !/(কীভাবে পোস্ট|পোস্ট করব|পোস্ট করতে|post korbo)/i.test(normalized);
+
+  if (asksTodayNew && intent !== 'human_help') {
+    intent = 'new_today';
+  }
+
+  if (/(সব এলাকা|পুরো ঢাকা|সারা ঢাকা|অন্য এলাকা|all area|sob elaka|onno elaka)/i.test(normalized)) {
+    state.area = null;
+    state.subArea = null;
+    hasNewSearchSignal = true;
   }
 
   // 2. Check specific subArea keywords first (e.g., Mirpur 10, Shekhertek, Kazipara)
@@ -259,71 +281,107 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
   if (detectedArea) {
     state.area = detectedArea;
     state.subArea = detectedSubArea;
+    hasNewSearchSignal = true;
   }
 
   // 4. Tenant type & mess detection
   if (/(hindu|হিন্দু)/i.test(normalized)) {
     state.tenantType = 'Hindu Mess';
     state.isMess = true;
+    hasNewSearchSignal = true;
   } else if (/(sublet|সাবলেট|sub-let)/i.test(normalized)) {
     state.tenantType = 'Sublet';
     state.isMess = false;
+    hasNewSearchSignal = true;
   } else if (/(family|ফ্যামিলি|পরিবার|স্বামী|স্ত্রী|husband|wife|couple)/i.test(normalized)) {
     state.tenantType = 'Family';
     state.isMess = false;
+    hasNewSearchSignal = true;
   } else if (/(female|girl|girls|ladies|ছাত্রী|মেয়ে|মেয়ে|মহিলা|নারী|আপু|sister)/i.test(normalized)) {
     state.tenantType = 'Bachelor (Female)';
+    hasNewSearchSignal = true;
     if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
       state.isMess = true;
     }
   } else if (/(bachelor|ব্যাচেলর|ব্যচেলর|ছেলে|ছাত্র|student|male|boys)/i.test(normalized)) {
     state.tenantType = 'Bachelor (Male)';
+    hasNewSearchSignal = true;
     if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
       state.isMess = true;
     }
   } else if (/(mess|মেস|seat|সিট|hostel|হোস্টেল)/i.test(normalized)) {
     state.isMess = true;
     if (!state.tenantType) state.tenantType = 'Bachelor (Male)';
+    hasNewSearchSignal = true;
   }
 
   if (/(পুরো বাসা|ফ্ল্যাট|flat|entire|apartment)/i.test(normalized) && !/(সিট|seat|মেস|mess|সাবলেট|sublet)/i.test(normalized)) {
     state.isMess = false;
+    hasNewSearchSignal = true;
   }
 
-  // 5. Budget parsing (supports "12000", "12,000", "12k", "১২ হাজার", "৮-১০ হাজার")
+  // 5. Budget parsing (avoid treating "100 tk package" / "1000 tk service" as house rent!)
+  const isPackageQuestion = /(প্যাকেজ|package|সার্ভিস চার্জ|service charge|ফি|fee|বিকাশ|bkash|নগদ|nagad)/i.test(normalized);
   const cleanNumText = normalized.replace(/,/g, '');
   const rangeMatch = cleanNumText.match(/(\d+)\s*(?:to|থেকে|-|–)\s*(\d+)\s*(k|হাজার|hajar|tk|taka|টাকা)?/i);
   const kMatch = cleanNumText.match(/(\d+(?:\.\d+)?)\s*(k|হাজার|hajar)/i);
   const plainPriceMatch = cleanNumText.match(/\b(\d{4,5})\b/);
 
-  if (rangeMatch) {
-    let high = Number(rangeMatch[2]);
-    if (rangeMatch[3] && /(k|হাজার|hajar)/i.test(rangeMatch[3]) && high < 200) {
-      high *= 1000;
-    } else if (high < 200) {
-      high *= 1000;
+  if (!isPackageQuestion) {
+    if (rangeMatch) {
+      let high = Number(rangeMatch[2]);
+      if (rangeMatch[3] && /(k|হাজার|hajar)/i.test(rangeMatch[3]) && high < 200) {
+        high *= 1000;
+      } else if (high < 200) {
+        high *= 1000;
+      }
+      if (high >= 1000 && high <= 200000) {
+        state.budgetMax = Math.round(high);
+        hasNewSearchSignal = true;
+      }
+    } else if (kMatch) {
+      const val = Number(kMatch[1]) * 1000;
+      if (val >= 1000 && val <= 200000) {
+        state.budgetMax = Math.round(val);
+        hasNewSearchSignal = true;
+      }
+    } else if (plainPriceMatch) {
+      const val = Number(plainPriceMatch[1]);
+      if (val >= 1500 && val <= 200000) {
+        state.budgetMax = val;
+        hasNewSearchSignal = true;
+      }
     }
-    if (high >= 1000 && high <= 200000) state.budgetMax = Math.round(high);
-  } else if (kMatch) {
-    const val = Number(kMatch[1]) * 1000;
-    if (val >= 1000 && val <= 200000) state.budgetMax = Math.round(val);
-  } else if (plainPriceMatch) {
-    const val = Number(plainPriceMatch[1]);
-    if (val >= 1000 && val <= 200000) state.budgetMax = val;
   }
 
   // 6. Bedrooms count
   const bedMatch = cleanNumText.match(/(\d+)\s*(?:bed|bedroom|বেড|বেডরুম|রুম|room)/i);
   if (bedMatch) {
     const beds = Number(bedMatch[1]);
-    if (beds >= 1 && beds <= 8) state.bedrooms = beds;
+    if (beds >= 1 && beds <= 8) {
+      state.bedrooms = beds;
+      hasNewSearchSignal = true;
+    }
   }
 
-  // Decide if Gemini is helpful for nuance (free-text with richer context or ambiguous queries)
-  const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10);
-  const usedAiNeeded = hasKey && text.length >= 4 && intent !== 'greeting';
+  if (/(খুঁজে দাও|খুঁজে দিন|দেখাও|দেখান|আরেকটা|আরও দেখাও|basa lagbe|room lagbe|flat lagbe|seat lagbe|বাসা লাগবে|রুম লাগবে|সিট লাগবে)/i.test(normalized)) {
+    hasNewSearchSignal = true;
+  }
 
-  return { intent, state, usedAiNeeded };
+  const looksLikeQuestionOrChat =
+    /(কীভাবে|কিভাবে|kivabe|কি ভাবে|কী ভাবে|কেন|kno|keno|কত|koto|কোথায়|kothay|কি|কী|\?|প্যাকেজ|package|নাম্বার|নম্বর|number|কল|call|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad|পোস্ট করব|পোস্ট করতে|post korbo|ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|valo|তুমি কে|tumi ke|নাম কি|সাহায্য)/i.test(
+      normalized
+    );
+
+  if (intent === 'search' && !hasNewSearchSignal && (looksLikeQuestionOrChat || text.length > 0)) {
+    intent = 'question';
+  }
+
+  // Decide if Gemini should analyze the message
+  const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10);
+  const usedAiNeeded = hasKey && text.length >= 2 && intent !== 'greeting' && intent !== 'reset';
+
+  return { intent, state, hasNewSearchSignal, usedAiNeeded };
 }
 
 /**
@@ -333,37 +391,54 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
   const apiKey = (env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
 
+  const configuredModel = (env.GEMINI_MODEL || '').trim();
   const modelCandidates = Array.from(
-    new Set([env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'])
+    new Set([
+      ...(configuredModel && configuredModel !== 'gemini-3.5-flash-lite' ? [configuredModel] : []),
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+    ])
   );
 
   const validAreaNames = (locationHelper.BD_AREAS || []).slice(0, 45).map((a) => a.name).join(', ');
   const recentHistory = Array.isArray(history)
     ? history
-        .slice(-4)
+        .slice(-6)
         .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 220)}`)
         .join('\n')
     : '';
 
   const systemPrompt = [
-    'You are "বাসাবন্ধু AI" (BasaBondhu Assistant), a warm, helpful Bangladeshi house-rental assistant.',
-    'Understand both Bengali and Banglish messages cleanly.',
+    'You are "বাসাবন্ধু সহকারী" (BasaBondhu Assistant), a polite, intelligent Bangladeshi house-rental AI assistant.',
+    'Understand both Bengali and Banglish cleanly.',
+    'APP FACTS (use when user asks questions):',
+    '- Users browse To-Let ads on BasaBondhu. To unlock unlimited landlord phone numbers for 1 month, there is a 100 Tk/month package (পেমেন্ট বিকাশ/নগদে করা যায়).',
+    '- If a user has no time or cannot find a home, our field team finds a matching home in 7 days for 1,000 Tk ("টিম দিয়ে বাসা খুঁজে নিন").',
+    '- Users can set Free Alerts ("ফ্রি এলার্ট") to get push notifications when new listings arrive.',
+    '- Users can search any house directly by its Post ID (#123456) in the search bar, and post To-Let ads for free via "পোস্ট দিন".',
     `Known area enum names (use exact English name when possible): ${validAreaNames}`,
     'Allowed tenantType values: "Family", "Bachelor (Male)", "Bachelor (Female)", "Sublet", "Hindu Mess", or null.',
-    `Already collected state: ${JSON.stringify(currentState)}`,
-    'Update only the fields the user mentioned or clarified; preserve existing state unless user explicitly changes/replaces it.',
-    'IMPORTANT: Never invent fake apartments, rents, or phone numbers. Backend DB provides actual listings.',
-    'Respond ONLY as valid JSON with schema:',
+    `Already collected search state from earlier messages: ${JSON.stringify(currentState)}`,
+    'CRITICAL ROUTING RULES:',
+    '1. If the user is asking a general question (e.g., about packages, 100 Tk, 1000 Tk team service, how to get owner phone number, how to post, greetings, thanks, or off-topic question), set intent="question", shouldSearchDatabase=false, and write a direct, helpful Bengali replyText answering their exact question. DO NOT repeat old house results!',
+    '2. If the user asks whether new houses came today (e.g., "আজকে কি নতুন বাসা এসেছে?", "ajke ki new basa esece"), set intent="new_today", shouldSearchDatabase=true.',
+    '3. If the user says "অন্য এলাকা" / "সব এলাকা" without picking a specific area yet, set clearArea=true, intent="clarify", shouldSearchDatabase=false, and politely ask which area they want.',
+    '4. Only set intent="search" and shouldSearchDatabase=true when the user actually asks to find houses or adds/changes area, tenantType, budget, or bedrooms.',
+    '5. Never invent fake apartments, prices, or phone numbers; the backend database supplies real listings.',
+    'Respond ONLY as valid JSON:',
     '{',
     '  "area": string|null,',
     '  "subArea": string|null,',
+    '  "clearArea": boolean,',
     '  "tenantType": "Family"|"Bachelor (Male)"|"Bachelor (Female)"|"Sublet"|"Hindu Mess"|null,',
     '  "isMess": boolean|null,',
     '  "budgetMax": number|null,',
     '  "bedrooms": number|null,',
     '  "moveDate": string|null,',
-    '  "intent": "search"|"clarify"|"human_help"|"reset",',
-    '  "replyText": "Warm, concise 1-3 sentence Bengali reply acknowledging what the user asked or politely asking missing area / Family-or-Bachelor details."',
+    '  "intent": "search"|"new_today"|"question"|"clarify"|"human_help"|"reset",',
+    '  "shouldSearchDatabase": boolean,',
+    '  "replyText": "Polite, accurate 1-4 sentence Bengali response answering the user directly."',
     '}',
   ].join('\n');
 
@@ -437,18 +512,30 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
   return null;
 }
 
+function getStartOfTodayBST() {
+  const now = new Date();
+  const nowBST = new Date(now.getTime() + 6 * 3600 * 1000);
+  return new Date(
+    Date.UTC(nowBST.getUTCFullYear(), nowBST.getUTCMonth(), nowBST.getUTCDate(), 0, 0, 0) -
+      6 * 3600 * 1000
+  );
+}
+
 /**
  * Query MongoDB Property collection based on normalized state criteria.
  */
-async function findMatchingProperties(state) {
-  if (!state.area && !state.subArea && !state.tenantType && state.isMess !== true) {
+async function findMatchingProperties(state, { onlyToday = false } = {}) {
+  if (!onlyToday && !state.area && !state.subArea && !state.tenantType && state.isMess !== true) {
     return { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
   }
+
+  const startToday = onlyToday ? getStartOfTodayBST() : null;
 
   const buildQuery = ({ includeSubArea = true, includeBedrooms = true } = {}) => {
     const filter = {
       isActive: true,
       isCommunityPaused: { $ne: true },
+      ...(startToday ? { createdAt: { $gte: startToday } } : {}),
     };
     const andConditions = [];
 
@@ -626,9 +713,59 @@ function buildQuickReplies(state, matchCount, intent) {
   ];
 }
 
-function buildFallbackReply({ intent, state, properties, broadenedFromSubArea, totalMatched }) {
+function buildSmartQuestionReply(message = '', state = {}) {
+  const low = toEnglishDigits(String(message || '')).toLowerCase();
+
+  if (/(নাম্বার|নম্বর|number|কল|call|contact|যোগাযোগ|মালিক|বাড়িওয়ালা)/i.test(low)) {
+    return 'যেকোনো বাসার বিস্তারিত পেজে গিয়ে **"বাড়িওয়ালার নম্বর দেখুন"** বাটনে চাপ দিলেই নম্বর দেখতে পারবেন। প্রথম কয়েকটি বাসার নম্বর ফ্রি দেখার পর আনলিমিটেড বাসার নম্বর দেখতে **১০০ টাকা/মাস** প্যাকেজ নিতে পারেন।';
+  }
+  if (/(100|১০০|প্যাকেজ|package|সাবস্ক্রিপশন|subscription|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad)/i.test(low) && !/(1000|১০০০)/i.test(low)) {
+    return 'বাসাবন্ধু অ্যাপে **১০০ টাকা/মাস** প্যাকেজ নিলে পুরো ১ মাস আনলিমিটেড টু-লেট ও বাড়িওয়ালার নম্বর দেখতে পারবেন। আর আপনার সময় কম থাকলে **১,০০০ টাকায় (৭ দিন)** আমাদের ফিল্ড টিম সরাসরি আপনার চাহিদামতো বাসা খুঁজে ঠিক করে দেবে।';
+  }
+  if (/(1000|১০০০|টিম|team|house hunter)/i.test(low)) {
+    return 'আমাদের **১,০০০ টাকার টিম সার্ভিসে** আপনার এলাকা, ধরন ও বাজেট অনুযায়ী ফিল্ড এজেন্টরা সরাসরি এলাকায় গিয়ে বাসা খুঁজে ৭ দিনের মধ্যে ব্যবস্থা করে দেয়। নিচের **"টিম দিয়ে বাসা খুঁজে নিন"** বাটনে চাপ দিয়ে অর্ডার করতে পারবেন।';
+  }
+  if (/(পোস্ট করব|পোস্ট করতে|বিজ্ঞাপন|post korbo|ad dibo)/i.test(low)) {
+    return 'অ্যাপের নিচের মেনুতে **"পোস্ট দিন"** বাটনে চাপ দিয়ে বাসার ছবি, ভাড়া ও ঠিকানা দিলে ফ্রিতেই টু-লেট পোস্ট করতে পারবেন!';
+  }
+  if (/(পোস্ট আইডি|post id|id দিয়ে|আইডি দিয়ে)/i.test(low)) {
+    return 'অ্যাপের হোম স্ক্রিনের সার্চ বক্সে যেকোনো বাসার **পোস্ট আইডি** (যেমন: 458848) লিখে সার্চ করলেই সরাসরি সেই বাসাটি চলে আসবে।';
+  }
+  if (/(ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|good|জি|ji)/i.test(low)) {
+    return 'জি, অবশ্যই! আপনার আর কোনো এলাকায় বাসা খুঁজতে হলে বা কোনো প্রশ্ন থাকলে নির্দ্বিধায় লিখুন।';
+  }
+  if (/(তুমি কে|tumi ke|আপনি কে|কে বলছেন)/i.test(low)) {
+    return 'আমি **বাসাবন্ধু সহকারী**। ঢাকার যেকোনো এলাকার ফ্যামিলি, ব্যাচেলর, সাবলেট বা মেস সিট খুঁজে দেওয়া এবং অ্যাপের যেকোনো প্রশ্নে সাহায্য করতে পারি!';
+  }
+
+  const areaHint = state?.area ? ` (${getAreaDisplayName(state.area, state.subArea)} ছাড়াও অন্য কোনো এলাকায় দেখতে চাইলে এলাকার নাম লিখুন)` : '';
+  return `আমি আপনার প্রশ্নটি বুঝতে পেরেছি—দয়া করে আরেকটু স্পষ্ট করে বলুন আপনি অ্যাপের কোন সুবিধা (যেমন: মালিকের নম্বর, ১০০/১০০০ টাকার প্যাকেজ, পোস্ট আইডি) জানতে চাচ্ছেন, নাকি নতুন কোনো এলাকার বাসা খুঁজছেন?${areaHint}`;
+}
+
+function buildFallbackReply({
+  intent,
+  state,
+  properties,
+  broadenedFromSubArea,
+  totalMatched,
+  todayOtherAreasFallback = false,
+  originalArea = null,
+}) {
   if (intent === 'reset') {
     return 'চলুন নতুন করে শুরু করি! আপনার কোন লোকেশনে এবং কেমন বাসা (ফ্যামিলি, ব্যাচেলর, সাবলেট নাকি মেস সিট) লাগবে? নিচের বাটনে চাপ দিন অথবা লিখে জানান।';
+  }
+
+  if (intent === 'new_today') {
+    if (properties.length > 0 && todayOtherAreasFallback && originalArea) {
+      const origBn = AREA_BANGLA_LABELS[originalArea] || originalArea;
+      return `আজকে ${origBn} এলাকায় এখনো নতুন কোনো বাসা পোস্ট হয়নি, তবে আজকে ঢাকায় মোট ${totalMatched}টি নতুন বাসা পোস্ট হয়েছে। নিচে দেখুন:`;
+    }
+    if (properties.length > 0) {
+      const locText = state.area ? `${getAreaDisplayName(state.area, state.subArea)} এলাকায় ` : '';
+      return `আজকে ${locText}নতুন ${totalMatched}টি বাসা পোস্ট হয়েছে! নিচের কার্ডগুলো দেখুন:`;
+    }
+    const locText = state.area ? `${getAreaDisplayName(state.area, state.subArea)} এলাকায় ` : '';
+    return `আজকে এখনো ${locText}নতুন কোনো বাসা পোস্ট হয়নি। আপনি চাইলে ফ্রি এলার্ট চালু রাখতে পারেন—নতুন বাসা উঠলেই সাথে সাথে নোটিফিকেশন পাবেন!`;
   }
 
   if (intent === 'human_help') {
@@ -885,6 +1022,7 @@ class ChatService {
     let finalState = parsed.state;
     let aiReply = null;
     let intent = parsed.intent;
+    let aiWantsDbSearch = null;
 
     if (parsed.usedAiNeeded && intent !== 'reset') {
       const aiResult = await callGeminiExtractor({
@@ -901,14 +1039,19 @@ class ChatService {
             state: {},
             quickAction: { type: 'reset' },
             sessionId,
+            deviceId,
             user,
           });
         }
 
-        if (aiResult.area && typeof aiResult.area === 'string') {
+        if (aiResult.clearArea === true) {
+          finalState.area = null;
+          finalState.subArea = null;
+        }
+        if (aiResult.area && typeof aiResult.area === 'string' && !aiResult.clearArea) {
           finalState.area = aiResult.area.trim();
         }
-        if (aiResult.subArea !== undefined) {
+        if (aiResult.subArea !== undefined && !aiResult.clearArea) {
           finalState.subArea = aiResult.subArea
             ? normalizeSubAreaValue(String(aiResult.subArea))
             : finalState.subArea;
@@ -931,8 +1074,11 @@ class ChatService {
         if (aiResult.moveDate && typeof aiResult.moveDate === 'string') {
           finalState.moveDate = aiResult.moveDate.trim();
         }
-        if (aiResult.intent && ['search', 'clarify', 'human_help'].includes(aiResult.intent)) {
+        if (aiResult.intent && ['search', 'new_today', 'question', 'clarify', 'human_help'].includes(aiResult.intent)) {
           intent = aiResult.intent;
+        }
+        if (typeof aiResult.shouldSearchDatabase === 'boolean') {
+          aiWantsDbSearch = aiResult.shouldSearchDatabase;
         }
         if (aiResult.replyText && typeof aiResult.replyText === 'string') {
           aiReply = aiResult.replyText.trim();
@@ -941,32 +1087,67 @@ class ChatService {
     }
 
     const shouldQuery =
-      intent !== 'reset' &&
-      Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax));
+      intent === 'new_today' ||
+      (intent === 'search' &&
+        (aiWantsDbSearch === true || parsed.hasNewSearchSignal || quickAction != null) &&
+        Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax)));
 
     let matchResult = { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
-    if (shouldQuery) {
+    let todayOtherAreasFallback = false;
+    const originalAreaForToday = finalState.area;
+
+    if (intent === 'new_today') {
+      matchResult = await findMatchingProperties(finalState, { onlyToday: true });
+      if (matchResult.properties.length === 0 && finalState.area) {
+        const allTodayResult = await findMatchingProperties(
+          { area: null, subArea: null, tenantType: finalState.tenantType, isMess: finalState.isMess, budgetMax: finalState.budgetMax },
+          { onlyToday: true }
+        );
+        if (allTodayResult.properties.length > 0) {
+          matchResult = allTodayResult;
+          todayOtherAreasFallback = true;
+        }
+      }
+    } else if (shouldQuery) {
       matchResult = await findMatchingProperties(finalState);
     }
 
-    // Always prefer an accurate DB-grounded summary when results exist or 0 results found after searching
-    const replyText =
-      shouldQuery || intent === 'reset' || intent === 'human_help' || !aiReply
-        ? buildFallbackReply({
-            intent,
-            state: finalState,
-            properties: matchResult.properties,
-            broadenedFromSubArea: matchResult.broadenedFromSubArea,
-            totalMatched: matchResult.totalMatched,
-          })
-        : aiReply;
+    let replyText = '';
+    if (intent === 'question' || intent === 'clarify') {
+      replyText = aiReply || buildSmartQuestionReply(message, finalState);
+    } else if (intent === 'new_today') {
+      replyText = buildFallbackReply({
+        intent,
+        state: finalState,
+        properties: matchResult.properties,
+        broadenedFromSubArea: false,
+        totalMatched: matchResult.totalMatched,
+        todayOtherAreasFallback,
+        originalArea: originalAreaForToday,
+      });
+    } else {
+      replyText =
+        shouldQuery || intent === 'reset' || intent === 'human_help' || !aiReply
+          ? buildFallbackReply({
+              intent,
+              state: finalState,
+              properties: matchResult.properties,
+              broadenedFromSubArea: matchResult.broadenedFromSubArea,
+              totalMatched: matchResult.totalMatched,
+            })
+          : aiReply;
+    }
 
     const quickReplies = buildQuickReplies(finalState, matchResult.properties.length, intent);
 
     const hasSearchedArea = Boolean(finalState.area);
-    const showAlertCta = hasSearchedArea && (matchResult.properties.length === 0 || intent === 'human_help');
+    const showAlertCta =
+      (shouldQuery || intent === 'new_today') &&
+      hasSearchedArea &&
+      matchResult.properties.length === 0;
     const showHouseHunterCta =
-      intent === 'human_help' || (hasSearchedArea && matchResult.properties.length === 0);
+      intent === 'human_help' ||
+      ((shouldQuery || intent === 'new_today') && hasSearchedArea && matchResult.properties.length === 0);
 
     const responsePayload = {
       replyText,
