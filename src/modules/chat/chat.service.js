@@ -822,6 +822,7 @@ class ChatService {
       const setFields = {
         state: finalState || {},
         lastMessageAt: now,
+        lastUserInteractionAt: now,
         lastChatSeenAt: now,
         unseenAutoMsgCount: 0,
         autoFollowUpPaused: false,

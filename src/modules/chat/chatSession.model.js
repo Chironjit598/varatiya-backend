@@ -110,10 +110,23 @@ const chatSessionSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    lastUserInteractionAt: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
     lastAutoMsgSentAt: {
       type: Date,
       default: null,
       index: true,
+    },
+    lastAutoMsgDate: {
+      type: String,
+      default: '',
+    },
+    autoMsgCountToday: {
+      type: Number,
+      default: 0,
     },
     lastChatSeenAt: {
       type: Date,

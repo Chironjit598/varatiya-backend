@@ -1,11 +1,16 @@
 const UserInterest = require('./userInterest.model');
 const Property = require('../property/property.model');
+const ChatSession = require('../chat/chatSession.model');
 const notificationService = require('./notification.service');
+
+// Fixed 3-hour Bangladesh Time (UTC+6) sweep hours: 7 AM, 10 AM, 1 PM, 4 PM, 7 PM, 10 PM
+const CHAT_SWEEP_HOURS_BST = [7, 10, 13, 16, 19, 22];
 
 class ReEngagementWorker {
   constructor() {
     this.intervalId = null;
     this.isRunning = false;
+    this.lastChatSweepSlotKey = '';
   }
 
   /**
@@ -29,6 +34,20 @@ class ReEngagementWorker {
   }
 
   /**
+   * Returns slot key if current BD hour is one of [7, 10, 13, 16, 19, 22] and not yet run in this slot
+   */
+  getDueChatSweepSlotKey() {
+    const now = new Date();
+    const bdTime = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    const bdHour = bdTime.getUTCHours();
+    if (!CHAT_SWEEP_HOURS_BST.includes(bdHour)) return null;
+    const dateStr = bdTime.toISOString().slice(0, 10);
+    const slotKey = `${dateStr}_${String(bdHour).padStart(2, '0')}`;
+    if (this.lastChatSweepSlotKey === slotKey) return null;
+    return slotKey;
+  }
+
+  /**
    * Execute one round of candidate evaluation
    */
   async processCandidates() {
@@ -44,12 +63,17 @@ class ReEngagementWorker {
         console.error('[ReEngagementWorker] Finder timers/alerts check error:', finderErr.message);
       }
 
-      // Smart 3-hour AI chat follow-ups (strictly 07:00 AM - 11:00 PM Bangladesh time)
-      try {
-        const chatRetentionService = require('../chat/chatRetention.service');
-        await chatRetentionService.processThreeHourFollowUps();
-      } catch (chatRetErr) {
-        console.error('[ReEngagementWorker] Chat retention sweep error:', chatRetErr.message);
+      // Smart 3-hour scheduled chat sweep ONLY at 7 AM, 10 AM, 1 PM, 4 PM, 7 PM, 10 PM BD Time (0 DB cost otherwise!)
+      const dueSlotKey = this.getDueChatSweepSlotKey();
+      if (dueSlotKey) {
+        this.lastChatSweepSlotKey = dueSlotKey;
+        try {
+          const chatRetentionService = require('../chat/chatRetention.service');
+          const sweepRes = await chatRetentionService.processThreeHourFollowUps();
+          console.log(`[ReEngagementWorker] 3h Slot (${dueSlotKey} BST) complete:`, sweepRes);
+        } catch (chatRetErr) {
+          console.error('[ReEngagementWorker] Chat retention sweep error:', chatRetErr.message);
+        }
       }
 
       if (!this.isWithinAllowedHours()) {
@@ -73,10 +97,17 @@ class ReEngagementWorker {
       const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000);
       const threeHoursAgo = new Date(now.getTime() - 3 * 60 * 60 * 1000);
       const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1000);
+
+      // Avoid double-pushing users who already received a chat follow-up in the last 12 hours
+      const recentlyChatNotifiedUserIds = await ChatSession.distinct('userId', {
+        userId: { $ne: null },
+        lastAutoMsgSentAt: { $gte: twelveHoursAgo },
+      });
 
       // Find interests where user was active ~30m ago and has NOT been notified in the last 24 hours
       const candidates = await UserInterest.find({
-        userId: { $ne: null },
+        userId: { $ne: null, $nin: recentlyChatNotifiedUserIds },
         lastActiveAt: { $lte: thirtyMinutesAgo, $gte: threeHoursAgo },
         $or: [
           { lastNotifiedAt: null },

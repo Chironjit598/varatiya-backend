@@ -1870,11 +1870,17 @@ class AdminService {
       });
     } else if (category === 'dormant_3d') {
       Object.assign(filter, baseSearchable, {
-        lastMessageAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo },
+        $or: [
+          { lastUserInteractionAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } },
+          { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } },
+        ],
       });
     } else if (category === 'dormant_7d') {
       Object.assign(filter, baseSearchable, {
-        lastMessageAt: { $lte: sevenDaysAgo },
+        $or: [
+          { lastUserInteractionAt: { $lte: sevenDaysAgo } },
+          { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: sevenDaysAgo } },
+        ],
       });
     } else if (category === 'double_lost') {
       Object.assign(filter, baseSearchable, {
@@ -1888,7 +1894,8 @@ class AdminService {
           { autoFollowUpPaused: true },
           { unseenAutoMsgCount: { $gte: 1 } },
           { lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] } },
-          { lastMessageAt: { $lte: threeDaysAgo } },
+          { lastUserInteractionAt: { $lte: threeDaysAgo } },
+          { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: threeDaysAgo } },
           { winBackStatus: { $in: ['SENT_WHATSAPP', 'RECOVERED'] } },
         ],
       });
@@ -1914,15 +1921,27 @@ class AdminService {
     ] = await Promise.all([
       ChatSession.countDocuments(filter),
       ChatSession.find(filter)
-        .sort({ autoFollowUpPaused: -1, unseenAutoMsgCount: -1, lastMessageAt: -1 })
+        .sort({ autoFollowUpPaused: -1, unseenAutoMsgCount: -1, lastUserInteractionAt: -1 })
         .skip(skip)
         .limit(safeLimit)
         .populate('userId', 'name phoneNumber isPaid lastActiveAt createdAt fcmToken pushTokenDead')
         .lean(),
       ChatSession.countDocuments({ ...baseSearchable, autoFollowUpPaused: true, unseenAutoMsgCount: { $gte: 5 } }),
       ChatSession.countDocuments({ ...baseSearchable, lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] } }),
-      ChatSession.countDocuments({ ...baseSearchable, lastMessageAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } }),
-      ChatSession.countDocuments({ ...baseSearchable, lastMessageAt: { $lte: sevenDaysAgo } }),
+      ChatSession.countDocuments({
+        ...baseSearchable,
+        $or: [
+          { lastUserInteractionAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } },
+          { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } },
+        ],
+      }),
+      ChatSession.countDocuments({
+        ...baseSearchable,
+        $or: [
+          { lastUserInteractionAt: { $lte: sevenDaysAgo } },
+          { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: sevenDaysAgo } },
+        ],
+      }),
       ChatSession.countDocuments({ ...baseSearchable, hadUnmatchedSearch: true }),
       ChatSession.countDocuments({ winBackStatus: 'RECOVERED' }),
       ChatSession.countDocuments({ winBackStatus: { $in: ['SENT_WHATSAPP', 'RECOVERED'] } }),
@@ -1932,7 +1951,7 @@ class AdminService {
       const u = s.userId && typeof s.userId === 'object' ? s.userId : null;
       const phone = u?.phoneNumber || s.userPhone || '';
       const name = u?.name || s.userName || (phone ? 'গ্রাহক' : 'অশনাক্তকৃত ইউজার');
-      const lastAct = u?.lastActiveAt || s.lastChatSeenAt || s.lastMessageAt;
+      const lastAct = u?.lastActiveAt || s.lastUserInteractionAt || s.lastChatSeenAt || s.lastMessageAt;
       const daysInactive = lastAct
         ? Math.max(0, Math.floor((now.getTime() - new Date(lastAct).getTime()) / (24 * 3600 * 1000)))
         : 0;

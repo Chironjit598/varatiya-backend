@@ -62,6 +62,12 @@ class ChatRetentionService {
     return bdHour >= 7 && bdHour < 23;
   }
 
+  _getTodayDateStringBD() {
+    const now = new Date();
+    const bdTime = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    return bdTime.toISOString().slice(0, 10);
+  }
+
   _escapeRegex(str = '') {
     return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
@@ -304,6 +310,9 @@ class ChatRetentionService {
       }
     }
 
+    const todayStr = this._getTodayDateStringBD();
+    const prevTodayCount = session.lastAutoMsgDate === todayStr ? (session.autoMsgCountToday || 0) : 0;
+
     await ChatSession.updateOne(
       { _id: session._id },
       {
@@ -318,6 +327,8 @@ class ChatRetentionService {
         },
         $set: {
           lastAutoMsgSentAt: now,
+          lastAutoMsgDate: todayStr,
+          autoMsgCountToday: prevTodayCount + 1,
           lastMessageAt: now,
           unseenAutoMsgCount: nextUnseenCount,
           autoFollowUpPaused: shouldPause,
@@ -364,13 +375,15 @@ class ChatRetentionService {
   }
 
   /**
-   * 3-Hour Intelligent Periodic Follow-Up Sweep (7:00 AM - 11:00 PM BST)
+   * 3-Hour Fixed-Slot Intelligent Follow-Up Sweep (7 AM, 10 AM, 1 PM, 4 PM, 7 PM, 10 PM BST)
    */
   async processThreeHourFollowUps() {
     if (!this.isWithinChatFollowUpHours()) return { skipped: 'quiet_hours', sent: 0 };
 
     const now = new Date();
-    const threeHoursAgo = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+    const todayStr = this._getTodayDateStringBD();
+    // 2h 45m grace window so someone who chatted slightly after the previous slot joins the next 3h batch
+    const slotEligibilityCutoff = new Date(now.getTime() - 165 * 60 * 1000);
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     const sessions = await ChatSession.find({
@@ -378,14 +391,29 @@ class ChatRetentionService {
       foundHouseStatus: { $ne: 'FOUND' },
       autoFollowUpPaused: { $ne: true },
       unseenAutoMsgCount: { $lt: 5 },
-      lastMessageAt: { $lte: threeHoursAgo, $gte: fourteenDaysAgo },
-      $or: [
-        { lastAutoMsgSentAt: null },
-        { lastAutoMsgSentAt: { $lte: threeHoursAgo } },
+      $and: [
+        {
+          $or: [
+            { lastUserInteractionAt: { $lte: slotEligibilityCutoff, $gte: fourteenDaysAgo } },
+            { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $lte: slotEligibilityCutoff, $gte: fourteenDaysAgo } },
+          ],
+        },
+        {
+          $or: [
+            { lastAutoMsgSentAt: null },
+            { lastAutoMsgSentAt: { $lte: slotEligibilityCutoff } },
+          ],
+        },
+        {
+          $or: [
+            { lastAutoMsgDate: { $ne: todayStr } },
+            { autoMsgCountToday: { $lt: 3 } },
+          ],
+        },
       ],
     })
-      .sort({ lastAutoMsgSentAt: 1, lastMessageAt: -1 })
-      .limit(25)
+      .sort({ lastAutoMsgSentAt: 1, lastUserInteractionAt: -1 })
+      .limit(40)
       .lean();
 
     let sentCount = 0;
@@ -397,7 +425,7 @@ class ChatRetentionService {
         });
 
         if (!result.properties || result.properties.length === 0) {
-          // Bump lastAutoMsgSentAt so we don't re-scan this empty session every 5 minutes
+          // Bump lastAutoMsgSentAt so this session waits until next slot/new listing
           await ChatSession.updateOne({ _id: session._id }, { $set: { lastAutoMsgSentAt: now } });
           continue;
         }
@@ -416,17 +444,17 @@ class ChatRetentionService {
         let pushBody = '';
 
         if (result.sourceType === 'nearby_area') {
-          replyText = `${origAreaBn}-এ এই মুহূর্তে নতুন না-দেখা ${tLabel} পাওয়া যায়নি, তবে একদম পাশের ${matchAreaBn} এলাকায় আপনার চাহিদার মতো ${result.properties.length}টি বাসা পেয়েছি 👇 এখনো বাসা না পেলে দেখে নিতে পারেন!`;
-          pushTitle = `${origAreaBn}-এর পাশে ${matchAreaBn}-এ ${result.properties.length}টি ${tLabel} 🏠`;
-          pushBody = `${firstProp.title} (${firstPrice}) — চাপ দিয়ে চ্যাটে সবগুলো দেখুন 👇`;
+          replyText = `আসসালামু আলাইকুম। আপনি ${origAreaBn} এলাকায় ${tLabel} খুঁজছিলেন। সেখানে এই মুহূর্তে আপনার না-দেখা নতুন কোনো বাসা যুক্ত হয়নি, তবে একদম পাশের ${matchAreaBn} এলাকায় আপনার চাহিদার সাথে সামঞ্জস্যপূর্ণ ${result.properties.length}টি বাসা পাওয়া গেছে। চাইলে নিচে দেখতে পারেন:`;
+          pushTitle = `${origAreaBn}-এর পাশে ${matchAreaBn}-এ ${result.properties.length}টি ${tLabel}`;
+          pushBody = `${firstProp.title} (ভাড়া: ${firstPrice}) — বিস্তারিত দেখতে ট্যাপ করুন।`;
         } else if (autoNum === 1) {
-          replyText = `আসসালামু আলাইকুম! আপনি ${origAreaBn} এলাকায় ${tLabel} খুঁজছিলেন—আপনি আগে দেখেননি এমন আরও ${result.properties.length}টি নতুন অপশন বের করেছি 👇`;
-          pushTitle = `${origAreaBn}-এ আপনার জন্য ${result.properties.length}টি না-দেখা ${tLabel} 🏠`;
-          pushBody = `${firstProp.title} (${firstPrice}) — এখনই চ্যাটে দেখে নিন!`;
+          replyText = `আসসালামু আলাইকুম। আপনি ${origAreaBn} এলাকায় ${tLabel} খুঁজছিলেন—আপনি আগে দেখেননি এমন আরও ${result.properties.length}টি উপযুক্ত বাসার তালিকা নিচে দেওয়া হলো:`;
+          pushTitle = `${origAreaBn}-এ আপনার জন্য ${result.properties.length}টি নতুন ${tLabel}`;
+          pushBody = `${firstProp.title} (ভাড়া: ${firstPrice}) — বাসাগুলো দেখতে ট্যাপ করুন।`;
         } else {
-          replyText = `${origAreaBn} এলাকায় এখনো কি ${tLabel} খুঁজছেন? আপনার জন্য নতুন আরও ${result.properties.length}টি অপশন পাওয়া গেছে যেগুলো আগে দেখেননি 👇`;
-          pushTitle = `${origAreaBn}-এ আরও ${result.properties.length}টি নতুন আপডেট 🔔`;
-          pushBody = `${firstProp.title} (${firstPrice}) — মিস হওয়ার আগে দেখুন!`;
+          replyText = `আসসালামু আলাইকুম। ${origAreaBn} এলাকায় এখনো কি ${tLabel} খুঁজছেন? আপনার পছন্দের সাথে মিলিয়ে আরও ${result.properties.length}টি না-দেখা অপশন পাওয়া গেছে। সময় পেলে দেখে নিতে পারেন:`;
+          pushTitle = `${origAreaBn}-এ আরও ${result.properties.length}টি ${tLabel} আপডেট`;
+          pushBody = `${firstProp.title} (ভাড়া: ${firstPrice}) — বিস্তারিত দেখতে ট্যাপ করুন।`;
         }
 
         await this.dispatchFollowUp({
@@ -454,6 +482,7 @@ class ChatRetentionService {
     if (!this.isWithinChatFollowUpHours()) return { skipped: 'quiet_hours', sent: 0 };
 
     const property = typeof propertyDoc.toObject === 'function' ? propertyDoc.toObject() : propertyDoc;
+    const todayStr = this._getTodayDateStringBD();
     const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
     const areaPattern = locationHelper.buildAreaRegexPattern(property.area) || this._escapeRegex(property.area);
     const rxArea = new RegExp(areaPattern, 'i');
@@ -462,13 +491,27 @@ class ChatRetentionService {
       'state.area': rxArea,
       foundHouseStatus: { $ne: 'FOUND' },
       sentPropertyIds: { $ne: property._id },
-      lastMessageAt: { $gte: fourteenDaysAgo },
-      $or: [
-        { autoFollowUpPaused: { $ne: true } },
-        // For paused sessions, allow rare high-value reactivation only once in 7 days
+      $and: [
         {
-          autoFollowUpPaused: true,
-          lastAutoMsgSentAt: { $lte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+          $or: [
+            { lastUserInteractionAt: { $gte: fourteenDaysAgo } },
+            { lastUserInteractionAt: { $exists: false }, lastChatSeenAt: { $gte: fourteenDaysAgo } },
+          ],
+        },
+        {
+          $or: [
+            { autoFollowUpPaused: { $ne: true } },
+            {
+              autoFollowUpPaused: true,
+              lastAutoMsgSentAt: { $lte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+            },
+          ],
+        },
+        {
+          $or: [
+            { lastAutoMsgDate: { $ne: todayStr } },
+            { autoMsgCountToday: { $lt: 4 } },
+          ],
         },
       ],
     })
@@ -504,15 +547,15 @@ class ChatRetentionService {
 
         const isReactivation = session.autoFollowUpPaused === true;
         const replyText = isReactivation
-          ? `🔔 অবশেষে সুখবর! আপনি আগে ${areaBn}-এ বাসা খুঁজছিলেন—এইমাত্র সেখানে আপনার চাহিদা অনুযায়ী ১টি নতুন বাসা পোস্ট হয়েছে 👇`
-          : `🔔 সুখবর! আপনার খোঁজা ${areaBn} এলাকায় এইমাত্র ১টি নতুন বাসা উঠেছে 👇 অন্য কেউ নেওয়ার আগেই দেখে নিন!`;
+          ? `আসসালামু আলাইকুম। আপনি পূর্বে ${areaBn} এলাকায় বাসা খুঁজছিলেন—এইমাত্র আপনার চাহিদা অনুযায়ী নতুন একটি বাসা যুক্ত হয়েছে। বিস্তারিত নিচে দেখুন:`
+          : `নতুন বাসার আপডেট! আপনি ${areaBn} এলাকায় বাসা খুঁজছিলেন—এইমাত্র সেখানে আপনার চাহিদা অনুযায়ী নতুন একটি বাসা যুক্ত হয়েছে। নিচে দেখুন:`;
 
         await this.dispatchFollowUp({
           session,
           properties: [formatted],
           replyText,
-          pushTitle: `🔔 ${areaBn}-এ এইমাত্র নতুন বাসা উঠেছে!`,
-          pushBody: `${property.title} (${priceLabel}) — ট্যাপ করে সরাসরি চ্যাটে দেখুন`,
+          pushTitle: `${areaBn}-এ নতুন বাসা যুক্ত হয়েছে`,
+          pushBody: `${property.title} (ভাড়া: ${priceLabel}) — বিস্তারিত দেখতে ট্যাপ করুন।`,
           triggerType: 'NEW_PROPERTY_INSTANT',
         });
         sent++;
@@ -542,6 +585,7 @@ class ChatRetentionService {
           unseenAutoMsgCount: 0,
           autoFollowUpPaused: false,
           lastChatSeenAt: now,
+          lastUserInteractionAt: now,
         },
         $inc: { totalSeenCount: 1 },
       }
