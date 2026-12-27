@@ -788,7 +788,7 @@ class ChatService {
     }
   }
 
-  async _saveExchange({ sessionId, user, userText, assistantPayload, finalState }) {
+  async _saveExchange({ sessionId, deviceId = '', user, userText, assistantPayload, finalState, hadUnmatched = false }) {
     try {
       const resolvedId = this._normalizeSessionId(sessionId, user);
       const now = new Date();
@@ -815,13 +815,22 @@ class ChatService {
         showAlertCta: Boolean(assistantPayload.showAlertCta),
         showHouseHunterCta: Boolean(assistantPayload.showHouseHunterCta),
         stateSnapshot: finalState || {},
+        isAutoFollowUp: false,
         createdAt: new Date(now.getTime() + 1),
       });
 
       const setFields = {
         state: finalState || {},
         lastMessageAt: now,
+        lastChatSeenAt: now,
+        unseenAutoMsgCount: 0,
+        autoFollowUpPaused: false,
+        foundHouseStatus: 'SEARCHING',
+        hadUnmatchedSearch: Boolean(hadUnmatched),
       };
+      if (deviceId) {
+        setFields.deviceId = String(deviceId).trim().slice(0, 120);
+      }
       if (trimmedUser) {
         setFields.lastUserMessage = trimmedUser;
       }
@@ -831,21 +840,34 @@ class ChatService {
         if (user.phoneNumber) setFields.userPhone = user.phoneNumber;
       }
 
-      await ChatSession.findOneAndUpdate(
-        { sessionId: resolvedId },
-        {
-          $setOnInsert: { sessionId: resolvedId },
-          $set: setFields,
-          $push: {
-            messages: {
-              $each: newMessages,
-              $slice: -60,
-            },
+      const updateDoc = {
+        $setOnInsert: { sessionId: resolvedId },
+        $set: setFields,
+        $push: {
+          messages: {
+            $each: newMessages,
+            $slice: -60,
           },
-          $inc: { messageCount: newMessages.length },
         },
+        $inc: { messageCount: newMessages.length },
+      };
+
+      if (propertyIds.length > 0) {
+        updateDoc.$addToSet = { sentPropertyIds: { $each: propertyIds } };
+      }
+
+      const updated = await ChatSession.findOneAndUpdate(
+        { sessionId: resolvedId },
+        updateDoc,
         { upsert: true, new: true }
       );
+
+      if (updated && updated.winBackStatus === 'SENT_WHATSAPP') {
+        await ChatSession.updateOne(
+          { _id: updated._id },
+          { $set: { winBackStatus: 'RECOVERED', winBackRecoveredAt: now } }
+        ).catch(() => {});
+      }
       return resolvedId;
     } catch (err) {
       console.warn('[ChatService] Persist warning:', err.message);
@@ -959,10 +981,12 @@ class ChatService {
     if (intent !== 'reset') {
       responsePayload.sessionId = await this._saveExchange({
         sessionId,
+        deviceId,
         user,
         userText: message,
         assistantPayload: responsePayload,
         finalState,
+        hadUnmatched: shouldQuery && (matchResult.totalMatched || 0) === 0,
       });
 
       if (shouldQuery || intent === 'human_help') {
@@ -1027,6 +1051,8 @@ class ChatService {
     return {
       sessionId: existing.sessionId,
       state: existing.state || {},
+      unseenAutoMsgCount: existing.unseenAutoMsgCount || 0,
+      foundHouseStatus: existing.foundHouseStatus || 'SEARCHING',
       messages: formattedMessages,
     };
   }

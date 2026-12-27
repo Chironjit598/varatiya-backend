@@ -20,7 +20,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['RECOMMENDATION', 'ALERT_MATCH', 'SYSTEM', 'MESS_REMINDER', 'MESS_NOTICE', 'HOME_SERVICE'],
+      enum: ['RECOMMENDATION', 'ALERT_MATCH', 'SYSTEM', 'MESS_REMINDER', 'MESS_NOTICE', 'HOME_SERVICE', 'CHAT_FOLLOWUP'],
       default: 'RECOMMENDATION',
       index: true,
     },
@@ -29,6 +29,10 @@ const notificationSchema = new mongoose.Schema(
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Property',
         default: null,
+      },
+      sessionId: {
+        type: String,
+        default: '',
       },
       action: {
         type: String,

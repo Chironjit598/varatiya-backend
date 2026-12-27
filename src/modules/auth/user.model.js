@@ -66,6 +66,19 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    pushTokenDead: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    whatsappWinBackSentAt: {
+      type: Date,
+      default: null,
+    },
+    winBackRecoveredAt: {
+      type: Date,
+      default: null,
+    },
     isPaid: {
       type: Boolean,
       default: false,

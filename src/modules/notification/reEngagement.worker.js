@@ -44,6 +44,14 @@ class ReEngagementWorker {
         console.error('[ReEngagementWorker] Finder timers/alerts check error:', finderErr.message);
       }
 
+      // Smart 3-hour AI chat follow-ups (strictly 07:00 AM - 11:00 PM Bangladesh time)
+      try {
+        const chatRetentionService = require('../chat/chatRetention.service');
+        await chatRetentionService.processThreeHourFollowUps();
+      } catch (chatRetErr) {
+        console.error('[ReEngagementWorker] Chat retention sweep error:', chatRetErr.message);
+      }
+
       if (!this.isWithinAllowedHours()) {
         // Sleep during quiet hours (night)
         this.isRunning = false;

@@ -237,7 +237,15 @@ class NotificationService {
     const cleanToken = fcmToken.trim();
 
     if (userId) {
-      await User.findByIdAndUpdate(userId, { fcmToken: cleanToken, lastActiveAt: new Date() });
+      await User.findByIdAndUpdate(userId, {
+        fcmToken: cleanToken,
+        pushTokenDead: false,
+        lastActiveAt: new Date(),
+      });
+      await ChatSession.updateMany(
+        { userId, lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] } },
+        { $set: { lastPushStatus: 'NONE', lastPushError: '' } }
+      ).catch(() => {});
       if (deviceId) {
         await this.mergeDeviceHistoryToUser({ userId, deviceId, fcmToken: cleanToken });
       }
@@ -320,7 +328,16 @@ class NotificationService {
     await interest.save();
 
     if (userId) {
-      await User.findByIdAndUpdate(userId, { lastActiveAt: new Date() });
+      const now = new Date();
+      await User.findByIdAndUpdate(userId, { lastActiveAt: now });
+      await User.updateOne(
+        { _id: userId, whatsappWinBackSentAt: { $ne: null }, winBackRecoveredAt: null },
+        { $set: { winBackRecoveredAt: now } }
+      ).catch(() => {});
+      await ChatSession.updateMany(
+        { userId, winBackStatus: 'SENT_WHATSAPP' },
+        { $set: { winBackStatus: 'RECOVERED', winBackRecoveredAt: now } }
+      ).catch(() => {});
     }
 
     return interest;

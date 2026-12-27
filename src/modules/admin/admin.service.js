@@ -1839,6 +1839,188 @@ class AdminService {
     if (!updated) throw new Error('ডিমান্ড রেকর্ড পাওয়া যায়নি');
     return updated;
   }
+
+  /**
+   * Win-Back & Unseen Leads: Identify users who did not open 5 auto-messages,
+   * whose FCM push failed/disabled, or who went dormant, for WhatsApp recovery.
+   */
+  async getWinBackLeads({ category = 'all', area = '', page = 1, limit = 25 } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 25));
+    const skip = (safePage - 1) * safeLimit;
+
+    const now = new Date();
+    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const baseSearchable = {
+      'state.area': { $nin: ['', null] },
+      foundHouseStatus: { $ne: 'FOUND' },
+    };
+
+    const filter = {};
+    if (category === 'unseen_paused') {
+      Object.assign(filter, baseSearchable, {
+        autoFollowUpPaused: true,
+        unseenAutoMsgCount: { $gte: 5 },
+      });
+    } else if (category === 'push_failed') {
+      Object.assign(filter, baseSearchable, {
+        lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] },
+      });
+    } else if (category === 'dormant_3d') {
+      Object.assign(filter, baseSearchable, {
+        lastMessageAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo },
+      });
+    } else if (category === 'dormant_7d') {
+      Object.assign(filter, baseSearchable, {
+        lastMessageAt: { $lte: sevenDaysAgo },
+      });
+    } else if (category === 'double_lost') {
+      Object.assign(filter, baseSearchable, {
+        hadUnmatchedSearch: true,
+      });
+    } else if (category === 'recovered') {
+      filter.winBackStatus = 'RECOVERED';
+    } else {
+      Object.assign(filter, baseSearchable, {
+        $or: [
+          { autoFollowUpPaused: true },
+          { unseenAutoMsgCount: { $gte: 1 } },
+          { lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] } },
+          { lastMessageAt: { $lte: threeDaysAgo } },
+          { winBackStatus: { $in: ['SENT_WHATSAPP', 'RECOVERED'] } },
+        ],
+      });
+    }
+
+    if (area && String(area).trim()) {
+      const rx = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$and = (filter.$and || []).concat([
+        { $or: [{ 'state.area': rx }, { 'state.subArea': rx }, { userName: rx }, { userPhone: rx }] },
+      ]);
+    }
+
+    const [
+      total,
+      rawSessions,
+      pausedUnseenCount,
+      pushFailedCount,
+      dormant3dCount,
+      dormant7dCount,
+      doubleLostCount,
+      recoveredCount,
+      whatsappSentCount,
+    ] = await Promise.all([
+      ChatSession.countDocuments(filter),
+      ChatSession.find(filter)
+        .sort({ autoFollowUpPaused: -1, unseenAutoMsgCount: -1, lastMessageAt: -1 })
+        .skip(skip)
+        .limit(safeLimit)
+        .populate('userId', 'name phoneNumber isPaid lastActiveAt createdAt fcmToken pushTokenDead')
+        .lean(),
+      ChatSession.countDocuments({ ...baseSearchable, autoFollowUpPaused: true, unseenAutoMsgCount: { $gte: 5 } }),
+      ChatSession.countDocuments({ ...baseSearchable, lastPushStatus: { $in: ['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'] } }),
+      ChatSession.countDocuments({ ...baseSearchable, lastMessageAt: { $lte: threeDaysAgo, $gt: sevenDaysAgo } }),
+      ChatSession.countDocuments({ ...baseSearchable, lastMessageAt: { $lte: sevenDaysAgo } }),
+      ChatSession.countDocuments({ ...baseSearchable, hadUnmatchedSearch: true }),
+      ChatSession.countDocuments({ winBackStatus: 'RECOVERED' }),
+      ChatSession.countDocuments({ winBackStatus: { $in: ['SENT_WHATSAPP', 'RECOVERED'] } }),
+    ]);
+
+    const items = rawSessions.map((s) => {
+      const u = s.userId && typeof s.userId === 'object' ? s.userId : null;
+      const phone = u?.phoneNumber || s.userPhone || '';
+      const name = u?.name || s.userName || (phone ? 'গ্রাহক' : 'অশনাক্তকৃত ইউজার');
+      const lastAct = u?.lastActiveAt || s.lastChatSeenAt || s.lastMessageAt;
+      const daysInactive = lastAct
+        ? Math.max(0, Math.floor((now.getTime() - new Date(lastAct).getTime()) / (24 * 3600 * 1000)))
+        : 0;
+      const pushHealthy =
+        !u?.pushTokenDead &&
+        Boolean(u?.fcmToken) &&
+        !['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'].includes(s.lastPushStatus);
+
+      return {
+        sessionId: s.sessionId,
+        userId: u?._id?.toString() || '',
+        deviceId: s.deviceId || '',
+        userName: name,
+        userPhone: phone,
+        isPaid: Boolean(u?.isPaid),
+        state: s.state || {},
+        lastUserMessage: s.lastUserMessage || '',
+        unseenAutoMsgCount: s.unseenAutoMsgCount || 0,
+        totalAutoMsgsSent: s.totalAutoMsgsSent || 0,
+        totalSeenCount: s.totalSeenCount || 0,
+        autoFollowUpPaused: Boolean(s.autoFollowUpPaused),
+        lastAutoMsgSentAt: s.lastAutoMsgSentAt,
+        lastChatSeenAt: s.lastChatSeenAt,
+        lastActiveAt: lastAct,
+        daysInactive,
+        lastPushStatus: s.lastPushStatus || 'NONE',
+        lastPushError: s.lastPushError || '',
+        pushTokenDead: Boolean(u?.pushTokenDead),
+        pushHealthy,
+        hadUnmatchedSearch: Boolean(s.hadUnmatchedSearch),
+        whatsappWinBackSentAt: s.whatsappWinBackSentAt,
+        winBackStatus: s.winBackStatus || 'NONE',
+        winBackRecoveredAt: s.winBackRecoveredAt,
+      };
+    });
+
+    return {
+      summary: {
+        pausedUnseenCount,
+        pushFailedCount,
+        dormant3dCount,
+        dormant7dCount,
+        doubleLostCount,
+        recoveredCount,
+        whatsappSentCount,
+      },
+      items,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  async markWinBackWhatsappSent({ sessionId = '', userId = '', phone = '' } = {}) {
+    const now = new Date();
+    const cleanSid = String(sessionId || '').trim();
+    const cleanUid = String(userId || '').trim();
+    const cleanPhone = String(phone || '').trim();
+
+    const orConds = [];
+    if (cleanSid) orConds.push({ sessionId: cleanSid });
+    if (cleanUid && /^[a-f\d]{24}$/i.test(cleanUid)) orConds.push({ userId: cleanUid });
+    if (cleanPhone) orConds.push({ userPhone: cleanPhone });
+
+    if (orConds.length > 0) {
+      await ChatSession.updateMany(
+        { $or: orConds },
+        { $set: { whatsappWinBackSentAt: now, winBackStatus: 'SENT_WHATSAPP' } }
+      );
+    }
+
+    if (cleanUid && /^[a-f\d]{24}$/i.test(cleanUid)) {
+      await User.updateOne(
+        { _id: cleanUid },
+        { $set: { whatsappWinBackSentAt: now, winBackRecoveredAt: null } }
+      ).catch(() => {});
+    } else if (cleanPhone) {
+      await User.updateOne(
+        { phoneNumber: cleanPhone },
+        { $set: { whatsappWinBackSentAt: now, winBackRecoveredAt: null } }
+      ).catch(() => {});
+    }
+
+    return { ok: true, sentAt: now };
+  }
 }
 
 module.exports = new AdminService();

@@ -1107,12 +1107,15 @@
         <!-- Sub-Tab Switcher -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button onclick="switchDemandSubTab('missed')" id="dlSubBtn-missed" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm transition-all">
                 <i class="fa-solid fa-circle-exclamation mr-1"></i> বাসা পায়নি / সার্চ ও চ্যাট লিড
               </button>
               <button onclick="switchDemandSubTab('views')" id="dlSubBtn-views" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
                 <i class="fa-solid fa-eye mr-1"></i> কে কোন বাসা দেখেছে (রিসেন্ট ভিউ)
+              </button>
+              <button onclick="switchDemandSubTab('winback')" id="dlSubBtn-winback" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
+                <i class="fa-solid fa-arrows-spin mr-1 text-rose-500"></i> ঘুমিয়ে পড়া / Win-Back লিড
               </button>
             </div>
             <button onclick="fetchDemandDashboard(true)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 self-start sm:self-auto">
@@ -1211,6 +1214,41 @@
               <div class="py-8 text-center text-slate-400 text-xs">লোড হচ্ছে...</div>
             </div>
             <div id="dlViewsPagination" class="flex justify-between items-center text-xs text-slate-500 pt-1"></div>
+          </div>
+
+          <!-- SUB-TAB 3: WIN-BACK & UNSEEN LEADS (WHATSAPP RECOVERY) -->
+          <div id="dlPanel-winback" class="p-4 space-y-4 hidden">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button onclick="setWinBackCategory('all')" id="wbCat-all" class="px-3 py-1.5 rounded-full font-extrabold bg-slate-900 text-white">সব Win-Back</button>
+              <button onclick="setWinBackCategory('unseen_paused')" id="wbCat-unseen_paused" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                🚫 ৫ মেসেজেও Seen করেনি <span id="wbCount-paused" class="ml-1 font-black">0</span>
+              </button>
+              <button onclick="setWinBackCategory('push_failed')" id="wbCat-push_failed" class="px-3 py-1.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                📵 পুশ বন্ধ / পৌঁছায়নি <span id="wbCount-push" class="ml-1 font-black">0</span>
+              </button>
+              <button onclick="setWinBackCategory('dormant_3d')" id="wbCat-dormant_3d" class="px-3 py-1.5 rounded-full font-bold bg-sky-50 text-sky-800 border border-sky-200">
+                😴 ৩–৭ দিন নিষ্ক্রিয় <span id="wbCount-3d" class="ml-1 font-black">0</span>
+              </button>
+              <button onclick="setWinBackCategory('dormant_7d')" id="wbCat-dormant_7d" class="px-3 py-1.5 rounded-full font-bold bg-purple-50 text-purple-800 border border-purple-200">
+                💤 ৭+ দিন নিষ্ক্রিয় <span id="wbCount-7d" class="ml-1 font-black">0</span>
+              </button>
+              <button onclick="setWinBackCategory('double_lost')" id="wbCat-double_lost" class="px-3 py-1.5 rounded-full font-bold bg-orange-50 text-orange-800 border border-orange-200">
+                💔 ০ বাসা + মিসড <span id="wbCount-double" class="ml-1 font-black">0</span>
+              </button>
+              <button onclick="setWinBackCategory('recovered')" id="wbCat-recovered" class="px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                🎉 ফিরে এসেছে (Recovered) <span id="wbCount-recovered" class="ml-1 font-black">0</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <input type="text" id="wbAreaSearchInput" placeholder="নাম, ফোন বা এলাকা দিয়ে খুঁজুন..." onkeydown="if(event.key==='Enter') fetchWinBackLeads(1)" class="flex-1 min-w-[200px] text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white">
+              <button onclick="fetchWinBackLeads(1)" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
+            </div>
+
+            <div id="dlWinBackList" class="space-y-3">
+              <div class="py-8 text-center text-slate-400 text-xs">Win-Back লিড লোড হচ্ছে...</div>
+            </div>
+            <div id="dlWinBackPagination" class="flex justify-between items-center text-xs text-slate-500 pt-1"></div>
           </div>
         </div>
       </section>
@@ -7414,9 +7452,11 @@
       });
     }
 
+    let currentWinBackCategory = 'all';
+
     function switchDemandSubTab(sub) {
       currentDemandSubTab = sub;
-      ['missed', 'views'].forEach(k => {
+      ['missed', 'views', 'winback'].forEach(k => {
         const btn = document.getElementById(`dlSubBtn-${k}`);
         const panel = document.getElementById(`dlPanel-${k}`);
         if (btn) {
@@ -7428,15 +7468,124 @@
       });
       if (sub === 'missed') fetchDemandInsights(1);
       if (sub === 'views') fetchRecentUserViews(1);
+      if (sub === 'winback') fetchWinBackLeads(1);
     }
 
     async function fetchDemandDashboard(isManual = false) {
       if (currentDemandSubTab === 'missed') {
         await fetchDemandInsights(1);
-      } else {
+      } else if (currentDemandSubTab === 'views') {
         await fetchRecentUserViews(1);
+      } else {
+        await fetchWinBackLeads(1);
       }
       if (isManual) showToast('ডিমান্ড ও ভিউ ডেটা রিফ্রেশ হয়েছে');
+    }
+
+    function setWinBackCategory(cat) {
+      currentWinBackCategory = cat;
+      ['all', 'unseen_paused', 'push_failed', 'dormant_3d', 'dormant_7d', 'double_lost', 'recovered'].forEach(k => {
+        const b = document.getElementById(`wbCat-${k}`);
+        if (!b) return;
+        b.classList.toggle('ring-2', k === cat);
+        b.classList.toggle('ring-slate-900', k === cat);
+      });
+      fetchWinBackLeads(1);
+    }
+
+    async function fetchWinBackLeads(page = 1) {
+      const area = (document.getElementById('wbAreaSearchInput')?.value || '').trim();
+      const container = document.getElementById('dlWinBackList');
+      if (!container) return;
+
+      try {
+        const params = new URLSearchParams({ category: currentWinBackCategory, page, limit: 25 });
+        if (area) params.set('area', area);
+        const res = await apiCall(`/winback-leads?${params.toString()}`);
+        const s = res.summary || {};
+        document.getElementById('wbCount-paused').textContent = s.pausedUnseenCount || 0;
+        document.getElementById('wbCount-push').textContent = s.pushFailedCount || 0;
+        document.getElementById('wbCount-3d').textContent = s.dormant3dCount || 0;
+        document.getElementById('wbCount-7d').textContent = s.dormant7dCount || 0;
+        document.getElementById('wbCount-double').textContent = s.doubleLostCount || 0;
+        document.getElementById('wbCount-recovered').textContent = s.recoveredCount || 0;
+
+        const items = res.items || [];
+        if (items.length === 0) {
+          container.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs">এই ক্যাটাগরিতে কোনো Win-Back লিড নেই 🎉</div>';
+        } else {
+          container.innerHTML = items.map(u => {
+            const st = u.state || {};
+            const pushBadge = u.pushHealthy
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">🟢 পুশ চালু</span>'
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">🔴 পুশ বন্ধ/ফেল (${escapeHtml(u.lastPushStatus)})</span>`;
+
+            const autoBadge = u.autoFollowUpPaused
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900">🚫 ${u.unseenAutoMsgCount}/5 Unseen (Paused)</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">অটো-মেসেজ: ${u.totalAutoMsgsSent}টি (Unseen: ${u.unseenAutoMsgCount})</span>`;
+
+            let wbBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">WhatsApp বাকি</span>';
+            if (u.winBackStatus === 'RECOVERED') {
+              wbBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">🎉 ফিরে এসেছে (Recovered)</span>';
+            } else if (u.winBackStatus === 'SENT_WHATSAPP') {
+              wbBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">💬 WhatsApp পাঠানো হয়েছে</span>';
+            }
+
+            const payloadJson = encodeURIComponent(JSON.stringify({
+              isWinBack: true,
+              sessionId: u.sessionId || '',
+              userId: u.userId || '',
+              deviceId: u.deviceId || '',
+              phone: u.userPhone || '',
+              name: u.userName || '',
+              area: st.area || '',
+              subArea: st.subArea || '',
+              tenantType: st.tenantType || '',
+              isMess: st.isMess === true,
+              maxPrice: st.budgetMax || '',
+            }));
+
+            return `
+              <div class="bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl p-3.5 space-y-2 shadow-xs transition-all">
+                <div class="flex flex-wrap justify-between items-start gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(u.userName)}</span>
+                      <span class="font-mono text-xs text-slate-600">${escapeHtml(u.userPhone || 'নম্বর নেই')}</span>
+                      ${pushBadge}
+                      ${autoBadge}
+                      ${wbBadge}
+                    </div>
+                    <div class="text-xs text-slate-600 mt-1">
+                      চাহিদা: <strong>${escapeHtml(st.area || 'অজানা')}</strong>${st.subArea ? ` (${escapeHtml(st.subArea)})` : ''}
+                      ${st.isMess ? ' • মেস সিট' : (st.tenantType ? ` • ${escapeHtml(st.tenantType)}` : '')}
+                      ${st.budgetMax ? ` • ≤ ৳${Number(st.budgetMax).toLocaleString('en-US')}` : ''}
+                      <span class="ml-2 text-rose-700 font-bold">• নিষ্ক্রিয়: ${u.daysInactive} দিন</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${u.userPhone ? `<a href="tel:${escapeHtmlAttr(u.userPhone)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold"><i class="fa-solid fa-phone mr-1"></i>কল</a>` : ''}
+                    <button onclick="openDemandMatchFromEncoded('${payloadJson}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">
+                      <i class="fa-brands fa-whatsapp mr-1"></i> Win-Back WhatsApp পাঠান
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const p = res.pagination || {};
+        document.getElementById('dlWinBackPagination').innerHTML = `
+          <span>মোট: ${p.total || 0} জন • পেজ ${p.page || 1} / ${p.totalPages || 1}</span>
+          <div class="flex gap-2">
+            ${(p.page || 1) > 1 ? `<button onclick="fetchWinBackLeads(${p.page - 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">আগের</button>` : ''}
+            ${(p.page || 1) < (p.totalPages || 1) ? `<button onclick="fetchWinBackLeads(${p.page + 1})" class="px-3 py-1 rounded-lg border border-slate-200 bg-white font-bold">পরের</button>` : ''}
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = `<div class="py-8 text-center text-rose-500 font-bold text-xs">${escapeHtml(err.message)}</div>`;
+      }
     }
 
     function filterDemandByArea(area) {
@@ -7836,15 +7985,30 @@
         return `${num}. ${p.title}\n📍 এলাকা: ${loc}\n💰 ভাড়া: ${rent}\n🆔 পোস্ট আইডি: ${code}`;
       }).join('\n\n');
 
-      box.value = `আসসালামু আলাইকুম ${greetingName},\nবাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদার সাথে মিলে যাওয়া সেরা ${selected.length}টি বাসার তালিকা নিচে দেওয়া হলো:\n\n${lines}\n\n📲 বাসাবন্ধু অ্যাপের সার্চ বক্সে গিয়ে এই পোস্ট আইডিগুলো (যেমন: ${selected[0]?.propertyCode || ''}) লিখে সার্চ করলেই সরাসরি প্রতিটি বাসার ছবি, বিস্তারিত ও বাড়িওয়ালার নম্বর দেখতে পারবেন!`;
+      const introLine = currentDemandContext?.isWinBack
+        ? `বাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার পছন্দের এলাকায় নতুন কয়েকটি বাসা উঠেছে (হয়তো ফোনের নোটিফিকেশন অফ থাকায় দেখতে পাননি):`
+        : `বাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদার সাথে মিলে যাওয়া সেরা ${selected.length}টি বাসার তালিকা নিচে দেওয়া হলো:`;
+
+      box.value = `আসসালামু আলাইকুম ${greetingName},\n${introLine}\n\n${lines}\n\n📲 বাসাবন্ধু অ্যাপের সার্চ বক্সে গিয়ে এই পোস্ট আইডিগুলো (যেমন: ${selected[0]?.propertyCode || ''}) লিখে সার্চ করলেই সরাসরি প্রতিটি বাসার ছবি, বিস্তারিত ও বাড়িওয়ালার নম্বর দেখতে পারবেন!`;
     }
 
     async function markCurrentDemandSent() {
-      if (!currentDemandLogId) return;
-      try {
-        await apiCall(`/demand-insights/${currentDemandLogId}/status`, 'PATCH', { status: 'SENT_WHATSAPP' });
-        if (currentDemandSubTab === 'missed') fetchDemandInsights(1);
-      } catch (_) {}
+      if (currentDemandLogId) {
+        try {
+          await apiCall(`/demand-insights/${currentDemandLogId}/status`, 'PATCH', { status: 'SENT_WHATSAPP' });
+          if (currentDemandSubTab === 'missed') fetchDemandInsights(1);
+        } catch (_) {}
+      }
+      if (currentDemandContext?.isWinBack || currentDemandContext?.sessionId || currentDemandContext?.userId) {
+        try {
+          await apiCall('/winback-leads/mark-whatsapp', 'POST', {
+            sessionId: currentDemandContext.sessionId || '',
+            userId: currentDemandContext.userId || '',
+            phone: document.getElementById('dmCustomPhoneInput')?.value || currentDemandContext.phone || '',
+          });
+          if (currentDemandSubTab === 'winback') fetchWinBackLeads(1);
+        } catch (_) {}
+      }
     }
 
     async function copyDemandWaMessage() {

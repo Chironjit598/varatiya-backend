@@ -695,6 +695,40 @@ class AdminController {
       next(error);
     }
   }
+
+  /**
+   * API: Win-Back Leads (5-Unseen Paused, Push Failed/Dead, Dormant Users)
+   * GET /admin/api/winback-leads
+   */
+  async getWinBackLeads(req, res, next) {
+    try {
+      const result = await adminService.getWinBackLeads(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'Win-Back লিড লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * API: Mark Win-Back WhatsApp Sent
+   * POST /admin/api/winback-leads/mark-whatsapp
+   */
+  async markWinBackWhatsappSent(req, res, next) {
+    try {
+      const result = await adminService.markWinBackWhatsappSent(req.body || {});
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'WhatsApp স্ট্যাটাস সংরক্ষিত হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AdminController();

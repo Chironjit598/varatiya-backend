@@ -34,6 +34,14 @@ const chatMessageItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    isAutoFollowUp: {
+      type: Boolean,
+      default: false,
+    },
+    triggerType: {
+      type: String,
+      default: '',
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -68,6 +76,12 @@ const chatSessionSchema = new mongoose.Schema(
       default: '',
       index: true,
     },
+    deviceId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
     state: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
@@ -81,6 +95,12 @@ const chatSessionSchema = new mongoose.Schema(
       type: [chatMessageItemSchema],
       default: [],
     },
+    sentPropertyIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Property',
+      },
+    ],
     messageCount: {
       type: Number,
       default: 0,
@@ -89,6 +109,73 @@ const chatSessionSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
       index: true,
+    },
+    lastAutoMsgSentAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    lastChatSeenAt: {
+      type: Date,
+      default: Date.now,
+    },
+    unseenAutoMsgCount: {
+      type: Number,
+      default: 0,
+      index: true,
+    },
+    autoFollowUpPaused: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    foundHouseStatus: {
+      type: String,
+      enum: ['SEARCHING', 'FOUND'],
+      default: 'SEARCHING',
+      index: true,
+    },
+    hadUnmatchedSearch: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    lastPushStatus: {
+      type: String,
+      enum: ['NONE', 'SENT', 'NO_TOKEN', 'TOKEN_DEAD', 'FAILED'],
+      default: 'NONE',
+      index: true,
+    },
+    lastPushError: {
+      type: String,
+      default: '',
+    },
+    lastPushSentAt: {
+      type: Date,
+      default: null,
+    },
+    totalAutoMsgsSent: {
+      type: Number,
+      default: 0,
+    },
+    totalSeenCount: {
+      type: Number,
+      default: 0,
+    },
+    whatsappWinBackSentAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    winBackStatus: {
+      type: String,
+      enum: ['NONE', 'SENT_WHATSAPP', 'RECOVERED', 'FOUND_HOUSE'],
+      default: 'NONE',
+      index: true,
+    },
+    winBackRecoveredAt: {
+      type: Date,
+      default: null,
     },
   },
   {

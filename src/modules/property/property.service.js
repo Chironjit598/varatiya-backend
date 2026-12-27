@@ -312,6 +312,16 @@ class PropertyService {
       console.error('[Alert Match Warning]:', err.message);
     }
 
+    // Real-time AI chatbot push alert to seekers searching in this area
+    try {
+      const chatRetentionService = require('../chat/chatRetention.service');
+      chatRetentionService.onNewPropertyCreated(property).catch((retErr) => {
+        console.error('[ChatRetention NewProp Warning]:', retErr.message);
+      });
+    } catch (retErr) {
+      console.error('[ChatRetention Require Warning]:', retErr.message);
+    }
+
     return this.formatProperty(property);
   }
 
