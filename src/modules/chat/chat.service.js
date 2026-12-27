@@ -268,6 +268,10 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
         break;
       }
 
+      if (areaObj.name && areaObj.name.toLowerCase() === 'dhaka') {
+        continue;
+      }
+
       const areaTokens = [areaObj.name, areaObj.banglaName, ...(areaObj.aliases || [])]
         .map((t) => String(t || '').toLowerCase().trim())
         .filter((t) => t.length >= 3);
@@ -368,12 +372,22 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     hasNewSearchSignal = true;
   }
 
+  // If user didn't give any new search signal, OR asked an advisory/comparative question ("mirpur naki dhanmondi konta valo?") without explicitly asking to fetch listings -> let AI answer as a question
+  const isAdvisoryOrComparative =
+    /(নাকি|naki|কোনটা|konta|ভালো হবে|valo hobe|bhalo hobe|কি করব|কী করব|ki korbo|kivabe|কীভাবে|কিভাবে|কেন|kno|keno|মানুষের মত|মানুষের মতো|manuser moto)/i.test(
+      normalized
+    ) && !/(বাজেট|budget|খুঁজে দাও|খুঁজে দিন|দেখাও|দেখান|basa lagbe|room lagbe|বাসা লাগবে|সিট লাগবে)/i.test(normalized);
+
   const looksLikeQuestionOrChat =
-    /(কীভাবে|কিভাবে|kivabe|কি ভাবে|কী ভাবে|কেন|kno|keno|কত|koto|কোথায়|kothay|কি|কী|\?|প্যাকেজ|package|নাম্বার|নম্বর|number|কল|call|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad|পোস্ট করব|পোস্ট করতে|post korbo|ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|valo|তুমি কে|tumi ke|নাম কি|সাহায্য)/i.test(
+    isAdvisoryOrComparative ||
+    /(কত|koto|কোথায়|kothay|\?|প্যাকেজ|package|নাম্বার|নম্বর|number|কল|call|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad|পোস্ট করব|পোস্ট করতে|post korbo|ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|valo|তুমি কে|tumi ke|নাম কি|সাহায্য)/i.test(
       normalized
     );
 
-  if (intent === 'search' && !hasNewSearchSignal && (looksLikeQuestionOrChat || text.length > 0)) {
+  if (isAdvisoryOrComparative) {
+    intent = 'question';
+    hasNewSearchSignal = false;
+  } else if (intent === 'search' && !hasNewSearchSignal && (looksLikeQuestionOrChat || text.length > 0)) {
     intent = 'question';
   }
 
@@ -385,11 +399,13 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
 }
 
 /**
- * Call Google Gemini API (Flash-Lite) using x-goog-api-key header (compatible with both AQ. and AIza keys).
+ * Call Google Gemini API supporting BOTH:
+ * - Express Mode keys ("AQ....") -> aiplatform.googleapis.com
+ * - Gemini Developer / AI Studio keys ("AIza...") -> generativelanguage.googleapis.com
  */
 async function callGeminiExtractor({ message, history = [], currentState = {} }) {
   const apiKey = (env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { result: null, diagnostic: 'no_api_key' };
 
   const configuredModel = (env.GEMINI_MODEL || '').trim();
   const modelCandidates = Array.from(
@@ -401,6 +417,9 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     ])
   );
 
+  const isExpressKey = apiKey.startsWith('AQ.');
+  const endpointTypes = isExpressKey ? ['aiplatform', 'generativelanguage'] : ['generativelanguage', 'aiplatform'];
+
   const validAreaNames = (locationHelper.BD_AREAS || []).slice(0, 45).map((a) => a.name).join(', ');
   const recentHistory = Array.isArray(history)
     ? history
@@ -410,21 +429,21 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     : '';
 
   const systemPrompt = [
-    'You are "বাসাবন্ধু সহকারী" (BasaBondhu Assistant), a polite, intelligent Bangladeshi house-rental AI assistant.',
-    'Understand both Bengali and Banglish cleanly.',
-    'APP FACTS (use when user asks questions):',
-    '- Users browse To-Let ads on BasaBondhu. To unlock unlimited landlord phone numbers for 1 month, there is a 100 Tk/month package (পেমেন্ট বিকাশ/নগদে করা যায়).',
-    '- If a user has no time or cannot find a home, our field team finds a matching home in 7 days for 1,000 Tk ("টিম দিয়ে বাসা খুঁজে নিন").',
-    '- Users can set Free Alerts ("ফ্রি এলার্ট") to get push notifications when new listings arrive.',
-    '- Users can search any house directly by its Post ID (#123456) in the search bar, and post To-Let ads for free via "পোস্ট দিন".',
-    `Known area enum names (use exact English name when possible): ${validAreaNames}`,
+    'You are "বাসাবন্ধু সহকারী" (BasaBondhu Assistant), a warm, witty, genuinely helpful Bangladeshi human-like house-rental advisor.',
+    'Talk naturally like a real friendly Bangladeshi person in clean, polite Bengali (using "আপনি" / warm conversational tone). Understand Bengali, Banglish, and English effortlessly.',
+    'APP FACTS (use naturally when asked):',
+    '- BasaBondhu helps people find Family flats, Bachelor seats/rooms, Sublets, and Messes across Dhaka and Bangladesh.',
+    '- Users browse listings and get free starter owner contacts; for unlimited landlord numbers for 1 month, there is a 100 Tk/month package (bKash/Nagad).',
+    '- For busy users or urgent needs, our House Hunter field team physically finds and finalizes a home in 7 days for 1,000 Tk.',
+    '- Users can set Free Alerts ("ফ্রি এলার্ট") for instant notifications, search by Post ID (#123456), or post To-Let ads for free.',
+    `Known area enum names (use exact English name when user asks to search): ${validAreaNames}`,
     'Allowed tenantType values: "Family", "Bachelor (Male)", "Bachelor (Female)", "Sublet", "Hindu Mess", or null.',
-    `Already collected search state from earlier messages: ${JSON.stringify(currentState)}`,
-    'CRITICAL ROUTING RULES:',
-    '1. If the user is asking a general question (e.g., about packages, 100 Tk, 1000 Tk team service, how to get owner phone number, how to post, greetings, thanks, or off-topic question), set intent="question", shouldSearchDatabase=false, and write a direct, helpful Bengali replyText answering their exact question. DO NOT repeat old house results!',
-    '2. If the user asks whether new houses came today (e.g., "আজকে কি নতুন বাসা এসেছে?", "ajke ki new basa esece"), set intent="new_today", shouldSearchDatabase=true.',
-    '3. If the user says "অন্য এলাকা" / "সব এলাকা" without picking a specific area yet, set clearArea=true, intent="clarify", shouldSearchDatabase=false, and politely ask which area they want.',
-    '4. Only set intent="search" and shouldSearchDatabase=true when the user actually asks to find houses or adds/changes area, tenantType, budget, or bedrooms.',
+    `Current session state: ${JSON.stringify(currentState)}`,
+    'CRITICAL INSTRUCTIONS:',
+    '1. Answer EVERY question thoughtfully like a human advisor! If user asks a comparison ("Mirpur naki Dhanmondi student der jonno valo?"), newcomer advice ("Dhakay notun aschi ki korbo?"), pricing/package questions, or general chat, set intent="question", shouldSearchDatabase=false, and write a warm, genuinely helpful 2-4 sentence Bengali answer in replyText. Do NOT dump properties unless they asked to see listings!',
+    '2. If user asks whether new houses came today ("ajke ki new basa esece?"), set intent="new_today", shouldSearchDatabase=true.',
+    '3. If user asks to see another area without naming one, set clearArea=true, intent="clarify", shouldSearchDatabase=false, and ask which area they prefer.',
+    '4. Only set intent="search" and shouldSearchDatabase=true when user asks to find/show listings or gives area/budget/room criteria to search.',
     '5. Never invent fake apartments, prices, or phone numbers; the backend database supplies real listings.',
     'Respond ONLY as valid JSON:',
     '{',
@@ -438,7 +457,7 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     '  "moveDate": string|null,',
     '  "intent": "search"|"new_today"|"question"|"clarify"|"human_help"|"reset",',
     '  "shouldSearchDatabase": boolean,',
-    '  "replyText": "Polite, accurate 1-4 sentence Bengali response answering the user directly."',
+    '  "replyText": "Warm, human-like Bengali reply directly answering the user."',
     '}',
   ].join('\n');
 
@@ -446,70 +465,89 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     ? `Recent chat:\n${recentHistory}\n\nLatest User message: ${message}`
     : `User message: ${message}`;
 
-  for (const model of modelCandidates) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  let lastDiagnostic = 'unknown';
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: userPrompt }],
+  for (const endpointType of endpointTypes) {
+    for (const model of modelCandidates) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 9000);
+        const url =
+          endpointType === 'aiplatform'
+            ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+            : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+        const headers =
+          endpointType === 'aiplatform'
+            ? { 'Content-Type': 'application/json' }
+            : { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
             },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 320,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: userPrompt }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 420,
+              responseMimeType: 'application/json',
+            },
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
 
-      if (res.status === 404) {
-        // Model name not enabled on this endpoint; try next fallback model
-        continue;
+        if (res.status === 404) {
+          lastDiagnostic = `${endpointType}_${model}_404`;
+          continue;
+        }
+
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          lastDiagnostic = `${endpointType}_${model}_http_${res.status}`;
+          console.warn(`[AI Chat] ${lastDiagnostic}: ${errTxt.slice(0, 180)}`);
+          // Break inner model loop and try alternate endpoint type if auth/key rejected
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            break;
+          }
+          continue;
+        }
+
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!rawText) {
+          lastDiagnostic = `${endpointType}_${model}_empty`;
+          continue;
+        }
+
+        const cleanedJson = rawText
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```$/i, '')
+          .trim();
+        const parsed = JSON.parse(cleanedJson);
+        return { result: parsed, diagnostic: `ok_${endpointType}_${model}` };
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          lastDiagnostic = `${endpointType}_${model}_timeout`;
+          console.warn(`[AI Chat] ${lastDiagnostic}`);
+          break;
+        }
+        lastDiagnostic = `${endpointType}_${model}_err`;
+        console.warn(`[AI Chat] ${lastDiagnostic}:`, err?.message || err);
       }
-
-      if (!res.ok) {
-        const errTxt = await res.text().catch(() => '');
-        console.warn(`[AI Chat] Gemini (${model}) HTTP ${res.status}: ${errTxt.slice(0, 200)}`);
-        return null;
-      }
-
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!rawText) return null;
-
-      const cleanedJson = rawText
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/```$/i, '')
-        .trim();
-      return JSON.parse(cleanedJson);
-    } catch (err) {
-      if (err?.name === 'AbortError') {
-        console.warn(`[AI Chat] Gemini (${model}) timed out`);
-        return null;
-      }
-      console.warn(`[AI Chat] Gemini (${model}) error:`, err?.message || err);
-      return null;
     }
   }
 
-  return null;
+  return { result: null, diagnostic: lastDiagnostic };
 }
 
 function getStartOfTodayBST() {
@@ -1023,15 +1061,20 @@ class ChatService {
     let aiReply = null;
     let intent = parsed.intent;
     let aiWantsDbSearch = null;
+    let aiPowered = false;
+    let aiDiagnostic = parsed.usedAiNeeded ? 'not_run' : 'skipped_local';
 
     if (parsed.usedAiNeeded && intent !== 'reset') {
-      const aiResult = await callGeminiExtractor({
+      const geminiOut = await callGeminiExtractor({
         message,
         history,
         currentState: finalState,
       });
+      aiDiagnostic = geminiOut?.diagnostic || 'null';
+      const aiResult = geminiOut?.result || null;
 
       if (aiResult && typeof aiResult === 'object') {
+        aiPowered = true;
         if (aiResult.intent === 'reset') {
           return this.assist({
             message: '',
@@ -1089,7 +1132,7 @@ class ChatService {
     const shouldQuery =
       intent === 'new_today' ||
       (intent === 'search' &&
-        (aiWantsDbSearch === true || parsed.hasNewSearchSignal || quickAction != null) &&
+        (aiWantsDbSearch === true || (!aiPowered && parsed.hasNewSearchSignal) || quickAction != null) &&
         Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax)));
 
     let matchResult = { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
@@ -1125,6 +1168,8 @@ class ChatService {
         todayOtherAreasFallback,
         originalArea: originalAreaForToday,
       });
+    } else if (shouldQuery && matchResult.properties.length > 0 && aiReply && !matchResult.broadenedFromSubArea) {
+      replyText = `${aiReply} (মোট ${matchResult.totalMatched}টি বাসা পাওয়া গেছে — নিচে দেখুন)`;
     } else {
       replyText =
         shouldQuery || intent === 'reset' || intent === 'human_help' || !aiReply
@@ -1158,6 +1203,8 @@ class ChatService {
       quickReplies,
       showAlertCta,
       showHouseHunterCta,
+      aiPowered,
+      aiDiagnostic,
     };
 
     if (intent !== 'reset') {
