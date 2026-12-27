@@ -35,7 +35,7 @@ const env = {
       ? Number(process.env.GUEST_FREE_CONTACT_LIMIT)
       : 0,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-flash-latest',
 };
 
 module.exports = env;

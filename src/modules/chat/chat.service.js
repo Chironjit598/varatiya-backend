@@ -398,27 +398,67 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
   return { intent, state, hasNewSearchSignal, usedAiNeeded };
 }
 
+let cachedWorkingGeminiTarget = null; // { endpointType, model, variant }
+
+async function discoverAvailableGeminiModels(apiKey) {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      method: 'GET',
+      headers: { 'x-goog-api-key': apiKey },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const usable = models
+      .filter(
+        (m) =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini/i.test(m.name || '') &&
+          !/(embedding|aqa|imagen|veo|tts|robotics|computer-use)/i.test(m.name || '')
+      )
+      .map((m) => String(m.name).replace(/^models\//, ''));
+    // Prefer flash / lite models first for low latency and low cost
+    usable.sort((a, b) => {
+      const score = (name) =>
+        (/flash/i.test(name) ? 0 : 10) + (/lite/i.test(name) ? 0 : 2) + (/latest/i.test(name) ? 0 : 1);
+      return score(a) - score(b);
+    });
+    return usable.slice(0, 6);
+  } catch (_) {
+    return [];
+  }
+}
+
 /**
- * Call Google Gemini API supporting BOTH:
- * - Express Mode keys ("AQ....") -> aiplatform.googleapis.com
- * - Gemini Developer / AI Studio keys ("AIza...") -> generativelanguage.googleapis.com
+ * Call Google Gemini API with automatic model discovery & support for both:
+ * - generativelanguage.googleapis.com (Google AI Studio & standard Gemini keys, incl. AQ./AIza)
+ * - aiplatform.googleapis.com (Vertex Express fallback)
  */
 async function callGeminiExtractor({ message, history = [], currentState = {} }) {
   const apiKey = (env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { result: null, diagnostic: 'no_api_key' };
 
   const configuredModel = (env.GEMINI_MODEL || '').trim();
-  const modelCandidates = Array.from(
+  const baseModels = Array.from(
     new Set([
-      ...(configuredModel && configuredModel !== 'gemini-3.5-flash-lite' ? [configuredModel] : []),
-      'gemini-2.5-flash-lite',
+      ...(configuredModel ? [configuredModel] : []),
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-3-flash-preview',
       'gemini-2.5-flash',
-      'gemini-2.0-flash',
     ])
   );
 
-  const isExpressKey = apiKey.startsWith('AQ.');
-  const endpointTypes = isExpressKey ? ['aiplatform', 'generativelanguage'] : ['generativelanguage', 'aiplatform'];
+  // Use generativelanguage first because AQ. keys also authenticate there cleanly
+  // while aiplatform Express requires Agent Platform API enabled per project.
+  const endpointTypes = ['generativelanguage', 'aiplatform'];
 
   const validAreaNames = (locationHelper.BD_AREAS || []).slice(0, 45).map((a) => a.name).join(', ');
   const recentHistory = Array.isArray(history)
@@ -468,128 +508,160 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
   const keyPrefix = apiKey.startsWith('AQ.') ? 'AQ' : apiKey.startsWith('AIza') ? 'AIza' : 'other';
   const diagnostics = [`key:${keyPrefix}`];
 
-  for (const endpointType of endpointTypes) {
-    for (const model of modelCandidates) {
-      const url =
-        endpointType === 'aiplatform'
-          ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-          : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const attemptCall = async (endpointType, model) => {
+    const url =
+      endpointType === 'aiplatform'
+        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-      const headers =
-        endpointType === 'aiplatform'
-          ? { 'Content-Type': 'application/json' }
-          : { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
+    const headers =
+      endpointType === 'aiplatform'
+        ? { 'Content-Type': 'application/json' }
+        : { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
 
-      const payloadVariants =
-        endpointType === 'aiplatform'
-          ? [
-              {
-                name: 'full',
-                body: {
-                  systemInstruction: { parts: [{ text: systemPrompt }] },
-                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-                  generationConfig: {
-                    temperature: 0.45,
-                    maxOutputTokens: 420,
-                    responseMimeType: 'application/json',
-                  },
+    const payloadVariants =
+      endpointType === 'aiplatform'
+        ? [
+            {
+              name: 'full',
+              body: {
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                generationConfig: {
+                  temperature: 0.45,
+                  maxOutputTokens: 420,
+                  responseMimeType: 'application/json',
                 },
               },
-              {
-                name: 'plain',
-                body: {
-                  contents: [
-                    {
-                      role: 'user',
-                      parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
-                    },
-                  ],
-                  generationConfig: {
-                    temperature: 0.45,
-                    maxOutputTokens: 420,
-                  },
+            },
+            {
+              name: 'plain',
+              body: {
+                contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+                generationConfig: { temperature: 0.45, maxOutputTokens: 420 },
+              },
+            },
+          ]
+        : [
+            {
+              name: 'full',
+              body: {
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                generationConfig: {
+                  temperature: 0.45,
+                  maxOutputTokens: 420,
+                  responseMimeType: 'application/json',
                 },
               },
-            ]
-          : [
-              {
-                name: 'full',
-                body: {
-                  systemInstruction: { parts: [{ text: systemPrompt }] },
-                  contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-                  generationConfig: {
-                    temperature: 0.45,
-                    maxOutputTokens: 420,
-                    responseMimeType: 'application/json',
-                  },
-                },
-              },
-            ];
+            },
+          ];
 
-      let stopModelLoop = false;
+    for (const variant of payloadVariants) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 9000);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(variant.body),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
 
-      for (const variant of payloadVariants) {
-        try {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 9000);
-          const res = await fetch(url, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(variant.body),
-            signal: controller.signal,
-          });
-          clearTimeout(timeout);
-
-          if (!res.ok) {
-            const errTxt = await res.text().catch(() => '');
-            let shortReason = '';
-            try {
-              const errJson = JSON.parse(errTxt);
-              shortReason = String(errJson?.error?.message || '').replace(/\s+/g, ' ').slice(0, 90);
-            } catch (_) {
-              shortReason = String(errTxt || '').replace(/\s+/g, ' ').slice(0, 90);
-            }
-            const diag = `${endpointType}_${model}_${variant.name}_${res.status}${shortReason ? `(${shortReason})` : ''}`;
-            diagnostics.push(diag);
-            console.warn(`[AI Chat] ${diag}`);
-
-            // If 400 on 'full' variant for aiplatform, allow falling back to 'plain' variant
-            if (res.status === 400 && variant.name === 'full' && payloadVariants.length > 1) {
-              continue;
-            }
-            if (res.status === 401 || res.status === 403) {
-              stopModelLoop = true;
-            }
-            break;
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          let shortReason = '';
+          try {
+            const errJson = JSON.parse(errTxt);
+            shortReason = String(errJson?.error?.message || '').replace(/\s+/g, ' ').slice(0, 90);
+          } catch (_) {
+            shortReason = String(errTxt || '').replace(/\s+/g, ' ').slice(0, 90);
           }
+          const diag = `${endpointType}_${model}_${variant.name}_${res.status}${shortReason ? `(${shortReason})` : ''}`;
+          diagnostics.push(diag);
+          console.warn(`[AI Chat] ${diag}`);
 
-          const data = await res.json();
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (!rawText) {
-            diagnostics.push(`${endpointType}_${model}_${variant.name}_empty`);
-            break;
+          if (res.status === 400 && variant.name === 'full' && payloadVariants.length > 1) {
+            continue;
           }
-
-          const cleanedJson = rawText
-            .replace(/^```json\s*/i, '')
-            .replace(/^```\s*/i, '')
-            .replace(/```$/i, '')
-            .trim();
-          const parsed = JSON.parse(cleanedJson);
-          return { result: parsed, diagnostic: `ok_${endpointType}_${model}_${variant.name}` };
-        } catch (err) {
-          if (err?.name === 'AbortError') {
-            diagnostics.push(`${endpointType}_${model}_${variant.name}_timeout`);
-            stopModelLoop = true;
-            break;
-          }
-          diagnostics.push(`${endpointType}_${model}_${variant.name}_err(${String(err?.message || err).slice(0, 60)})`);
-          break;
+          return { parsed: null, stopEndpoint: res.status === 401 || res.status === 403 };
         }
-      }
 
-      if (stopModelLoop) {
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!rawText) {
+          diagnostics.push(`${endpointType}_${model}_${variant.name}_empty`);
+          return { parsed: null, stopEndpoint: false };
+        }
+
+        const cleanedJson = rawText
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```$/i, '')
+          .trim();
+        const parsed = JSON.parse(cleanedJson);
+        cachedWorkingGeminiTarget = { endpointType, model };
+        return { parsed, diagnostic: `ok_${endpointType}_${model}_${variant.name}`, stopEndpoint: false };
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          diagnostics.push(`${endpointType}_${model}_${variant.name}_timeout`);
+          return { parsed: null, stopEndpoint: true };
+        }
+        diagnostics.push(`${endpointType}_${model}_${variant.name}_err(${String(err?.message || err).slice(0, 60)})`);
+        return { parsed: null, stopEndpoint: false };
+      }
+    }
+
+    return { parsed: null, stopEndpoint: false };
+  };
+
+  if (cachedWorkingGeminiTarget) {
+    const cachedAttempt = await attemptCall(
+      cachedWorkingGeminiTarget.endpointType,
+      cachedWorkingGeminiTarget.model
+    );
+    if (cachedAttempt.parsed) {
+      return { result: cachedAttempt.parsed, diagnostic: cachedAttempt.diagnostic };
+    }
+    cachedWorkingGeminiTarget = null;
+  }
+
+  const triedPairs = new Set();
+
+  for (const endpointType of endpointTypes) {
+    let stopEndpoint = false;
+    for (const model of baseModels) {
+      const pairKey = `${endpointType}:${model}`;
+      if (triedPairs.has(pairKey)) continue;
+      triedPairs.add(pairKey);
+
+      const attempt = await attemptCall(endpointType, model);
+      if (attempt.parsed) {
+        return { result: attempt.parsed, diagnostic: attempt.diagnostic };
+      }
+      if (attempt.stopEndpoint) {
+        stopEndpoint = true;
         break;
+      }
+    }
+
+    // If hardcoded models failed on generativelanguage without auth rejection, dynamically discover usable models
+    if (!stopEndpoint && endpointType === 'generativelanguage') {
+      const discovered = await discoverAvailableGeminiModels(apiKey);
+      if (discovered.length > 0) {
+        diagnostics.push(`discovered:${discovered.slice(0, 3).join(',')}`);
+        for (const model of discovered) {
+          const pairKey = `${endpointType}:${model}`;
+          if (triedPairs.has(pairKey)) continue;
+          triedPairs.add(pairKey);
+
+          const attempt = await attemptCall(endpointType, model);
+          if (attempt.parsed) {
+            return { result: attempt.parsed, diagnostic: attempt.diagnostic };
+          }
+          if (attempt.stopEndpoint) break;
+        }
       }
     }
   }
