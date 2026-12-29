@@ -1117,6 +1117,9 @@
               <button onclick="switchDemandSubTab('winback')" id="dlSubBtn-winback" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
                 <i class="fa-solid fa-arrows-spin mr-1 text-rose-500"></i> ঘুমিয়ে পড়া / Win-Back লিড
               </button>
+              <button onclick="switchDemandSubTab('chats')" id="dlSubBtn-chats" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
+                <i class="fa-solid fa-comments mr-1 text-indigo-600"></i> সব চ্যাট হিস্ট্রি (A to Z) <span id="dlChatsBadge" class="ml-1 px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">0</span>
+              </button>
             </div>
             <button onclick="fetchDemandDashboard(true)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 self-start sm:self-auto">
               <i class="fa-solid fa-rotate mr-1"></i> রিফ্রেশ
@@ -1249,6 +1252,72 @@
               <div class="py-8 text-center text-slate-400 text-xs">Win-Back লিড লোড হচ্ছে...</div>
             </div>
             <div id="dlWinBackPagination" class="flex justify-between items-center text-xs text-slate-500 pt-1"></div>
+          </div>
+
+          <!-- SUB-TAB 4: FULL A-TO-Z CHAT HISTORY (2-COLUMN INBOX VIEWER) -->
+          <div id="dlPanel-chats" class="p-4 space-y-3 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button onclick="setChatHistoryFilter('all')" id="chFilter-all" class="px-3 py-1.5 rounded-full font-extrabold bg-slate-900 text-white">
+                  সব চ্যাট <span id="chCount-all" class="ml-1 opacity-90">0</span>
+                </button>
+                <button onclick="setChatHistoryFilter('today')" id="chFilter-today" class="px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  আজকের <span id="chCount-today" class="ml-1 font-black">0</span>
+                </button>
+                <button onclick="setChatHistoryFilter('unmatched')" id="chFilter-unmatched" class="px-3 py-1.5 rounded-full font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                  বাসা পায়নি <span id="chCount-unmatched" class="ml-1 font-black">0</span>
+                </button>
+                <button onclick="setChatHistoryFilter('paused')" id="chFilter-paused" class="px-3 py-1.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                  পজড (Unseen) <span id="chCount-paused" class="ml-1 font-black">0</span>
+                </button>
+                <button onclick="setChatHistoryFilter('identified')" id="chFilter-identified" class="px-3 py-1.5 rounded-full font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                  নম্বরসহ ইউজার
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="chDateFilter" onchange="fetchChatSessions(1)" class="text-xs py-1.5 px-2.5 rounded-xl border border-slate-200 font-bold bg-white">
+                  <option value="all">তারিখ: সব</option>
+                  <option value="today">আজকে</option>
+                  <option value="yesterday">গতকাল</option>
+                  <option value="last7days">শেষ ৭ দিন</option>
+                  <option value="thisMonth">এই মাস</option>
+                </select>
+                <input type="text" id="chSearchInput" placeholder="নাম, ফোন, এলাকা বা মেসেজ..." onkeydown="if(event.key==='Enter') fetchChatSessions(1)" class="text-xs py-1.5 px-3 rounded-xl border border-slate-200 bg-white w-52">
+                <button onclick="fetchChatSessions(1)" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold">খুঁজুন</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+              <!-- LEFT: Chat Sessions Inbox -->
+              <div class="lg:col-span-5 bg-slate-50/70 border border-slate-200 rounded-2xl flex flex-col overflow-hidden" style="height: 620px;">
+                <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-inbox text-indigo-600 mr-1.5"></i> চ্যাট ইনবক্স</span>
+                  <span id="chInboxMeta" class="text-[11px] font-bold text-slate-500">লোড হচ্ছে...</span>
+                </div>
+                <div id="chSessionList" class="flex-1 overflow-y-auto divide-y divide-slate-200/80">
+                  <div class="py-12 text-center text-slate-400 text-xs">চ্যাট তালিকা লোড হচ্ছে...</div>
+                </div>
+                <div id="chSessionPagination" class="px-3 py-2 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500"></div>
+              </div>
+
+              <!-- RIGHT: Full A-to-Z Chat Thread -->
+              <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl flex flex-col overflow-hidden" style="height: 620px;">
+                <div id="chThreadHeader" class="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold">কোনো ইউজার সিলেক্ট করুন</div>
+                    <div class="text-[11px] text-slate-300">বামপাশের তালিকা থেকে যেকোনো ইউজারে ক্লিক করলে A to Z চ্যাট হিস্ট্রি দেখতে পাবেন</div>
+                  </div>
+                </div>
+                <div id="chSiblingSessionsBar" class="hidden px-3.5 py-2 bg-indigo-50/70 border-b border-indigo-100 flex items-center gap-1.5 flex-wrap text-[11px]"></div>
+                <div id="chThreadMessages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/60">
+                  <div class="h-full flex flex-col items-center justify-center text-slate-400 text-center px-6">
+                    <i class="fa-regular fa-comments text-4xl mb-2.5 text-slate-300"></i>
+                    <p class="text-xs font-bold text-slate-500">বামপাশ থেকে একটি চ্যাট ওপেন করুন</p>
+                    <p class="text-[11px] text-slate-400 mt-1">ইউজারের প্রতিটি মেসেজ, AI বটের রিপ্লাই, পাঠানো বাসার পোস্ট আইডি ও অটো ফলো-আপ Seen স্ট্যাটাস সব একসাথে দেখা যাবে।</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1548,7 +1617,20 @@
               <input type="text" id="dmCustomPhoneInput" placeholder="ফোন নম্বর (যেমন: 017...)" class="text-xs py-1.5 px-2.5 rounded-lg border border-emerald-300 bg-white font-mono w-44">
             </div>
           </div>
-          <textarea id="dmWaMessageBox" rows="9" class="w-full text-xs leading-relaxed p-3 rounded-xl border border-emerald-200 bg-white font-sans focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <!-- 3 Quick Conversion-Friendly WhatsApp Templates -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="font-bold text-emerald-900 mr-1">টেমপ্লেট:</span>
+            <button type="button" onclick="setDemandWaTemplate('retention')" id="dmTpl-retention" class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-700 text-white shadow-xs transition-all">
+              🎯 ম্যাচিং + অ্যাপে থাকুন
+            </button>
+            <button type="button" onclick="setDemandWaTemplate('winback')" id="dmTpl-winback" class="px-2.5 py-1 rounded-full font-bold bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100 transition-all">
+              🔄 Win-Back (নোটিফিকেশন মিস)
+            </button>
+            <button type="button" onclick="setDemandWaTemplate('hunter')" id="dmTpl-hunter" class="px-2.5 py-1 rounded-full font-bold bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100 transition-all">
+              👑 হোম হান্টার অফারসহ
+            </button>
+          </div>
+          <textarea id="dmWaMessageBox" rows="11" class="w-full text-xs leading-relaxed p-3 rounded-xl border border-emerald-200 bg-white font-sans focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
           <div class="flex flex-wrap justify-end gap-2">
             <button onclick="copyDemandWaMessage()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
               <i class="fa-regular fa-copy"></i>
@@ -7453,10 +7535,13 @@
     }
 
     let currentWinBackCategory = 'all';
+    let currentChatHistoryFilter = 'all';
+    let activeChatSessionId = '';
+    let currentDemandWaTemplate = 'retention';
 
     function switchDemandSubTab(sub) {
       currentDemandSubTab = sub;
-      ['missed', 'views', 'winback'].forEach(k => {
+      ['missed', 'views', 'winback', 'chats'].forEach(k => {
         const btn = document.getElementById(`dlSubBtn-${k}`);
         const panel = document.getElementById(`dlPanel-${k}`);
         if (btn) {
@@ -7469,6 +7554,7 @@
       if (sub === 'missed') fetchDemandInsights(1);
       if (sub === 'views') fetchRecentUserViews(1);
       if (sub === 'winback') fetchWinBackLeads(1);
+      if (sub === 'chats') fetchChatSessions(1);
     }
 
     async function fetchDemandDashboard(isManual = false) {
@@ -7476,10 +7562,278 @@
         await fetchDemandInsights(1);
       } else if (currentDemandSubTab === 'views') {
         await fetchRecentUserViews(1);
-      } else {
+      } else if (currentDemandSubTab === 'winback') {
         await fetchWinBackLeads(1);
+      } else {
+        await fetchChatSessions(1);
       }
-      if (isManual) showToast('ডিমান্ড ও ভিউ ডেটা রিফ্রেশ হয়েছে');
+      if (isManual) showToast('ডিমান্ড ও চ্যাট ডেটা রিফ্রেশ হয়েছে');
+    }
+
+    function setChatHistoryFilter(f) {
+      currentChatHistoryFilter = f;
+      ['all', 'today', 'unmatched', 'paused', 'identified'].forEach(k => {
+        const b = document.getElementById(`chFilter-${k}`);
+        if (!b) return;
+        b.classList.toggle('ring-2', k === f);
+        b.classList.toggle('ring-slate-900', k === f);
+      });
+      fetchChatSessions(1);
+    }
+
+    async function fetchChatSessions(page = 1, autoOpenSid = '') {
+      const search = (document.getElementById('chSearchInput')?.value || '').trim();
+      const dateFilter = document.getElementById('chDateFilter')?.value || 'all';
+      const listEl = document.getElementById('chSessionList');
+      if (!listEl) return;
+
+      try {
+        const params = new URLSearchParams({ filter: currentChatHistoryFilter, dateFilter, page, limit: 25 });
+        if (search) params.set('search', search);
+        const res = await apiCall(`/chat-sessions?${params.toString()}`);
+
+        const s = res.summary || {};
+        const elAll = document.getElementById('chCount-all');
+        const elToday = document.getElementById('chCount-today');
+        const elUnmatched = document.getElementById('chCount-unmatched');
+        const elPaused = document.getElementById('chCount-paused');
+        const badge = document.getElementById('dlChatsBadge');
+        if (elAll) elAll.textContent = s.totalSessions || 0;
+        if (elToday) elToday.textContent = s.todaySessions || 0;
+        if (elUnmatched) elUnmatched.textContent = s.unmatchedSessions || 0;
+        if (elPaused) elPaused.textContent = s.pausedSessions || 0;
+        if (badge) badge.textContent = s.totalSessions || 0;
+
+        const items = res.items || [];
+        const p = res.pagination || {};
+        const metaEl = document.getElementById('chInboxMeta');
+        if (metaEl) metaEl.textContent = `মোট ${p.total || 0}টি সেশন`;
+
+        if (items.length === 0) {
+          listEl.innerHTML = '<div class="py-12 text-center text-slate-400 text-xs">এই ফিল্টারে কোনো চ্যাট পাওয়া যায়নি</div>';
+        } else {
+          listEl.innerHTML = items.map(it => {
+            const st = it.state || {};
+            const isActive = activeChatSessionId && activeChatSessionId === it.sessionId;
+            const timeTag = getBstDayTag(it.lastMessageAt);
+            const timeStr = timeTag ? `${timeTag.badge ? timeTag.badge + ' ' : timeTag.dateText + ' '}${timeTag.timeText}` : '';
+            const preview = (it.lastUserMessage || it.lastMessageText || '').replace(/\s+/g, ' ').trim();
+
+            return `
+              <div onclick="openChatThread('${escapeHtmlAttr(it.sessionId)}')" id="chRow-${escapeHtmlAttr(it.sessionId)}" class="p-3 cursor-pointer transition-all ${isActive ? 'bg-emerald-50 border-l-4 border-l-emerald-600' : 'bg-white hover:bg-slate-50'}">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(it.userName)}</span>
+                      <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${it.isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${it.isPaid ? 'পেইড' : 'ফ্রি'}</span>
+                      ${it.hadUnmatchedSearch ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-700">বাসা পায়নি</span>' : ''}
+                      ${it.autoFollowUpPaused ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">Paused</span>' : ''}
+                      ${it.winBackStatus === 'SENT_WHATSAPP' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-800">WA Sent</span>' : ''}
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>${escapeHtml(it.userPhone || 'গেস্ট ইউজার')}</span>
+                      ${st.area ? `<span class="text-indigo-700 font-sans font-bold">• ${escapeHtml(st.area)}${st.tenantType ? ` (${escapeHtml(st.tenantType)})` : ''}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-[10px] text-slate-500 font-semibold">${timeStr}</div>
+                    <div class="text-[10px] font-extrabold text-indigo-700 mt-0.5">${it.totalMessages} মেসেজ</div>
+                  </div>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-1.5 line-clamp-1 italic">"${escapeHtml(preview || 'মেসেজ নেই')}"</div>
+              </div>
+            `;
+          }).join('');
+
+          if (autoOpenSid) {
+            openChatThread(autoOpenSid);
+          } else if (!activeChatSessionId && items[0]) {
+            openChatThread(items[0].sessionId);
+          }
+        }
+
+        document.getElementById('chSessionPagination').innerHTML = `
+          <span>পেজ ${p.page || 1} / ${p.totalPages || 1}</span>
+          <div class="flex gap-1.5">
+            ${(p.page || 1) > 1 ? `<button onclick="fetchChatSessions(${p.page - 1})" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold">আগের</button>` : ''}
+            ${(p.page || 1) < (p.totalPages || 1) ? `<button onclick="fetchChatSessions(${p.page + 1})" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold">পরের</button>` : ''}
+          </div>
+        `;
+      } catch (err) {
+        listEl.innerHTML = `<div class="py-10 text-center text-rose-500 font-bold text-xs">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function openChatThread(sessionId, lookupParams = null) {
+      const headerEl = document.getElementById('chThreadHeader');
+      const msgsEl = document.getElementById('chThreadMessages');
+      const sibBar = document.getElementById('chSiblingSessionsBar');
+      if (!headerEl || !msgsEl) return;
+
+      activeChatSessionId = sessionId || '';
+      document.querySelectorAll('[id^="chRow-"]').forEach(el => {
+        const isCur = el.id === `chRow-${activeChatSessionId}`;
+        el.className = `p-3 cursor-pointer transition-all ${isCur ? 'bg-emerald-50 border-l-4 border-l-emerald-600' : 'bg-white hover:bg-slate-50'}`;
+      });
+
+      msgsEl.innerHTML = '<div class="py-12 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> পুরো চ্যাট হিস্ট্রি লোড হচ্ছে...</div>';
+
+      try {
+        const qs = new URLSearchParams();
+        if (lookupParams) {
+          ['userId', 'phone', 'deviceId'].forEach(k => {
+            if (lookupParams[k]) qs.set(k, lookupParams[k]);
+          });
+        }
+        const sidPath = encodeURIComponent(sessionId || 'lookup');
+        const res = await apiCall(`/chat-sessions/${sidPath}${qs.toString() ? `?${qs.toString()}` : ''}`);
+
+        if (!res.found || !res.session) {
+          headerEl.innerHTML = '<div class="text-xs font-bold text-amber-200">এই ইউজারের কোনো চ্যাটবট মেসেজ পাওয়া যায়নি</div>';
+          sibBar.classList.add('hidden');
+          msgsEl.innerHTML = '<div class="py-12 text-center text-slate-400 text-xs">এই ইউজার এখনো AI চ্যাটবটে মেসেজ করেননি (শুধু অ্যাপ সার্চ বা ভিউ করেছেন)।</div>';
+          return;
+        }
+
+        const s = res.session;
+        activeChatSessionId = s.sessionId;
+        const st = s.state || {};
+        const criteriaParts = [
+          st.area ? `${st.area}${st.subArea ? ` (${st.subArea})` : ''}` : '',
+          st.isMess ? 'মেস সিট' : (st.tenantType || ''),
+          st.budgetMax ? `≤ ৳${Number(st.budgetMax).toLocaleString('en-US')}` : '',
+        ].filter(Boolean);
+
+        const waPayload = encodeURIComponent(JSON.stringify({
+          isWinBack: s.autoFollowUpPaused || !s.pushHealthy,
+          sessionId: s.sessionId,
+          userId: s.userId || '',
+          deviceId: s.deviceId || '',
+          phone: s.userPhone || '',
+          name: s.userName || '',
+          area: st.area || '',
+          subArea: st.subArea || '',
+          tenantType: st.tenantType || '',
+          isMess: st.isMess === true,
+          maxPrice: st.budgetMax || '',
+        }));
+
+        headerEl.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-extrabold text-sm">${escapeHtml(s.userName)}</span>
+              <span class="font-mono text-xs text-slate-300">${escapeHtml(s.userPhone || 'নম্বর নেই')}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${s.isPaid ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-slate-200'}">${s.isPaid ? 'পেইড' : 'ফ্রি'}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.pushHealthy ? 'bg-emerald-900/70 text-emerald-200' : 'bg-rose-900/80 text-rose-200'}">
+                ${s.pushHealthy ? '🟢 পুশ চালু' : `🔴 পুশ: ${escapeHtml(s.lastPushStatus)}`}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-300 mt-1 flex items-center gap-2 flex-wrap">
+              <span>${criteriaParts.length ? `চাহিদা: ${escapeHtml(criteriaParts.join(' • '))}` : 'সাধারণ কথোপকথন'}</span>
+              <span>• মোট মেসেজ: <strong>${s.totalMessages}টি</strong></span>
+              ${s.unseenAutoMsgCount ? `<span class="text-amber-300">• Unseen অটো-মেসেজ: ${s.unseenAutoMsgCount}টি</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${s.userPhone ? `<a href="tel:${escapeHtmlAttr(s.userPhone)}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold"><i class="fa-solid fa-phone mr-1"></i>কল</a>` : ''}
+            <button onclick="openDemandMatchFromEncoded('${waPayload}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm">
+              <i class="fa-brands fa-whatsapp mr-1"></i> ম্যাচিং বাসা ও WhatsApp
+            </button>
+          </div>
+        `;
+
+        // Sibling sessions switcher if user has more than 1 session
+        const others = res.otherSessions || [];
+        if (others.length > 1) {
+          sibBar.classList.remove('hidden');
+          sibBar.innerHTML = `<span class="font-extrabold text-indigo-900">সব সেশন (${others.length}টি):</span>` + others.map((o, idx) => {
+            const dt = getBstDayTag(o.lastMessageAt);
+            const lbl = `${o.area || `সেশন ${idx + 1}`} (${o.totalMessages}টি${dt ? ` • ${dt.dateText}` : ''})`;
+            return `<button onclick="openChatThread('${escapeHtmlAttr(o.sessionId)}')" class="px-2 py-0.5 rounded-full font-bold transition-all ${o.isCurrent ? 'bg-indigo-700 text-white' : 'bg-white text-indigo-800 border border-indigo-200 hover:bg-indigo-100'}">${escapeHtml(lbl)}</button>`;
+          }).join('');
+        } else {
+          sibBar.classList.add('hidden');
+        }
+
+        const msgs = res.messages || [];
+        if (msgs.length === 0) {
+          msgsEl.innerHTML = '<div class="py-12 text-center text-slate-400 text-xs">কোনো মেসেজ নেই</div>';
+          return;
+        }
+
+        let lastDateKey = '';
+        msgsEl.innerHTML = msgs.map(m => {
+          const dt = getBstDayTag(m.createdAt);
+          const dateKey = dt ? dt.dateText : '';
+          let dateSep = '';
+          if (dateKey && dateKey !== lastDateKey) {
+            lastDateKey = dateKey;
+            dateSep = `<div class="flex items-center justify-center my-2"><span class="px-2.5 py-0.5 rounded-full bg-slate-200/90 text-slate-600 text-[10px] font-bold">${dt.badge || dateKey} (${dateKey})</span></div>`;
+          }
+
+          const isUser = m.role === 'user';
+          const propsHtml = (m.properties && m.properties.length > 0)
+            ? `<div class="mt-2 pt-2 border-t border-slate-200/70 flex flex-wrap gap-1.5">
+                ${m.properties.map(p => `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[10px] text-emerald-900">
+                    <strong class="font-mono text-emerald-700">#${escapeHtml(p.propertyCode)}</strong>
+                    <span class="max-w-[140px] truncate">${escapeHtml(p.area || p.title)}</span>
+                    ${p.rentPrice ? `<span class="font-mono text-slate-600">৳${Number(p.rentPrice).toLocaleString('en-US')}</span>` : ''}
+                  </span>
+                `).join('')}
+              </div>`
+            : '';
+
+          const autoTag = m.isAutoFollowUp
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">🤖 অটো ফলো-আপ • ${m.seenByUser ? '✓ Seen' : 'Unseen'}</span>`
+            : '';
+
+          if (isUser) {
+            return `
+              ${dateSep}
+              <div class="flex justify-end">
+                <div class="max-w-[82%] bg-emerald-600 text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 shadow-xs">
+                  <div class="text-xs leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+                  <div class="text-[10px] text-emerald-100 mt-1 text-right font-mono">${dt ? dt.timeText : ''}</div>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            ${dateSep}
+            <div class="flex justify-start">
+              <div class="max-w-[86%] ${m.isAutoFollowUp ? 'bg-amber-50/80 border-amber-200' : 'bg-white border-slate-200'} border rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-xs">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-[10px] font-extrabold ${m.isAutoFollowUp ? 'text-amber-900' : 'text-indigo-700'}"><i class="fa-solid fa-robot mr-0.5"></i> বাসাবন্ধু AI</span>
+                  ${autoTag}
+                  ${m.totalMatched === 0 && !m.isAutoFollowUp ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold">০ ম্যাচ</span>' : ''}
+                </div>
+                <div class="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+                ${propsHtml}
+                <div class="text-[10px] text-slate-400 mt-1.5 font-mono">${dt ? dt.timeText : ''}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Scroll to bottom so latest messages are immediately visible, while user can scroll up to A (start)
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      } catch (err) {
+        msgsEl.innerHTML = `<div class="py-10 text-center text-rose-500 font-bold text-xs">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function openUserFullChatFromEncoded(encoded) {
+      const ctx = JSON.parse(decodeURIComponent(encoded));
+      switchDemandSubTab('chats');
+      setTimeout(() => {
+        openChatThread(ctx.sessionId || 'lookup', {
+          userId: ctx.userId || '',
+          phone: ctx.phone || '',
+          deviceId: ctx.deviceId || '',
+        });
+      }, 60);
     }
 
     function setWinBackCategory(cat) {
@@ -7563,7 +7917,8 @@
                       <span class="ml-2 text-rose-700 font-bold">• নিষ্ক্রিয়: ${u.daysInactive} দিন</span>
                     </div>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button onclick="openUserFullChatFromEncoded('${payloadJson}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold"><i class="fa-solid fa-comments mr-1 text-indigo-600"></i>চ্যাট</button>
                     ${u.userPhone ? `<a href="tel:${escapeHtmlAttr(u.userPhone)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold"><i class="fa-solid fa-phone mr-1"></i>কল</a>` : ''}
                     <button onclick="openDemandMatchFromEncoded('${payloadJson}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">
                       <i class="fa-brands fa-whatsapp mr-1"></i> Win-Back WhatsApp পাঠান
@@ -7715,9 +8070,14 @@
                   <div class="text-[10px] text-slate-500 mt-1 font-mono">${getBstDayTag(item.createdAt)?.dateText || ''} • ${getBstDayTag(item.createdAt)?.timeText || ''}</div>
                 </td>
                 <td class="py-3 px-3 text-right">
-                  <button onclick="event.stopPropagation(); openDemandMatchFromEncoded('${payloadJson}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm">
-                    <i class="fa-brands fa-whatsapp mr-1"></i> ম্যাচ ও মেসেজ
-                  </button>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button onclick="event.stopPropagation(); openUserFullChatFromEncoded('${payloadJson}')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold" title="পুরো চ্যাট হিস্ট্রি দেখুন">
+                      <i class="fa-solid fa-comments text-indigo-600"></i>
+                    </button>
+                    <button onclick="event.stopPropagation(); openDemandMatchFromEncoded('${payloadJson}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm">
+                      <i class="fa-brands fa-whatsapp mr-1"></i> ম্যাচ ও মেসেজ
+                    </button>
+                  </div>
                 </td>
               </tr>
             `;
@@ -7834,6 +8194,7 @@
     async function openDemandMatchModal(ctx) {
       currentDemandLogId = ctx.logId || null;
       currentDemandContext = ctx || {};
+      setDemandWaTemplate(ctx.isWinBack ? 'winback' : 'retention', false);
       const modal = document.getElementById('demandMatchModal');
       modal.classList.remove('hidden');
 
@@ -7885,12 +8246,19 @@
 
         if (chatMsgs.length > 0) {
           chatBox.classList.remove('hidden');
-          document.getElementById('dmChatHistoryList').innerHTML = chatMsgs.map(m => `
-            <div class="p-1.5 rounded-lg ${m.role === 'user' ? 'bg-emerald-50 text-emerald-950 font-semibold' : 'bg-slate-50 text-slate-700'}">
-              <span class="text-[10px] font-bold uppercase mr-1">${m.role === 'user' ? 'গ্রাহক:' : 'বট:'}</span>
-              <span>${escapeHtml(m.text)}</span>
-            </div>
-          `).join('');
+          document.getElementById('dmChatHistoryList').innerHTML = chatMsgs.map(m => {
+            const dt = getBstDayTag(m.createdAt);
+            const tStr = dt ? `${dt.dateText} ${dt.timeText}` : '';
+            return `
+              <div class="p-1.5 rounded-lg ${m.role === 'user' ? 'bg-emerald-50 text-emerald-950 font-semibold' : (m.isAutoFollowUp ? 'bg-amber-50 text-amber-950' : 'bg-slate-50 text-slate-700')}">
+                <div class="flex items-center justify-between gap-2 text-[9px] text-slate-500 mb-0.5">
+                  <span class="font-bold uppercase">${m.role === 'user' ? 'গ্রাহক' : (m.isAutoFollowUp ? '🤖 অটো ফলো-আপ' : 'বাসাবন্ধু AI')}</span>
+                  <span class="font-mono">${tStr}</span>
+                </div>
+                <div class="whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+              </div>
+            `;
+          }).join('');
         } else {
           chatBox.classList.add('hidden');
         }
@@ -7956,6 +8324,18 @@
       buildDemandWaMessage();
     }
 
+    function setDemandWaTemplate(tpl, rebuild = true) {
+      currentDemandWaTemplate = tpl || 'retention';
+      ['retention', 'winback', 'hunter'].forEach(k => {
+        const b = document.getElementById(`dmTpl-${k}`);
+        if (!b) return;
+        b.className = k === currentDemandWaTemplate
+          ? 'px-2.5 py-1 rounded-full font-extrabold bg-emerald-700 text-white shadow-xs transition-all'
+          : 'px-2.5 py-1 rounded-full font-bold bg-white text-emerald-900 border border-emerald-300 hover:bg-emerald-100 transition-all';
+      });
+      if (rebuild) buildDemandWaMessage();
+    }
+
     function buildDemandWaMessage() {
       const box = document.getElementById('dmWaMessageBox');
       const matches = currentDemandData?.matchingProperties || [];
@@ -7965,14 +8345,33 @@
       const selected = checkedIndices.map(i => matches[i]).filter(Boolean);
 
       const uName = (currentDemandData?.user?.name || currentDemandContext?.name || '').trim();
-      const greetingName = uName && !uName.includes('গেস্ট') ? `${uName} ভাই/আপু` : 'ভাই/আপু';
+      const greetingName = uName && !/গেস্ট|অজানা|গ্রাহক|অশনাক্তকৃত/.test(uName) ? `${uName} ভাই/আপু` : 'ভাই/আপু';
       const areaText = currentDemandContext?.area ? `${currentDemandContext.area} এলাকায় ` : '';
+      const rawTenant = currentDemandContext?.tenantType || '';
+      const typeLabelMap = {
+        'Family': 'ফ্যামিলি বাসা',
+        'Bachelor (Male)': 'ব্যাচেলর বাসা/রুম',
+        'Bachelor (Female)': 'মেয়েদের বাসা/রুম',
+        'Sublet': 'সাবলেট রুম',
+      };
       const typeText = currentDemandContext?.isMess
         ? 'মেস সিট'
-        : (currentDemandContext?.tenantType || 'বাসা');
+        : (typeLabelMap[rawTenant] || rawTenant || 'বাসা');
+
+      const retentionFooter =
+        `✨ আমাদের *বাসাবন্ধু* অ্যাপে প্রতিদিনই নতুন নতুন ভেরিফায়েড বাসা পোস্ট করা হচ্ছে। ঘরে বসেই যেন কোনো ঝামেলা ছাড়া আপনার মনের মতো বাসা খুঁজে পান — সেই চেষ্টাই আমাদের টিম প্রতিনিয়ত করছে। তাই *বাসাবন্ধু অ্যাপের সাথেই থাকুন!* 🏠`;
+
+      const hunterOfferLine =
+        `\n\n👑 *বিশেষ সুবিধা:* আপনার যদি ঘুরে ঘুরে বাসা খোঁজার সময় না থাকে, তবে আমাদের *হোম হান্টার টিম* কোনো দালালি বা কমিশন ছাড়াই আপনার হয়ে মনের মতো বাসা খুঁজে দিতে পারে — জানতে চাইলে শুধু *"হ্যাঁ"* লিখে রিপ্লাই দিন!`;
 
       if (selected.length === 0) {
-        box.value = `আসসালামু আলাইকুম ${greetingName},\nবাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আমাদের কাছে নতুন বাসা এলেই আপনাকে জানিয়ে দেব!`;
+        const baseNoMatch =
+          `আসসালামু আলাইকুম ${greetingName}, 🌿\n` +
+          `*বাসাবন্ধু (BasaBondhu)*-এর পক্ষ থেকে শুভেচ্ছা!\n\n` +
+          `আপনি আমাদের অ্যাপে ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদা আমরা গুরুত্বসহকারে নোট করে রেখেছি।\n\n` +
+          `${retentionFooter}\n\n` +
+          `আপনার পছন্দের এলাকায় নতুন বাসা ওঠা মাত্রই আপনাকে জানিয়ে দেওয়া হবে। কোনো বিশেষ চাহিদা (বাজেট বা রুম সংখ্যা) থাকলে এখানেই লিখে জানাতে পারেন। ধন্যবাদ!`;
+        box.value = currentDemandWaTemplate === 'hunter' ? baseNoMatch + hunterOfferLine : baseNoMatch;
         return;
       }
 
@@ -7982,14 +8381,40 @@
         const loc = p.subArea ? `${p.area}, ${p.subArea}` : (p.area || 'ঢাকা');
         const rent = p.displayPrice || (p.rentPrice ? `৳${Number(p.rentPrice).toLocaleString('en-US')} / মাস` : 'আলোচনা সাপেক্ষে');
         const code = p.propertyCode ? `#${p.propertyCode}` : p._id;
-        return `${num}. ${p.title}\n📍 এলাকা: ${loc}\n💰 ভাড়া: ${rent}\n🆔 পোস্ট আইডি: ${code}`;
+        return `${num}. *${p.title}*\n📍 এলাকা: ${loc}\n💰 ভাড়া: ${rent}\n🆔 পোস্ট আইডি: *${code}*`;
       }).join('\n\n');
 
-      const introLine = currentDemandContext?.isWinBack
-        ? `বাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার পছন্দের এলাকায় নতুন কয়েকটি বাসা উঠেছে (হয়তো ফোনের নোটিফিকেশন অফ থাকায় দেখতে পাননি):`
-        : `বাসাবন্ধু অ্যাপে আপনি ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদার সাথে মিলে যাওয়া সেরা ${selected.length}টি বাসার তালিকা নিচে দেওয়া হলো:`;
+      const sampleCode = selected[0]?.propertyCode || '';
+      const searchGuide = `🔎 *কীভাবে দেখবেন:* বাসাবন্ধু অ্যাপের সার্চ বক্সে শুধু পোস্ট আইডি (যেমন: *${sampleCode}*) লিখে সার্চ করলেই প্রতিটি বাসার ছবি, বিস্তারিত ও সরাসরি বাড়িওয়ালার নম্বর পেয়ে যাবেন।`;
 
-      box.value = `আসসালামু আলাইকুম ${greetingName},\n${introLine}\n\n${lines}\n\n📲 বাসাবন্ধু অ্যাপের সার্চ বক্সে গিয়ে এই পোস্ট আইডিগুলো (যেমন: ${selected[0]?.propertyCode || ''}) লিখে সার্চ করলেই সরাসরি প্রতিটি বাসার ছবি, বিস্তারিত ও বাড়িওয়ালার নম্বর দেখতে পারবেন!`;
+      if (currentDemandWaTemplate === 'winback') {
+        box.value =
+          `আসসালামু আলাইকুম ${greetingName}, 🌿\n` +
+          `*বাসাবন্ধু (BasaBondhu)* থেকে বলছি।\n\n` +
+          `আপনি কিছুদিন আগে ${areaText}${typeText} খুঁজছিলেন। আপনার পছন্দের এলাকায় এরই মধ্যে *বেশ কিছু নতুন বাসা উঠেছে* — হয়তো ফোনের নোটিফিকেশন অফ থাকায় আপডেটগুলো দেখতে পাননি!\n\n` +
+          `আপনার জন্য বাছাই করা সেরা ${selected.length}টি বাসা:\n\n` +
+          `${lines}\n\n` +
+          `${searchGuide}\n\n` +
+          `${retentionFooter}\n\n` +
+          `আপনার কি এখনো বাসা প্রয়োজন? জানালে আরও নতুন অপশন পাঠিয়ে দিচ্ছি। ধন্যবাদ!`;
+        return;
+      }
+
+      let msg =
+        `আসসালামু আলাইকুম ${greetingName}, 🌿\n` +
+        `*বাসাবন্ধু (BasaBondhu)*-এর পক্ষ থেকে শুভেচ্ছা!\n\n` +
+        `আপনি আমাদের অ্যাপে ${areaText}${typeText} খুঁজছিলেন। আপনার চাহিদার সাথে মিলে যাওয়া সেরা *${selected.length}টি* বাসা বাছাই করে নিচে দিলাম:\n\n` +
+        `${lines}\n\n` +
+        `${searchGuide}\n\n` +
+        `${retentionFooter}`;
+
+      if (currentDemandWaTemplate === 'hunter') {
+        msg += hunterOfferLine;
+      } else {
+        msg += `\n\nআরও কোনো এলাকার বাসা বা সহায়তা লাগলে এখানেই মেসেজ করুন। ধন্যবাদ!`;
+      }
+
+      box.value = msg;
     }
 
     async function markCurrentDemandSent() {

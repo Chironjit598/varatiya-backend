@@ -106,6 +106,8 @@ router.get('/api/demand-match', adminController.getDemandMatches.bind(adminContr
 router.patch('/api/demand-insights/:id/status', adminController.updateDemandLeadStatus.bind(adminController));
 router.get('/api/winback-leads', adminController.getWinBackLeads.bind(adminController));
 router.post('/api/winback-leads/mark-whatsapp', adminController.markWinBackWhatsappSent.bind(adminController));
+router.get('/api/chat-sessions', adminController.getChatSessionsList.bind(adminController));
+router.get('/api/chat-sessions/:sessionId', adminController.getChatSessionDetail.bind(adminController));
 
 // App Configuration (Super Admin Only)
 router.get('/api/config', requireSuperAdminAuth, adminController.getConfig.bind(adminController));

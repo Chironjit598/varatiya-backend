@@ -1726,9 +1726,13 @@ class AdminService {
         .select('messages state lastMessageAt')
         .lean();
       if (sessionDoc?.messages) {
-        chatMessages = sessionDoc.messages.slice(-10).map((m) => ({
+        chatMessages = sessionDoc.messages.map((m) => ({
           role: m.role,
           text: m.text,
+          isAutoFollowUp: Boolean(m.isAutoFollowUp),
+          triggerType: m.triggerType || '',
+          totalMatched: m.totalMatched || 0,
+          propertyCount: Array.isArray(m.propertyIds) ? m.propertyIds.length : 0,
           createdAt: m.createdAt,
         }));
       }
@@ -2039,6 +2043,295 @@ class AdminService {
     }
 
     return { ok: true, sentAt: now };
+  }
+
+  /**
+   * Full A-to-Z Chat History Inbox: list all chatbot sessions with search & filters
+   */
+  async getChatSessionsList({ filter = 'all', search = '', dateFilter = 'all', customDate = '', page = 1, limit = 25 } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 25));
+    const skip = (safePage - 1) * safeLimit;
+
+    const baseQuery = { 'messages.0': { $exists: true } };
+    const query = { ...baseQuery };
+    const andConds = [];
+
+    const startToday = this.getStartOfTodayBST();
+    if (filter === 'today') {
+      andConds.push({ lastMessageAt: { $gte: startToday } });
+    } else if (filter === 'unmatched') {
+      andConds.push({ hadUnmatchedSearch: true });
+    } else if (filter === 'paused') {
+      andConds.push({ autoFollowUpPaused: true });
+    } else if (filter === 'identified') {
+      andConds.push({ $or: [{ userId: { $ne: null } }, { userPhone: { $nin: ['', null] } }] });
+    }
+
+    const dateRange = this.getDateRangeBST(dateFilter, customDate);
+    if (dateRange) {
+      andConds.push({ lastMessageAt: dateRange });
+    }
+
+    if (search && String(search).trim()) {
+      const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const matchedUsers = await User.find({
+        $or: [{ name: rx }, { phoneNumber: rx }],
+      })
+        .select('_id')
+        .limit(100)
+        .lean();
+      const matchedUserIds = matchedUsers.map((u) => u._id);
+
+      const searchOr = [
+        { userName: rx },
+        { userPhone: rx },
+        { 'state.area': rx },
+        { 'state.subArea': rx },
+        { lastUserMessage: rx },
+        { 'messages.text': rx },
+      ];
+      if (matchedUserIds.length > 0) {
+        searchOr.push({ userId: { $in: matchedUserIds } });
+      }
+      andConds.push({ $or: searchOr });
+    }
+
+    if (andConds.length > 0) {
+      query.$and = andConds;
+    }
+
+    const [total, rawSessions, totalAllSessions, todaySessions, unmatchedSessions, pausedSessions] =
+      await Promise.all([
+        ChatSession.countDocuments(query),
+        ChatSession.find(query)
+          .sort({ lastMessageAt: -1 })
+          .skip(skip)
+          .limit(safeLimit)
+          .populate('userId', 'name phoneNumber isPaid lastActiveAt createdAt fcmToken pushTokenDead')
+          .lean(),
+        ChatSession.countDocuments(baseQuery),
+        ChatSession.countDocuments({ ...baseQuery, lastMessageAt: { $gte: startToday } }),
+        ChatSession.countDocuments({ ...baseQuery, hadUnmatchedSearch: true }),
+        ChatSession.countDocuments({ ...baseQuery, autoFollowUpPaused: true }),
+      ]);
+
+    const items = rawSessions.map((s) => {
+      const u = s.userId && typeof s.userId === 'object' ? s.userId : null;
+      const msgs = Array.isArray(s.messages) ? s.messages : [];
+      const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+      const userMsgCount = msgs.filter((m) => m.role === 'user').length;
+      const autoMsgCount = msgs.filter((m) => m.isAutoFollowUp).length;
+      const phone = u?.phoneNumber || s.userPhone || '';
+      const name = u?.name || s.userName || (phone ? 'গ্রাহক' : 'গেস্ট ইউজার');
+      const pushHealthy =
+        !u?.pushTokenDead &&
+        Boolean(u?.fcmToken) &&
+        !['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'].includes(s.lastPushStatus);
+
+      return {
+        sessionId: s.sessionId,
+        userId: u?._id?.toString() || '',
+        deviceId: s.deviceId || '',
+        userName: name,
+        userPhone: phone,
+        isPaid: Boolean(u?.isPaid),
+        state: s.state || {},
+        lastUserMessage: s.lastUserMessage || '',
+        lastMessageText: lastMsg?.text || s.lastUserMessage || '',
+        lastMessageRole: lastMsg?.role || 'user',
+        lastMessageIsAuto: Boolean(lastMsg?.isAutoFollowUp),
+        lastMessageAt: s.lastMessageAt || lastMsg?.createdAt || s.updatedAt,
+        lastUserInteractionAt: s.lastUserInteractionAt || s.lastMessageAt,
+        totalMessages: msgs.length,
+        userMessageCount: userMsgCount,
+        botMessageCount: msgs.length - userMsgCount,
+        autoFollowUpCount: autoMsgCount,
+        unseenAutoMsgCount: s.unseenAutoMsgCount || 0,
+        autoFollowUpPaused: Boolean(s.autoFollowUpPaused),
+        hadUnmatchedSearch: Boolean(s.hadUnmatchedSearch),
+        lastPushStatus: s.lastPushStatus || 'NONE',
+        pushHealthy,
+        winBackStatus: s.winBackStatus || 'NONE',
+        createdAt: s.createdAt,
+      };
+    });
+
+    return {
+      summary: {
+        totalSessions: totalAllSessions,
+        todaySessions,
+        unmatchedSessions,
+        pausedSessions,
+      },
+      items,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  /**
+   * Full A-to-Z Chat History Thread for a specific session (or lookup by userId/phone/deviceId)
+   */
+  async getChatSessionDetail(sessionIdParam, { userId = '', phone = '', deviceId = '' } = {}) {
+    let session = null;
+    const cleanSid = String(sessionIdParam || '').trim();
+
+    if (cleanSid && cleanSid !== 'lookup') {
+      session = await ChatSession.findOne({ sessionId: cleanSid })
+        .populate('userId', 'name phoneNumber isPaid lastActiveAt createdAt fcmToken pushTokenDead')
+        .lean();
+    }
+
+    if (!session) {
+      const orConds = [];
+      if (userId && /^[a-f\d]{24}$/i.test(String(userId).trim())) {
+        orConds.push({ userId: String(userId).trim() });
+      }
+      if (phone && String(phone).trim()) {
+        const cleanPh = String(phone).trim();
+        orConds.push({ userPhone: cleanPh });
+        const matchedU = await User.findOne({ phoneNumber: cleanPh }).select('_id').lean();
+        if (matchedU?._id) orConds.push({ userId: matchedU._id });
+      }
+      if (deviceId && String(deviceId).trim()) {
+        orConds.push({ deviceId: String(deviceId).trim() });
+      }
+      if (orConds.length > 0) {
+        session = await ChatSession.findOne({ $or: orConds })
+          .sort({ lastMessageAt: -1 })
+          .populate('userId', 'name phoneNumber isPaid lastActiveAt createdAt fcmToken pushTokenDead')
+          .lean();
+      }
+    }
+
+    if (!session) {
+      return { found: false, session: null, messages: [], otherSessions: [] };
+    }
+
+    const u = session.userId && typeof session.userId === 'object' ? session.userId : null;
+    const resolvedPhone = u?.phoneNumber || session.userPhone || '';
+    const resolvedName = u?.name || session.userName || (resolvedPhone ? 'গ্রাহক' : 'গেস্ট ইউজার');
+    const resolvedUserId = u?._id?.toString() || '';
+
+    // Batch-resolve all propertyIds shown across every bot reply
+    const allPropIds = [];
+    const seenPropIdStr = new Set();
+    (session.messages || []).forEach((m) => {
+      (m.propertyIds || []).forEach((pid) => {
+        const str = pid?.toString();
+        if (str && !seenPropIdStr.has(str)) {
+          seenPropIdStr.add(str);
+          allPropIds.push(pid);
+        }
+      });
+    });
+
+    const propMap = new Map();
+    if (allPropIds.length > 0) {
+      const propDocs = await Property.find({ _id: { $in: allPropIds } })
+        .select('propertyCode title area subArea rentPrice displayPrice tenantType isMess isActive')
+        .lean();
+      propDocs.forEach((p) => propMap.set(p._id.toString(), p));
+    }
+
+    const seenCutoff = session.lastChatSeenAt ? new Date(session.lastChatSeenAt).getTime() : 0;
+    const messages = (session.messages || []).map((m) => {
+      const createdMs = m.createdAt ? new Date(m.createdAt).getTime() : 0;
+      const isAuto = Boolean(m.isAutoFollowUp);
+      const seenByUser = !isAuto ? true : Boolean(seenCutoff && createdMs <= seenCutoff);
+      const props = (m.propertyIds || [])
+        .map((pid) => propMap.get(pid?.toString()))
+        .filter(Boolean)
+        .map((p) => ({
+          id: p._id.toString(),
+          propertyCode: p.propertyCode || 'N/A',
+          title: p.title,
+          area: p.area || '',
+          subArea: p.subArea || '',
+          rentPrice: p.rentPrice || 0,
+          displayPrice: p.displayPrice || '',
+          isActive: p.isActive !== false,
+        }));
+
+      return {
+        id: m._id?.toString() || '',
+        role: m.role,
+        text: m.text,
+        isAutoFollowUp: isAuto,
+        triggerType: m.triggerType || '',
+        totalMatched: m.totalMatched || 0,
+        showAlertCta: Boolean(m.showAlertCta),
+        showHouseHunterCta: Boolean(m.showHouseHunterCta),
+        seenByUser,
+        properties: props,
+        createdAt: m.createdAt,
+      };
+    });
+
+    // Find other sessions by the same user/phone/device so admin can inspect every session A-to-Z
+    const siblingOr = [];
+    if (resolvedUserId) siblingOr.push({ userId: resolvedUserId });
+    if (resolvedPhone) siblingOr.push({ userPhone: resolvedPhone });
+    if (session.deviceId) siblingOr.push({ deviceId: session.deviceId });
+
+    let otherSessions = [];
+    if (siblingOr.length > 0) {
+      const siblings = await ChatSession.find({
+        $or: siblingOr,
+        'messages.0': { $exists: true },
+      })
+        .sort({ lastMessageAt: -1 })
+        .limit(10)
+        .select('sessionId state lastMessageAt messageCount messages')
+        .lean();
+
+      otherSessions = siblings.map((sib) => ({
+        sessionId: sib.sessionId,
+        isCurrent: sib.sessionId === session.sessionId,
+        area: sib.state?.area || '',
+        totalMessages: Array.isArray(sib.messages) ? sib.messages.length : sib.messageCount || 0,
+        lastMessageAt: sib.lastMessageAt,
+      }));
+    }
+
+    const pushHealthy =
+      !u?.pushTokenDead &&
+      Boolean(u?.fcmToken) &&
+      !['NO_TOKEN', 'TOKEN_DEAD', 'FAILED'].includes(session.lastPushStatus);
+
+    return {
+      found: true,
+      session: {
+        sessionId: session.sessionId,
+        userId: resolvedUserId,
+        deviceId: session.deviceId || '',
+        userName: resolvedName,
+        userPhone: resolvedPhone,
+        isPaid: Boolean(u?.isPaid),
+        userCreatedAt: u?.createdAt || null,
+        lastActiveAt: u?.lastActiveAt || session.lastUserInteractionAt || session.lastMessageAt,
+        state: session.state || {},
+        totalMessages: messages.length,
+        unseenAutoMsgCount: session.unseenAutoMsgCount || 0,
+        totalAutoMsgsSent: session.totalAutoMsgsSent || 0,
+        autoFollowUpPaused: Boolean(session.autoFollowUpPaused),
+        hadUnmatchedSearch: Boolean(session.hadUnmatchedSearch),
+        lastPushStatus: session.lastPushStatus || 'NONE',
+        lastPushError: session.lastPushError || '',
+        pushHealthy,
+        winBackStatus: session.winBackStatus || 'NONE',
+        lastChatSeenAt: session.lastChatSeenAt || null,
+        createdAt: session.createdAt,
+        lastMessageAt: session.lastMessageAt,
+      },
+      messages,
+      otherSessions,
+    };
   }
 }
 

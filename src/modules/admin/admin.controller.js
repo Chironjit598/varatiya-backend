@@ -729,6 +729,40 @@ class AdminController {
       next(error);
     }
   }
+
+  /**
+   * API: Full A-to-Z Chat Sessions Inbox List
+   * GET /admin/api/chat-sessions
+   */
+  async getChatSessionsList(req, res, next) {
+    try {
+      const result = await adminService.getChatSessionsList(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'চ্যাট সেশন তালিকা লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * API: Full A-to-Z Chat History Thread for a Session
+   * GET /admin/api/chat-sessions/:sessionId
+   */
+  async getChatSessionDetail(req, res, next) {
+    try {
+      const result = await adminService.getChatSessionDetail(req.params.sessionId, req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'চ্যাট হিস্ট্রি লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AdminController();
