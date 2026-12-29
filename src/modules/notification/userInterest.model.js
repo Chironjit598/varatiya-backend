@@ -12,6 +12,7 @@ const viewedPropertyItemSchema = new mongoose.Schema(
     subArea: { type: String, default: '' },
     rentPrice: { type: Number, default: 0 },
     isMess: { type: Boolean, default: false },
+    platform: { type: String, enum: ['app', 'web'], default: 'app' },
     viewedAt: { type: Date, default: Date.now },
   },
   { _id: false }
@@ -54,6 +55,16 @@ const userInterestSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
       index: true,
+    },
+    platformsUsed: {
+      type: [String],
+      enum: ['app', 'web'],
+      default: [],
+    },
+    lastPlatform: {
+      type: String,
+      enum: ['app', 'web'],
+      default: 'app',
     },
     lastNotifiedAt: {
       type: Date,

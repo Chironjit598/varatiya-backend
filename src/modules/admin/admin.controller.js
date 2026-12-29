@@ -59,13 +59,14 @@ class AdminController {
    */
   async getUsers(req, res, next) {
     try {
-      const { search, filter, dateFilter, customDate, activityFilter, page, limit } = req.query;
+      const { search, filter, dateFilter, customDate, activityFilter, platformFilter, page, limit } = req.query;
       const result = await adminService.getAllUsers({
         search,
         filter,
         dateFilter,
         customDate,
         activityFilter,
+        platformFilter,
         page,
         limit,
       });

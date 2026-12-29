@@ -1,5 +1,6 @@
 const authService = require('./auth.service');
 const ApiResponse = require('../../utils/apiResponse');
+const { resolveClientPlatform, touchUserPlatform } = require('../../utils/platformHelper');
 
 class AuthController {
   /**
@@ -10,6 +11,10 @@ class AuthController {
     try {
       const { name, phoneNumber, email, password, role } = req.body;
       const result = await authService.register({ name, phoneNumber, email, password, role });
+      const platform = resolveClientPlatform(req);
+      if (result?.user?._id || result?.user?.id) {
+        await touchUserPlatform(result.user._id || result.user.id, platform);
+      }
 
       return ApiResponse.success(res, {
         statusCode: 201,
@@ -29,6 +34,10 @@ class AuthController {
     try {
       const { email, phoneNumber, otp, purpose } = req.body;
       const result = await authService.verifyOtp({ email, phoneNumber, otp, purpose });
+      const platform = resolveClientPlatform(req);
+      if (result?.user?._id || result?.user?.id) {
+        await touchUserPlatform(result.user._id || result.user.id, platform);
+      }
 
       const resolvedDeviceId = req.headers['x-device-id'] || req.body.deviceId;
       if (resolvedDeviceId && result.user) {
@@ -84,6 +93,10 @@ class AuthController {
     try {
       const { phoneNumber, email, identifier, password } = req.body;
       const result = await authService.login({ phoneNumber, email, identifier, password });
+      const platform = resolveClientPlatform(req);
+      if (result?.user?._id || result?.user?.id) {
+        await touchUserPlatform(result.user._id || result.user.id, platform);
+      }
 
       const resolvedDeviceId = req.headers['x-device-id'] || req.body.deviceId;
       if (resolvedDeviceId && result.user) {
@@ -118,6 +131,8 @@ class AuthController {
    */
   async getProfile(req, res, next) {
     try {
+      const platform = resolveClientPlatform(req);
+      touchUserPlatform(req.user._id, platform).catch(() => {});
       const user = await authService.getProfile(req.user._id);
 
       return ApiResponse.success(res, {

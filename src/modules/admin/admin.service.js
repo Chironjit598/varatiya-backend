@@ -16,6 +16,7 @@ const ChatSession = require('../chat/chatSession.model');
 const SearchDemandLog = require('../chat/searchDemandLog.model');
 const { sendFcmPushNotification, isFirebaseInitialized } = require('../../config/firebase');
 const locationHelper = require('../../utils/locationHelper');
+const { formatPlatformMeta } = require('../../utils/platformHelper');
 
 class AdminService {
   /**
@@ -276,6 +277,7 @@ class AdminService {
     dateFilter = 'all',
     customDate = '',
     activityFilter = 'all',
+    platformFilter = 'all',
     page = 1,
     limit = 50,
   }) {
@@ -291,6 +293,26 @@ class AdminService {
     const activeRange = this.getDateRangeBST(activityFilter, '');
     if (activeRange) {
       query.lastActiveAt = activeRange;
+    }
+
+    if (platformFilter === 'both') {
+      query.platformsUsed = { $all: ['app', 'web'] };
+    } else if (platformFilter === 'web') {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [{ platformsUsed: 'web' }, { lastPlatform: 'web' }],
+      });
+    } else if (platformFilter === 'web_only') {
+      query.platformsUsed = { $all: ['web'], $nin: ['app'] };
+    } else if (platformFilter === 'app') {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { platformsUsed: 'app' },
+          { platformsUsed: { $exists: false } },
+          { platformsUsed: { $size: 0 } },
+        ],
+      });
     }
 
     if (filter === 'paid') {
@@ -322,7 +344,7 @@ class AdminService {
         .sort(activityFilter !== 'all' ? { lastActiveAt: -1, createdAt: -1 } : { createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
-        .select('name phoneNumber role isPaid paidMonth paidUntil createdAt lastActiveAt'),
+        .select('name phoneNumber role isPaid paidMonth paidUntil createdAt lastActiveAt platformsUsed lastPlatform lastAppActiveAt lastWebActiveAt'),
     ]);
 
     // Enrich users with viewed property count & CRM correlation
@@ -384,6 +406,7 @@ class AdminService {
         } catch {
           uObj.viewedCount = 0;
         }
+        Object.assign(uObj, formatPlatformMeta(uObj));
         return uObj;
       })
     );
@@ -1545,7 +1568,7 @@ class AdminService {
         .sort({ lastActiveAt: -1 })
         .skip(skip)
         .limit(safeLimit)
-        .populate('userId', 'name phoneNumber isPaid role createdAt lastActiveAt')
+        .populate('userId', 'name phoneNumber isPaid role createdAt lastActiveAt platformsUsed lastPlatform lastAppActiveAt lastWebActiveAt')
         .lean(),
     ]);
 
@@ -1574,7 +1597,7 @@ class AdminService {
         : [],
       fcmTokens.length > 0
         ? User.find({ fcmToken: { $in: fcmTokens } })
-            .select('name phoneNumber isPaid role fcmToken')
+            .select('name phoneNumber isPaid role fcmToken platformsUsed lastPlatform lastAppActiveAt lastWebActiveAt')
             .lean()
         : [],
     ]);
@@ -1622,6 +1645,7 @@ class AdminService {
             rentPrice: p?.rentPrice ?? v.rentPrice ?? 0,
             displayPrice: p?.displayPrice || '',
             isActive: p ? p.isActive !== false : true,
+            platform: v.platform || 'app',
             viewedAt: v.viewedAt,
             viewCount: 1,
           });
@@ -1631,6 +1655,7 @@ class AdminService {
       }
 
       const recentViews = Array.from(uniqueMap.values()).slice(0, 6);
+      const platformMeta = formatPlatformMeta(u || doc, doc);
 
       return {
         userId: u?._id?.toString() || '',
@@ -1643,6 +1668,7 @@ class AdminService {
         uniquePropertyCount: uniqueMap.size,
         summary: doc.summary || {},
         lastActiveAt: doc.lastActiveAt,
+        ...platformMeta,
         recentViews,
       };
     });

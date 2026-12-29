@@ -53,6 +53,7 @@ class HouseHunterService {
       paidAt: hasPayment ? new Date() : null,
       serviceDeadlineAt: hasPayment ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null,
       user: user?._id || user?.id || null,
+      sourcePlatform: data.sourcePlatform === 'web' ? 'web' : 'app',
     };
 
     const doc = await HouseHunterRequest.create(payload);

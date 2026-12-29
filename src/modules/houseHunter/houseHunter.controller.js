@@ -1,5 +1,6 @@
 const houseHunterService = require('./houseHunter.service');
 const ApiResponse = require('../../utils/apiResponse');
+const { resolveClientPlatform, touchUserPlatform } = require('../../utils/platformHelper');
 
 class HouseHunterController {
   /**
@@ -9,7 +10,9 @@ class HouseHunterController {
   async submitRequest(req, res, next) {
     try {
       const user = req.user || null;
-      const result = await houseHunterService.submitRequest(req.body, user);
+      const platform = resolveClientPlatform(req);
+      if (user?._id) touchUserPlatform(user._id, platform).catch(() => {});
+      const result = await houseHunterService.submitRequest({ ...req.body, sourcePlatform: platform }, user);
 
       const msg = result.status === 'PAID_ACTIVE'
         ? '১,০০০ টাকা বুকিং ফি পেমেন্ট সম্পন্ন হয়েছে এবং রিকোয়েস্টটি সক্রিয় করা হয়েছে! আমাদের টিম অবিলম্বে বাসা খোঁজার কাজ শুরু করবে।'
@@ -32,7 +35,16 @@ class HouseHunterController {
   async submitPaymentVerification(req, res, next) {
     try {
       const user = req.user || null;
-      const result = await houseHunterService.submitPaymentVerification(req.body, user);
+      const platform = resolveClientPlatform(req);
+      if (user?._id) touchUserPlatform(user._id, platform).catch(() => {});
+      const payload = {
+        ...req.body,
+        sourcePlatform: platform,
+        requestData: req.body?.requestData
+          ? { ...req.body.requestData, sourcePlatform: platform }
+          : req.body?.requestData,
+      };
+      const result = await houseHunterService.submitPaymentVerification(payload, user);
 
       return ApiResponse.success(res, {
         statusCode: 200,

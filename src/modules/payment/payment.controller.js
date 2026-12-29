@@ -1,5 +1,6 @@
 const paymentService = require('./payment.service');
 const ApiResponse = require('../../utils/apiResponse');
+const { resolveClientPlatform, touchUserPlatform } = require('../../utils/platformHelper');
 
 class PaymentController {
   /**
@@ -37,8 +38,12 @@ class PaymentController {
     try {
       const { phoneNumber, deviceId } = req.body;
       const resolvedDeviceId = deviceId || req.headers['x-device-id'] || null;
+      const platform = resolveClientPlatform(req);
 
       const result = await paymentService.submitConnectionRequest(phoneNumber, resolvedDeviceId);
+      if (result?.user?._id || result?.user?.id) {
+        await touchUserPlatform(result.user._id || result.user.id, platform);
+      }
 
       return ApiResponse.success(res, {
         statusCode: 200,
@@ -65,6 +70,10 @@ class PaymentController {
       }
 
       const result = await paymentService.checkVerificationStatus(phoneNumber);
+      const platform = resolveClientPlatform(req);
+      if (result?.matched && (result?.user?._id || result?.user?.id)) {
+        await touchUserPlatform(result.user._id || result.user.id, platform);
+      }
 
       return ApiResponse.success(res, {
         statusCode: 200,

@@ -238,6 +238,12 @@ const houseHunterRequestSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    sourcePlatform: {
+      type: String,
+      enum: ['app', 'web'],
+      default: 'app',
+      index: true,
+    },
   },
   { timestamps: true }
 );

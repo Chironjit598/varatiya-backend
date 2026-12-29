@@ -195,6 +195,13 @@ class NotificationService {
           }
           userInterest.deviceId = userInterest.deviceId || deviceId;
           if (fcmToken) userInterest.fcmToken = fcmToken;
+          if (Array.isArray(orphan.platformsUsed) && orphan.platformsUsed.length > 0) {
+            const mergedPlatforms = new Set([
+              ...(userInterest.platformsUsed || []),
+              ...orphan.platformsUsed,
+            ]);
+            userInterest.platformsUsed = Array.from(mergedPlatforms);
+          }
           userInterest.summary = this._computeSummary(userInterest.viewedProperties);
           userInterest.lastActiveAt = new Date();
           await userInterest.save();
@@ -268,8 +275,9 @@ class NotificationService {
   /**
    * Record a property view event to track user implicit interest
    */
-  async recordPropertyView({ userId, deviceId, propertyId }) {
+  async recordPropertyView({ userId, deviceId, propertyId, platform = 'app' }) {
     if (!propertyId) return null;
+    const safePlatform = platform === 'web' ? 'web' : 'app';
 
     const property = await Property.findById(propertyId).lean();
     if (!property) return null;
@@ -292,17 +300,25 @@ class NotificationService {
         ...(userId ? { userId } : {}),
         ...(deviceId ? { deviceId } : {}),
         viewedProperties: [],
+        platformsUsed: [safePlatform],
+        lastPlatform: safePlatform,
         summary: {},
       });
-    } else if (deviceId && !interest.deviceId) {
-      interest.deviceId = deviceId;
+    } else {
+      if (deviceId && !interest.deviceId) {
+        interest.deviceId = deviceId;
+      }
+      const pSet = new Set(Array.isArray(interest.platformsUsed) ? interest.platformsUsed : []);
+      pSet.add(safePlatform);
+      interest.platformsUsed = Array.from(pSet);
+      interest.lastPlatform = safePlatform;
     }
 
     // Check if viewed very recently (within 30 seconds) to avoid rapid spam clicks
     const lastView = interest.viewedProperties[interest.viewedProperties.length - 1];
     const isRecentDuplicate =
       lastView &&
-      lastView.propertyId.toString() === propertyId.toString() &&
+      lastView.propertyId.toString() === property._id.toString() &&
       Date.now() - new Date(lastView.viewedAt).getTime() < 30 * 1000;
 
     if (!isRecentDuplicate) {
@@ -313,6 +329,7 @@ class NotificationService {
         subArea: property.subArea || '',
         rentPrice: Number(property.rentPrice) || 0,
         isMess: Boolean(property.isMess),
+        platform: safePlatform,
         viewedAt: new Date(),
       });
 
@@ -329,7 +346,15 @@ class NotificationService {
 
     if (userId) {
       const now = new Date();
-      await User.findByIdAndUpdate(userId, { lastActiveAt: now });
+      const platformSet = {
+        lastActiveAt: now,
+        lastPlatform: safePlatform,
+        ...(safePlatform === 'web' ? { lastWebActiveAt: now } : { lastAppActiveAt: now }),
+      };
+      await User.findByIdAndUpdate(userId, {
+        $addToSet: { platformsUsed: safePlatform },
+        $set: platformSet,
+      });
       await User.updateOne(
         { _id: userId, whatsappWinBackSentAt: { $ne: null }, winBackRecoveredAt: null },
         { $set: { winBackRecoveredAt: now } }

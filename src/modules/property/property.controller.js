@@ -3,6 +3,7 @@ const notificationService = require('../notification/notification.service');
 const chatService = require('../chat/chat.service');
 const User = require('../auth/user.model');
 const ApiResponse = require('../../utils/apiResponse');
+const { resolveClientPlatform, touchUserPlatform } = require('../../utils/platformHelper');
 
 class PropertyController {
   /**
@@ -34,16 +35,10 @@ class PropertyController {
   async getAllProperties(req, res, next) {
     try {
       const result = await propertyService.getAllProperties(req.query);
+      const platform = resolveClientPlatform(req);
 
       if (req.user && req.user._id) {
-        const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
-        User.updateOne(
-          {
-            _id: req.user._id,
-            $or: [{ lastActiveAt: { $lt: fiveMinsAgo } }, { lastActiveAt: null }, { lastActiveAt: { $exists: false } }],
-          },
-          { $set: { lastActiveAt: new Date() } }
-        ).catch(() => {});
+        touchUserPlatform(req.user._id, platform).catch(() => {});
       }
 
       const pageNum = parseInt(req.query?.page, 10) || 1;
@@ -96,6 +91,7 @@ class PropertyController {
   async getPropertyById(req, res, next) {
     try {
       const property = await propertyService.getPropertyById(req.params.id);
+      const platform = resolveClientPlatform(req);
 
       // Async record view tracking to build intelligent user interest profile
       const userId = req.user ? req.user._id : null;
@@ -105,9 +101,13 @@ class PropertyController {
           .recordPropertyView({
             userId,
             deviceId,
-            propertyId: req.params.id,
+            propertyId: property._id || req.params.id,
+            platform,
           })
           .catch((err) => console.error('[TrackView Error]:', err.message));
+      }
+      if (userId) {
+        touchUserPlatform(userId, platform).catch(() => {});
       }
 
       return ApiResponse.success(res, {
@@ -230,6 +230,10 @@ class PropertyController {
     try {
       const user = req.user || null;
       const deviceId = req.headers['x-device-id'] || req.body.deviceId || null;
+      const platform = resolveClientPlatform(req);
+      if (user && user._id) {
+        touchUserPlatform(user._id, platform).catch(() => {});
+      }
 
       const result = await propertyService.viewContact(req.params.id, user, deviceId);
 

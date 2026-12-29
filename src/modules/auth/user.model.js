@@ -107,6 +107,26 @@ const userSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    platformsUsed: {
+      type: [String],
+      enum: ['app', 'web'],
+      default: [],
+      index: true,
+    },
+    lastPlatform: {
+      type: String,
+      enum: ['app', 'web'],
+      default: 'app',
+      index: true,
+    },
+    lastAppActiveAt: {
+      type: Date,
+      default: null,
+    },
+    lastWebActiveAt: {
+      type: Date,
+      default: null,
+    },
     customLimit: {
       type: Number,
       default: null,
