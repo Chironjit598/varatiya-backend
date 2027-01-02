@@ -76,6 +76,15 @@ const crmLeadSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    objectionTags: {
+      type: [String],
+      default: [],
+      index: true,
+    },
+    callCount: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,

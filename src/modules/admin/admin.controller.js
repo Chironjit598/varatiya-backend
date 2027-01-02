@@ -1,5 +1,6 @@
 const path = require('path');
 const adminService = require('./admin.service');
+const growthAdvisorService = require('../growthAdvisor/growthAdvisor.service');
 const propertyService = require('../property/property.service');
 const houseHunterService = require('../houseHunter/houseHunter.service');
 const homeServiceService = require('../homeService/homeService.service');
@@ -758,6 +759,152 @@ class AdminController {
       return ApiResponse.success(res, {
         statusCode: 200,
         message: 'চ্যাট হিস্ট্রি লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // AI CHIEF GROWTH OFFICER (DAILY MIDNIGHT ADVISOR + CHAT)
+  // ═══════════════════════════════════════════════════════════
+
+  async getGrowthAdvisorReport(req, res, next) {
+    try {
+      const report = await growthAdvisorService.getReport({ date: req.query.date || '' });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'AI গ্রোথ রিপোর্ট লোড হয়েছে',
+        data: { report },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getGrowthAdvisorHistory(req, res, next) {
+    try {
+      const history = await growthAdvisorService.getHistory(req.query.limit || 14);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'গ্রোথ রিপোর্ট আর্কাইভ লোড হয়েছে',
+        data: { history },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async runGrowthAdvisorNow(req, res, next) {
+    try {
+      const reportDate = req.body?.reportDate || req.query?.date || null;
+      const report = await growthAdvisorService.generateDailyReport({
+        reportDate,
+        triggerSource: 'manual',
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'নতুন AI গ্রোথ অ্যানালাইসিস সম্পন্ন হয়েছে!',
+        data: { report },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async toggleGrowthAdvisorTask(req, res, next) {
+    try {
+      const { reportDate, taskId } = req.params;
+      const { done } = req.body || {};
+      const report = await growthAdvisorService.toggleActionTask(reportDate, taskId, done);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'অ্যাকশন টাস্ক আপডেট হয়েছে',
+        data: { report },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addGrowthFounderNote(req, res, next) {
+    try {
+      const { reportDate } = req.params;
+      const { text, spendAmount } = req.body || {};
+      const adminName = req.admin?.name || 'Chironjit Roy';
+      const report = await growthAdvisorService.addFounderNote(reportDate, {
+        text,
+        spendAmount,
+        adminName,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ফাউন্ডার ডেইলি লগ সংরক্ষিত হয়েছে',
+        data: { report },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async saveGrowthQuickCallNote(req, res, next) {
+    try {
+      const adminName = req.admin?.name || 'Chironjit Roy';
+      const lead = await growthAdvisorService.saveQuickCallNote({
+        ...(req.body || {}),
+        adminName,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'কল নোট ও অবজেকশন ট্যাগ সংরক্ষিত হয়েছে!',
+        data: { lead },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getGrowthAdvisorChat(req, res, next) {
+    try {
+      const adminPhone = req.admin?.phoneNumber || 'admin';
+      const messages = await growthAdvisorService.getChatHistory(adminPhone, req.query.limit || 40);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'চ্যাট হিস্ট্রি লোড হয়েছে',
+        data: { messages },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async sendGrowthAdvisorChat(req, res, next) {
+    try {
+      const adminPhone = req.admin?.phoneNumber || 'admin';
+      const { message, reportDate } = req.body || {};
+      const result = await growthAdvisorService.sendAdvisorChatMessage({
+        adminPhone,
+        message,
+        reportDate,
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'উত্তর পাওয়া গেছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async clearGrowthAdvisorChat(req, res, next) {
+    try {
+      const adminPhone = req.admin?.phoneNumber || 'admin';
+      const result = await growthAdvisorService.clearChatHistory(adminPhone);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'চ্যাট হিস্ট্রি রিসেট হয়েছে',
         data: result,
       });
     } catch (error) {

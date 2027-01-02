@@ -109,6 +109,17 @@ router.post('/api/winback-leads/mark-whatsapp', adminController.markWinBackWhats
 router.get('/api/chat-sessions', adminController.getChatSessionsList.bind(adminController));
 router.get('/api/chat-sessions/:sessionId', adminController.getChatSessionDetail.bind(adminController));
 
+// AI Chief Growth Officer (Daily 12 AM Advisor, Call Note Loop & Interactive Chat)
+router.get('/api/growth-advisor/latest', adminController.getGrowthAdvisorReport.bind(adminController));
+router.get('/api/growth-advisor/history', adminController.getGrowthAdvisorHistory.bind(adminController));
+router.post('/api/growth-advisor/run', adminController.runGrowthAdvisorNow.bind(adminController));
+router.patch('/api/growth-advisor/:reportDate/tasks/:taskId', adminController.toggleGrowthAdvisorTask.bind(adminController));
+router.post('/api/growth-advisor/:reportDate/founder-note', adminController.addGrowthFounderNote.bind(adminController));
+router.post('/api/growth-advisor/quick-call-note', adminController.saveGrowthQuickCallNote.bind(adminController));
+router.get('/api/growth-advisor/chat', adminController.getGrowthAdvisorChat.bind(adminController));
+router.post('/api/growth-advisor/chat', adminController.sendGrowthAdvisorChat.bind(adminController));
+router.delete('/api/growth-advisor/chat', adminController.clearGrowthAdvisorChat.bind(adminController));
+
 // App Configuration (Super Admin Only)
 router.get('/api/config', requireSuperAdminAuth, adminController.getConfig.bind(adminController));
 router.post('/api/config', requireSuperAdminAuth, adminController.updateConfig.bind(adminController));

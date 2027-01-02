@@ -6,6 +6,7 @@ const { connectDB, closeDB } = require('./config/db');
 const { initSocket } = require('./config/socket');
 require('./config/firebase');
 const reEngagementWorker = require('./modules/notification/reEngagement.worker');
+const growthAdvisorWorker = require('./modules/growthAdvisor/growthAdvisor.worker');
 
 let server;
 
@@ -51,8 +52,9 @@ const startServer = async () => {
       console.log(`🔥 Firebase Push:   Active (Project: varatia-2cc12)`);
       console.log(`=================================================\n`);
 
-      // 4. Start Smart Background Re-engagement Worker
+      // 4. Start Smart Background Re-engagement & Midnight Growth Advisor Workers
       reEngagementWorker.start();
+      growthAdvisorWorker.start();
     });
   } catch (error) {
     console.error(`[Server Startup Failure] ${error.message}`);
@@ -67,6 +69,7 @@ const gracefulShutdown = (signal) => {
   console.log(`\n[${signal}] Initiating graceful shutdown...`);
 
   reEngagementWorker.stop();
+  growthAdvisorWorker.stop();
 
   if (server) {
     server.close(async () => {
