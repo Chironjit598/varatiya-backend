@@ -109,6 +109,10 @@ router.post('/api/winback-leads/mark-whatsapp', adminController.markWinBackWhats
 router.get('/api/chat-sessions', adminController.getChatSessionsList.bind(adminController));
 router.get('/api/chat-sessions/:sessionId', adminController.getChatSessionDetail.bind(adminController));
 
+// Dedicated Family House Seekers CRM (৳1,000 House Hunter Priority Leads + A-to-Z Activity)
+router.get('/api/family-leads', adminController.getFamilyLeads.bind(adminController));
+router.get('/api/family-leads/activity', adminController.getFamilyLeadActivity.bind(adminController));
+
 // AI Chief Growth Officer (Daily 12 AM Advisor, Call Note Loop & Interactive Chat)
 router.get('/api/growth-advisor/latest', adminController.getGrowthAdvisorReport.bind(adminController));
 router.get('/api/growth-advisor/history', adminController.getGrowthAdvisorHistory.bind(adminController));

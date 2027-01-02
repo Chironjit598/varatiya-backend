@@ -911,6 +911,39 @@ class AdminController {
       next(error);
     }
   }
+
+  // ═══════════════════════════════════════════════════════════
+  // FAMILY HOUSE SEEKERS CRM (৳1,000 PACKAGE PRIORITY PIPELINE)
+  // ═══════════════════════════════════════════════════════════
+
+  async getFamilyLeads(req, res, next) {
+    try {
+      const result = await adminService.getFamilyLeads(req.query);
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ফ্যামিলি বাসা খোঁজা লিড লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getFamilyLeadActivity(req, res, next) {
+    try {
+      const result = await adminService.getFamilyLeadActivity({
+        phone: req.query.phone || '',
+        userId: req.query.userId || '',
+      });
+      return ApiResponse.success(res, {
+        statusCode: 200,
+        message: 'ইউজারের A-to-Z অ্যাপ অ্যাক্টিভিটি লোড হয়েছে',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new AdminController();

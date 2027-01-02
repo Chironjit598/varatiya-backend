@@ -12,6 +12,7 @@ const AppConfig = require('./appConfig.model');
 const CrmLead = require('./crmLead.model');
 const PushLog = require('./pushLog.model');
 const HomeServiceBooking = require('../homeService/homeService.model');
+const HouseHunterRequest = require('../houseHunter/houseHunter.model');
 const ChatSession = require('../chat/chatSession.model');
 const SearchDemandLog = require('../chat/searchDemandLog.model');
 const { sendFcmPushNotification, isFirebaseInitialized } = require('../../config/firebase');
@@ -2357,6 +2358,870 @@ class AdminService {
       },
       messages,
       otherSessions,
+    };
+  }
+
+  /**
+   * Dedicated Family House Seekers CRM (Target Audience for ৳1,000 House Hunter Package)
+   * Aggregates Family signals across UserInterest, SearchDemandLog, ChatSession,
+   * HouseHunterRequest, GuestDeviceTracking, User, and CrmLead.
+   */
+  async getFamilyLeads({
+    filter = 'all',
+    area = '',
+    search = '',
+    sort = 'hot',
+    page = 1,
+    limit = 30,
+  } = {}) {
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(80, Math.max(1, parseInt(limit, 10) || 30));
+    const startOfToday = this.getStartOfTodayBST();
+    const now = new Date();
+    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+    const currentMonthYear = paymentService.getCurrentMonthYear(now);
+
+    const FAMILY_RE = /family|ফ্যামিলি|পরিবার|couple|স্বামী|স্ত্রী/i;
+    const FAMILY_QUERY_RE = /family|ফ্যামিলি|পরিবার|স্বামী|স্ত্রী|2\s*bed|3\s*bed|২\s*বেড|৩\s*বেড|ফ্ল্যাট|flat/i;
+
+    const cleanPhone = (raw) => {
+      const d = String(raw || '').replace(/\D/g, '');
+      if (d.startsWith('8801') && d.length === 13) return d.slice(2);
+      if (d.startsWith('01') && d.length === 11) return d;
+      return '';
+    };
+
+    const [
+      interestsRaw,
+      demandsRaw,
+      chatsRaw,
+      hhRaw,
+      guestDevicesRaw,
+      crmLeadsRaw,
+    ] = await Promise.all([
+      UserInterest.find({
+        $or: [
+          { 'summary.primaryTenantType': FAMILY_RE },
+          { 'viewedProperties.tenantType': FAMILY_RE },
+        ],
+      })
+        .sort({ lastActiveAt: -1 })
+        .limit(600)
+        .populate('userId', 'name phoneNumber isPaid paidMonth lastActiveAt createdAt platformsUsed lastPlatform customContactLimit')
+        .lean(),
+      SearchDemandLog.find({
+        $or: [
+          { tenantType: FAMILY_RE },
+          { bedrooms: { $gte: 2 } },
+          { queryText: FAMILY_QUERY_RE },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .limit(600)
+        .populate('userId', 'name phoneNumber isPaid paidMonth lastActiveAt createdAt platformsUsed lastPlatform customContactLimit')
+        .lean(),
+      ChatSession.find({
+        $or: [
+          { 'state.tenantType': FAMILY_RE },
+          { lastUserMessage: FAMILY_QUERY_RE },
+        ],
+      })
+        .sort({ lastMessageAt: -1 })
+        .limit(400)
+        .populate('userId', 'name phoneNumber isPaid paidMonth lastActiveAt createdAt platformsUsed lastPlatform customContactLimit')
+        .lean(),
+      HouseHunterRequest.find({
+        $or: [
+          { tenantType: FAMILY_RE },
+          { bedrooms: { $gte: 2 } },
+          { tenantType: { $in: ['', null] } },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .limit(250)
+        .lean(),
+      GuestDeviceTracking.find({ monthYear: currentMonthYear })
+        .sort({ lastViewedAt: -1 })
+        .limit(800)
+        .lean(),
+      CrmLead.find({}).limit(1500).lean(),
+    ]);
+
+    // Fast lookup maps
+    const crmByPhone = new Map();
+    const crmByUserId = new Map();
+    for (const c of crmLeadsRaw) {
+      const p = cleanPhone(c.phoneNumber);
+      if (p) crmByPhone.set(p, c);
+      if (c.userId) crmByUserId.set(String(c.userId), c);
+    }
+
+    const deviceByPhone = new Map();
+    const deviceByUserId = new Map();
+    const deviceByDeviceId = new Map();
+    for (const g of guestDevicesRaw) {
+      const p = cleanPhone(g.phoneNumber);
+      if (p && (!deviceByPhone.has(p) || (g.count || 0) > (deviceByPhone.get(p).count || 0))) {
+        deviceByPhone.set(p, g);
+      }
+      if (g.userId) {
+        const uid = String(g.userId);
+        if (!deviceByUserId.has(uid) || (g.count || 0) > (deviceByUserId.get(uid).count || 0)) {
+          deviceByUserId.set(uid, g);
+        }
+      }
+      if (g.deviceId) {
+        if (!deviceByDeviceId.has(g.deviceId) || (g.count || 0) > (deviceByDeviceId.get(g.deviceId).count || 0)) {
+          deviceByDeviceId.set(g.deviceId, g);
+        }
+      }
+    }
+
+    // Merge all Family Seekers into a single unified map (keyed by phone, fallback to userId)
+    const leadMap = new Map();
+
+    const getOrCreate = ({ phone = '', userDoc = null, fallbackName = '', deviceId = '' }) => {
+      const u = userDoc && typeof userDoc === 'object' ? userDoc : null;
+      const resolvedPhone = cleanPhone(u?.phoneNumber || phone);
+      const resolvedUid = u?._id ? String(u._id) : (typeof userDoc === 'string' ? userDoc : '');
+      const key = resolvedPhone || (resolvedUid ? `uid:${resolvedUid}` : '');
+      if (!key) return null;
+
+      if (!leadMap.has(key)) {
+        const crm = (resolvedPhone && crmByPhone.get(resolvedPhone)) || (resolvedUid && crmByUserId.get(resolvedUid)) || null;
+        const dev =
+          (resolvedPhone && deviceByPhone.get(resolvedPhone)) ||
+          (resolvedUid && deviceByUserId.get(resolvedUid)) ||
+          (deviceId && deviceByDeviceId.get(deviceId)) ||
+          null;
+        const pm = formatPlatformMeta({
+          platformsUsed: u?.platformsUsed || [],
+          lastPlatform: u?.lastPlatform || 'app',
+        });
+
+        leadMap.set(key, {
+          key,
+          userId: resolvedUid,
+          phone: resolvedPhone,
+          name: u?.name || crm?.userName || fallbackName || (resolvedPhone ? 'ফ্যামিলি গ্রাহক' : 'অশনাক্তকৃত ইউজার'),
+          isPaid: Boolean(u?.isPaid && (!u?.paidMonth || u.paidMonth === currentMonthYear)),
+          everPaid: Boolean(u?.isPaid),
+          paidMonth: u?.paidMonth || '',
+          accountCreatedAt: u?.createdAt || null,
+          lastActiveAt: u?.lastActiveAt || null,
+          platformLabel: pm.platformLabel,
+          lastPlatformLabel: pm.lastPlatformLabel,
+          platformsUsed: pm.platformsUsed,
+          deviceId: deviceId || dev?.deviceId || '',
+          contactUnlockCount: dev?.count || 0,
+          customLimit: u?.customContactLimit || dev?.customLimit || null,
+          limitReached: (dev?.count || 0) >= (u?.customContactLimit || dev?.customLimit || 3),
+          familyViewsCount: 0,
+          totalViewsCount: 0,
+          areas: new Map(),
+          budgets: [],
+          recentViewedPropRefs: [],
+          missedSearchesCount: 0,
+          totalSearchesCount: 0,
+          lastSearchQuery: '',
+          chatSessionsCount: 0,
+          chatMessagesCount: 0,
+          lastChatMessage: '',
+          houseHunterStatus: '',
+          houseHunterId: '',
+          houseHunterPaid: false,
+          signals: new Set(),
+          crmStatus: crm?.leadStatus || 'NEW',
+          crmPriority: crm?.priority || 'MEDIUM',
+          callCount: crm?.callCount || (Array.isArray(crm?.notes) ? crm.notes.length : 0),
+          objectionTags: Array.isArray(crm?.objectionTags) ? crm.objectionTags : [],
+          latestNote: crm?.latestNote || '',
+          nextFollowUpDate: crm?.nextFollowUpDate || null,
+          lastContactedAt: crm?.lastContactedAt || null,
+        });
+      }
+
+      const entry = leadMap.get(key);
+      if (u) {
+        if (!entry.userId && u._id) entry.userId = String(u._id);
+        if (!entry.phone && cleanPhone(u.phoneNumber)) entry.phone = cleanPhone(u.phoneNumber);
+        if (u.name && (!entry.name || entry.name === 'ফ্যামিলি গ্রাহক')) entry.name = u.name;
+        if (u.isPaid) {
+          entry.everPaid = true;
+          if (!u.paidMonth || u.paidMonth === currentMonthYear) entry.isPaid = true;
+        }
+        if (u.createdAt && !entry.accountCreatedAt) entry.accountCreatedAt = u.createdAt;
+        if (u.lastActiveAt && (!entry.lastActiveAt || new Date(u.lastActiveAt) > new Date(entry.lastActiveAt))) {
+          entry.lastActiveAt = u.lastActiveAt;
+        }
+        const pm = formatPlatformMeta({
+          platformsUsed: u.platformsUsed || [],
+          lastPlatform: u.lastPlatform || 'app',
+        });
+        if (pm.platformsUsed.length > 0) {
+          entry.platformLabel = pm.platformLabel;
+          entry.lastPlatformLabel = pm.lastPlatformLabel;
+          entry.platformsUsed = pm.platformsUsed;
+        }
+      }
+      return entry;
+    };
+
+    const bumpActivity = (entry, dt) => {
+      if (!dt) return;
+      const d = new Date(dt);
+      if (isNaN(d.getTime())) return;
+      if (!entry.lastActiveAt || d > new Date(entry.lastActiveAt)) {
+        entry.lastActiveAt = d;
+      }
+    };
+
+    // 1. UserInterest (Viewed Properties)
+    for (const ui of interestsRaw) {
+      const entry = getOrCreate({
+        userDoc: ui.userId,
+        deviceId: ui.deviceId || '',
+      });
+      if (!entry) continue;
+
+      const vProps = Array.isArray(ui.viewedProperties) ? ui.viewedProperties : [];
+      const famViews = vProps.filter(
+        (v) => FAMILY_RE.test(String(v.tenantType || '')) && v.isMess !== true
+      );
+      entry.familyViewsCount = Math.max(entry.familyViewsCount, famViews.length);
+      entry.totalViewsCount = Math.max(entry.totalViewsCount, ui.summary?.totalViews || vProps.length);
+      bumpActivity(entry, ui.lastActiveAt);
+
+      if (ui.summary?.primaryArea) {
+        entry.areas.set(ui.summary.primaryArea, (entry.areas.get(ui.summary.primaryArea) || 0) + 3);
+      }
+      if (Number(ui.summary?.avgBudget) > 0) entry.budgets.push(Number(ui.summary.avgBudget));
+
+      const sortedFam = [...famViews].sort(
+        (a, b) => new Date(b.viewedAt || 0).getTime() - new Date(a.viewedAt || 0).getTime()
+      );
+      for (const v of sortedFam.slice(0, 5)) {
+        if (v.area) entry.areas.set(v.area, (entry.areas.get(v.area) || 0) + 1);
+        if (Number(v.rentPrice) > 0) entry.budgets.push(Number(v.rentPrice));
+        if (v.propertyId) {
+          entry.recentViewedPropRefs.push({
+            propertyId: String(v.propertyId),
+            area: v.area || '',
+            rentPrice: v.rentPrice || 0,
+            viewedAt: v.viewedAt || ui.lastActiveAt,
+          });
+        }
+      }
+
+      if (famViews.length > 0) {
+        entry.signals.add(`${famViews.length}টি ফ্যামিলি বাসা দেখেছে`);
+      }
+      if (ui.platformsUsed?.length) {
+        const pm = formatPlatformMeta({
+          platformsUsed: Array.from(new Set([...(entry.platformsUsed || []), ...ui.platformsUsed])),
+          lastPlatform: ui.lastPlatform || 'app',
+        });
+        entry.platformLabel = pm.platformLabel;
+        entry.lastPlatformLabel = pm.lastPlatformLabel;
+        entry.platformsUsed = pm.platformsUsed;
+      }
+    }
+
+    // 2. SearchDemandLog (Searches & Missed Family Demands)
+    for (const d of demandsRaw) {
+      const entry = getOrCreate({
+        phone: d.userPhone || '',
+        userDoc: d.userId,
+        fallbackName: d.userName || '',
+        deviceId: d.deviceId || '',
+      });
+      if (!entry) continue;
+
+      entry.totalSearchesCount += 1;
+      if (d.matchedCount === 0 || d.isUnmatched) {
+        entry.missedSearchesCount += 1;
+        entry.signals.add('ফ্যামিলি বাসা সার্চ করে পায়নি');
+      }
+      if (d.area) entry.areas.set(d.area, (entry.areas.get(d.area) || 0) + 2);
+      if (Number(d.budgetMax) > 0) entry.budgets.push(Number(d.budgetMax));
+      if (!entry.lastSearchQuery && (d.queryText || d.area)) {
+        entry.lastSearchQuery = d.queryText || `${d.area}${d.budgetMax ? ` (≤৳${d.budgetMax})` : ''}`;
+      }
+      bumpActivity(entry, d.createdAt);
+    }
+
+    // 3. ChatSession (AI Chatbot Family Seekers)
+    for (const s of chatsRaw) {
+      const entry = getOrCreate({
+        phone: s.userPhone || '',
+        userDoc: s.userId,
+        fallbackName: s.userName || '',
+        deviceId: s.deviceId || '',
+      });
+      if (!entry) continue;
+
+      entry.chatSessionsCount += 1;
+      entry.chatMessagesCount += Array.isArray(s.messages) ? s.messages.length : s.messageCount || 0;
+      if (!entry.lastChatMessage && s.lastUserMessage) {
+        entry.lastChatMessage = String(s.lastUserMessage).slice(0, 140);
+      }
+      if (s.state?.area) entry.areas.set(s.state.area, (entry.areas.get(s.state.area) || 0) + 2);
+      if (Number(s.state?.budgetMax) > 0) entry.budgets.push(Number(s.state.budgetMax));
+      entry.signals.add('AI চ্যাটে ফ্যামিলি বাসা খুঁজেছে');
+      bumpActivity(entry, s.lastUserInteractionAt || s.lastMessageAt);
+    }
+
+    // 4. HouseHunterRequest (1,000৳ Package Requests)
+    for (const h of hhRaw) {
+      const entry = getOrCreate({
+        phone: h.phone || h.phoneNumber || '',
+        userDoc: h.user || h.userId || null,
+        fallbackName: h.name || h.userName || '',
+      });
+      if (!entry) continue;
+
+      if (!entry.houseHunterStatus) {
+        entry.houseHunterStatus = h.status || 'PENDING';
+        entry.houseHunterId = String(h._id);
+      }
+      if (['PAID_ACTIVE', 'HOUSES_SHOWN', 'CLIENT_APPROVED', 'COMPLETED'].includes(h.status)) {
+        entry.houseHunterPaid = true;
+        entry.signals.add('১,০০০৳ প্যাকেজ অ্যাক্টিভ');
+      } else if (['PENDING', 'CONTACTED'].includes(h.status)) {
+        entry.signals.add('১,০০০৳ রিকোয়েস্ট দিয়েছে (পেমেন্ট বাকি)');
+      }
+      const hArea = h.targetArea || (Array.isArray(h.targetAreas) && h.targetAreas[0]) || h.area || '';
+      if (hArea) entry.areas.set(hArea, (entry.areas.get(hArea) || 0) + 3);
+      if (Number(h.budgetMax) > 0) entry.budgets.push(Number(h.budgetMax));
+      bumpActivity(entry, h.updatedAt || h.createdAt);
+    }
+
+    // Batch-resolve recent viewed property titles & codes for fast UI preview chips
+    const previewPropIds = new Set();
+    for (const entry of leadMap.values()) {
+      for (const ref of entry.recentViewedPropRefs.slice(0, 4)) {
+        if (/^[a-f\d]{24}$/i.test(ref.propertyId)) previewPropIds.add(ref.propertyId);
+      }
+    }
+    const propLookup = new Map();
+    if (previewPropIds.size > 0) {
+      const props = await Property.find({ _id: { $in: Array.from(previewPropIds) } })
+        .select('propertyCode title area subArea rentPrice bedrooms tenantTypes')
+        .lean();
+      for (const p of props) {
+        propLookup.set(String(p._id), p);
+      }
+    }
+
+    // Finalize lead objects with Heat Score for ৳1,000 Package Conversion
+    const allLeads = [];
+    const areaFreq = new Map();
+
+    for (const entry of leadMap.values()) {
+      // Only show identifiable leads (with phone number or userId)
+      if (!entry.phone && !entry.userId) continue;
+
+      const sortedAreas = Array.from(entry.areas.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([ar]) => ar);
+      const primaryArea = sortedAreas[0] || '';
+      if (primaryArea) areaFreq.set(primaryArea, (areaFreq.get(primaryArea) || 0) + 1);
+
+      const avgBudget = entry.budgets.length
+        ? Math.round(entry.budgets.reduce((a, b) => a + b, 0) / entry.budgets.length)
+        : 0;
+      const maxBudget = entry.budgets.length ? Math.max(...entry.budgets) : 0;
+
+      const lastActDate = entry.lastActiveAt ? new Date(entry.lastActiveAt) : null;
+      const isActiveToday = Boolean(lastActDate && lastActDate >= startOfToday);
+      const isActive3d = Boolean(lastActDate && lastActDate >= threeDaysAgo);
+      const isActive7d = Boolean(lastActDate && lastActDate >= sevenDaysAgo);
+
+      if (entry.limitReached) entry.signals.add(`লিমিট শেষ (${entry.contactUnlockCount}টি নম্বর দেখেছে)`);
+      else if (entry.contactUnlockCount > 0) entry.signals.add(`${entry.contactUnlockCount}টি নম্বর আনলক`);
+      if (entry.isPaid && !entry.houseHunterPaid) entry.signals.add('১০০৳ পেইড ইউজার (১০০০৳ আপসেল)');
+
+      let heatScore = 10;
+      if (isActiveToday) heatScore += 30;
+      else if (isActive3d) heatScore += 16;
+      else if (isActive7d) heatScore += 8;
+
+      heatScore += Math.min(32, entry.familyViewsCount * 5);
+      if (entry.limitReached) heatScore += 28;
+      else if (entry.contactUnlockCount > 0) heatScore += 12;
+
+      if (entry.missedSearchesCount > 0) heatScore += 24;
+      if (entry.isPaid && !entry.houseHunterPaid) heatScore += 22;
+      if (entry.houseHunterStatus && !entry.houseHunterPaid) heatScore += 42;
+      if (maxBudget >= 12000) heatScore += 12;
+      if (entry.chatSessionsCount > 0) heatScore += 10;
+      if (entry.phone) heatScore += 15;
+
+      if (entry.crmStatus === 'PAYMENT_PENDING') heatScore += 30;
+      else if (entry.crmStatus === 'INTERESTED') heatScore += 25;
+      else if (entry.crmStatus === 'NEW') heatScore += 8;
+      else if (entry.crmStatus === 'CLOSED_RENTED' || entry.crmStatus === 'LOST_NOT_INTERESTED') {
+        heatScore = Math.max(0, heatScore - 150);
+      }
+
+      const seenPids = new Set();
+      const recentViewedProperties = [];
+      for (const ref of entry.recentViewedPropRefs) {
+        if (seenPids.has(ref.propertyId)) continue;
+        seenPids.add(ref.propertyId);
+        const doc = propLookup.get(ref.propertyId);
+        if (doc) {
+          recentViewedProperties.push({
+            id: ref.propertyId,
+            propertyCode: doc.propertyCode || '',
+            title: doc.title || '',
+            area: doc.area || ref.area || '',
+            rentPrice: doc.rentPrice || ref.rentPrice || 0,
+            bedrooms: doc.bedrooms || 0,
+            viewedAt: ref.viewedAt,
+          });
+        }
+        if (recentViewedProperties.length >= 4) break;
+      }
+
+      allLeads.push({
+        userId: entry.userId,
+        phone: entry.phone,
+        name: entry.name,
+        isPaid: entry.isPaid,
+        everPaid: entry.everPaid,
+        paidMonth: entry.paidMonth,
+        accountCreatedAt: entry.accountCreatedAt,
+        lastActiveAt: entry.lastActiveAt,
+        isActiveToday,
+        platformLabel: entry.platformLabel,
+        lastPlatformLabel: entry.lastPlatformLabel,
+        contactUnlockCount: entry.contactUnlockCount,
+        limitReached: entry.limitReached,
+        familyViewsCount: entry.familyViewsCount,
+        totalViewsCount: entry.totalViewsCount,
+        primaryArea,
+        areas: sortedAreas.slice(0, 3),
+        avgBudget,
+        maxBudget,
+        missedSearchesCount: entry.missedSearchesCount,
+        totalSearchesCount: entry.totalSearchesCount,
+        lastSearchQuery: entry.lastSearchQuery,
+        chatSessionsCount: entry.chatSessionsCount,
+        chatMessagesCount: entry.chatMessagesCount,
+        lastChatMessage: entry.lastChatMessage,
+        houseHunterStatus: entry.houseHunterStatus,
+        houseHunterPaid: entry.houseHunterPaid,
+        signals: Array.from(entry.signals).slice(0, 5),
+        recentViewedProperties,
+        crmStatus: entry.crmStatus,
+        crmPriority: entry.crmPriority,
+        callCount: entry.callCount,
+        objectionTags: entry.objectionTags,
+        latestNote: entry.latestNote,
+        nextFollowUpDate: entry.nextFollowUpDate,
+        lastContactedAt: entry.lastContactedAt,
+        heatScore,
+      });
+    }
+
+    // Summary counters across all callable Family leads
+    const callableLeads = allLeads.filter((l) => Boolean(l.phone));
+    const summary = {
+      totalFamilyLeads: callableLeads.length,
+      totalAllWithGuests: allLeads.length,
+      activeTodayCount: callableLeads.filter((l) => l.isActiveToday).length,
+      uncalledCount: callableLeads.filter((l) => l.crmStatus === 'NEW' && l.callCount === 0).length,
+      limitOrHotCount: callableLeads.filter((l) => l.limitReached || l.familyViewsCount >= 3).length,
+      missedDemandCount: callableLeads.filter((l) => l.missedSearchesCount > 0).length,
+      paid100UpsellCount: callableLeads.filter((l) => l.isPaid && !l.houseHunterPaid).length,
+      interestedFollowUpCount: callableLeads.filter(
+        (l) =>
+          ['INTERESTED', 'PAYMENT_PENDING'].includes(l.crmStatus) ||
+          (l.objectionTags || []).includes('১০০০৳ আগ্রহী') ||
+          (l.houseHunterStatus && !l.houseHunterPaid)
+      ).length,
+      houseHunterActiveCount: callableLeads.filter((l) => l.houseHunterPaid).length,
+      topAreas: Array.from(areaFreq.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([ar, count]) => ({ area: ar, count })),
+    };
+
+    // Apply filters
+    let filtered = callableLeads;
+    if (filter === 'today') {
+      filtered = filtered.filter((l) => l.isActiveToday);
+    } else if (filter === 'uncalled') {
+      filtered = filtered.filter((l) => l.crmStatus === 'NEW' && l.callCount === 0);
+    } else if (filter === 'hot_views') {
+      filtered = filtered.filter((l) => l.limitReached || l.familyViewsCount >= 3);
+    } else if (filter === 'missed') {
+      filtered = filtered.filter((l) => l.missedSearchesCount > 0);
+    } else if (filter === 'paid_upsell') {
+      filtered = filtered.filter((l) => l.isPaid && !l.houseHunterPaid);
+    } else if (filter === 'interested') {
+      filtered = filtered.filter(
+        (l) =>
+          ['INTERESTED', 'PAYMENT_PENDING'].includes(l.crmStatus) ||
+          (l.objectionTags || []).includes('১০০০৳ আগ্রহী') ||
+          (l.houseHunterStatus && !l.houseHunterPaid)
+      );
+    } else if (filter === 'called') {
+      filtered = filtered.filter((l) => l.callCount > 0 || l.crmStatus !== 'NEW');
+    }
+
+    if (area && String(area).trim()) {
+      const aRe = new RegExp(String(area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filtered = filtered.filter(
+        (l) => aRe.test(l.primaryArea) || (l.areas || []).some((ar) => aRe.test(ar))
+      );
+    }
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      filtered = filtered.filter(
+        (l) =>
+          (l.name || '').toLowerCase().includes(q) ||
+          (l.phone || '').includes(q) ||
+          (l.primaryArea || '').toLowerCase().includes(q) ||
+          (l.latestNote || '').toLowerCase().includes(q) ||
+          (l.lastSearchQuery || '').toLowerCase().includes(q)
+      );
+    }
+
+    // Sort
+    if (sort === 'recent') {
+      filtered.sort(
+        (a, b) => new Date(b.lastActiveAt || 0).getTime() - new Date(a.lastActiveAt || 0).getTime()
+      );
+    } else if (sort === 'views') {
+      filtered.sort((a, b) => (b.familyViewsCount || 0) - (a.familyViewsCount || 0) || b.heatScore - a.heatScore);
+    } else if (sort === 'newest') {
+      filtered.sort(
+        (a, b) => new Date(b.accountCreatedAt || 0).getTime() - new Date(a.accountCreatedAt || 0).getTime()
+      );
+    } else {
+      filtered.sort(
+        (a, b) =>
+          b.heatScore - a.heatScore ||
+          new Date(b.lastActiveAt || 0).getTime() - new Date(a.lastActiveAt || 0).getTime()
+      );
+    }
+
+    const total = filtered.length;
+    const paged = filtered.slice((safePage - 1) * safeLimit, safePage * safeLimit);
+
+    return {
+      summary,
+      leads: paged,
+      pagination: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  /**
+   * Complete A-to-Z App & Website Activity Timeline for a Family Seeker
+   * Pulls profile, viewed properties, unlocked contacts, searches, AI chats,
+   * payments, House Hunter/Home Service orders, and CRM call notes.
+   */
+  async getFamilyLeadActivity({ phone = '', userId = '' } = {}) {
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    const normalizedPhone =
+      cleanPhone.startsWith('8801') && cleanPhone.length === 13
+        ? cleanPhone.slice(2)
+        : cleanPhone;
+    const validUid = userId && /^[a-f\d]{24}$/i.test(String(userId)) ? String(userId) : '';
+
+    let user = null;
+    if (validUid) {
+      user = await User.findById(validUid).lean();
+    }
+    if (!user && normalizedPhone) {
+      user = await User.findOne({ phoneNumber: normalizedPhone }).lean();
+    }
+
+    const resolvedUid = user?._id ? String(user._id) : validUid;
+    const resolvedPhone = user?.phoneNumber || normalizedPhone;
+
+    const orUserPhone = [];
+    if (resolvedUid) orUserPhone.push({ userId: resolvedUid });
+    if (resolvedPhone) orUserPhone.push({ phoneNumber: resolvedPhone });
+
+    const orDemandPhone = [];
+    if (resolvedUid) orDemandPhone.push({ userId: resolvedUid });
+    if (resolvedPhone) orDemandPhone.push({ userPhone: resolvedPhone });
+
+    const orHhPhone = [];
+    if (resolvedPhone) orHhPhone.push({ phone: resolvedPhone });
+
+    const orHsPhone = [];
+    if (resolvedUid) orHsPhone.push({ user: resolvedUid });
+    if (resolvedPhone) orHsPhone.push({ phone: resolvedPhone });
+
+    const [
+      interestDoc,
+      deviceDocs,
+      searchLogs,
+      chatSessions,
+      hhOrders,
+      hsBookings,
+      crmLead,
+      smsLogs,
+      pendingVerifs,
+    ] = await Promise.all([
+      resolvedUid ? UserInterest.findOne({ userId: resolvedUid }).lean() : Promise.resolve(null),
+      orUserPhone.length
+        ? GuestDeviceTracking.find({ $or: orUserPhone }).sort({ lastViewedAt: -1 }).limit(12).lean()
+        : Promise.resolve([]),
+      orDemandPhone.length
+        ? SearchDemandLog.find({ $or: orDemandPhone }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+      orDemandPhone.length
+        ? ChatSession.find({ $or: orDemandPhone }).sort({ lastMessageAt: -1 }).limit(10).lean()
+        : Promise.resolve([]),
+      orHhPhone.length
+        ? HouseHunterRequest.find({ $or: orHhPhone }).sort({ createdAt: -1 }).limit(10).lean()
+        : Promise.resolve([]),
+      orHsPhone.length
+        ? HomeServiceBooking.find({ $or: orHsPhone }).sort({ createdAt: -1 }).limit(10).lean()
+        : Promise.resolve([]),
+      orUserPhone.length
+        ? CrmLead.findOne({ $or: orUserPhone }).lean()
+        : Promise.resolve(null),
+      resolvedPhone
+        ? IncomingSms.find({
+            $or: [{ senderPhone: resolvedPhone }, { claimedByPhone: resolvedPhone }],
+          })
+            .sort({ createdAt: -1 })
+            .limit(15)
+            .lean()
+        : Promise.resolve([]),
+      orUserPhone.length
+        ? PendingVerification.find({ $or: orUserPhone }).sort({ createdAt: -1 }).limit(10).lean()
+        : Promise.resolve([]),
+    ]);
+
+    // Collect all referenced property IDs (viewed + unlocked) in a single query
+    const allPropIds = new Set();
+    const rawViewed = Array.isArray(interestDoc?.viewedProperties) ? interestDoc.viewedProperties : [];
+    for (const v of rawViewed) {
+      if (v.propertyId) allPropIds.add(String(v.propertyId));
+    }
+    for (const dev of deviceDocs) {
+      for (const pid of dev.viewedPropertyIds || []) {
+        if (pid) allPropIds.add(String(pid));
+      }
+    }
+
+    const propMap = new Map();
+    if (allPropIds.size > 0) {
+      const props = await Property.find({ _id: { $in: Array.from(allPropIds) } })
+        .select('propertyCode title area subArea rentPrice rentType bedrooms bathrooms tenantTypes contactPhone landlordName isActive')
+        .lean();
+      for (const p of props) propMap.set(String(p._id), p);
+    }
+
+    const viewedProperties = rawViewed
+      .slice()
+      .sort((a, b) => new Date(b.viewedAt || 0).getTime() - new Date(a.viewedAt || 0).getTime())
+      .map((v) => {
+        const doc = propMap.get(String(v.propertyId));
+        return {
+          propertyId: String(v.propertyId),
+          propertyCode: doc?.propertyCode || '',
+          title: doc?.title || 'বাসা (মুছে ফেলা হয়েছে)',
+          area: doc?.area || v.area || '',
+          subArea: doc?.subArea || v.subArea || '',
+          rentPrice: doc?.rentPrice || v.rentPrice || 0,
+          bedrooms: doc?.bedrooms || 0,
+          tenantType: v.tenantType || (doc?.tenantTypes || []).join(', '),
+          platform: v.platform || 'app',
+          viewedAt: v.viewedAt,
+        };
+      });
+
+    const unlockedSeen = new Set();
+    const unlockedContacts = [];
+    for (const dev of deviceDocs) {
+      for (const pid of dev.viewedPropertyIds || []) {
+        const idStr = String(pid);
+        if (unlockedSeen.has(idStr)) continue;
+        unlockedSeen.add(idStr);
+        const doc = propMap.get(idStr);
+        unlockedContacts.push({
+          propertyId: idStr,
+          propertyCode: doc?.propertyCode || '',
+          title: doc?.title || 'বাসা',
+          area: doc?.area || '',
+          rentPrice: doc?.rentPrice || 0,
+          landlordPhone: doc?.contactPhone || '',
+          monthYear: dev.monthYear || '',
+          unlockedAt: dev.lastViewedAt || dev.updatedAt,
+        });
+      }
+    }
+
+    const currentMonthYear = paymentService.getCurrentMonthYear(new Date());
+    const currentMonthDevice = deviceDocs.find((d) => d.monthYear === currentMonthYear) || deviceDocs[0] || null;
+    const pm = formatPlatformMeta({
+      platformsUsed: Array.from(
+        new Set([...(user?.platformsUsed || []), ...(interestDoc?.platformsUsed || [])])
+      ),
+      lastPlatform: user?.lastPlatform || interestDoc?.lastPlatform || 'app',
+    });
+
+    // Build unified reverse-chronological A-to-Z Timeline
+    const timeline = [];
+    if (user?.createdAt) {
+      timeline.push({
+        type: 'account_joined',
+        title: 'অ্যাকাউন্ট তৈরি করেছে',
+        detail: `${pm.platformLabel} ব্যবহার করে রেজিস্ট্রেশন করেছে`,
+        at: user.createdAt,
+      });
+    }
+    for (const v of viewedProperties.slice(0, 35)) {
+      timeline.push({
+        type: 'property_view',
+        title: `বাসা দেখেছে: #${v.propertyCode || 'N/A'} (${v.area || 'ঢাকা'})`,
+        detail: `${v.title} • ${v.rentPrice ? `৳${Number(v.rentPrice).toLocaleString('en-US')}` : 'আলোচনা সাপেক্ষে'} • ${v.platform === 'web' ? 'ওয়েবসাইট' : 'অ্যাপ'}`,
+        at: v.viewedAt,
+      });
+    }
+    for (const u of unlockedContacts) {
+      timeline.push({
+        type: 'contact_unlock',
+        title: `বাড়িওয়ালার নম্বর আনলক: #${u.propertyCode || 'N/A'}`,
+        detail: `${u.title} (${u.area || 'ঢাকা'})${u.landlordPhone ? ` • বাড়িওয়ালা: ${u.landlordPhone}` : ''}`,
+        at: u.unlockedAt,
+      });
+    }
+    for (const s of searchLogs.slice(0, 30)) {
+      timeline.push({
+        type: s.matchedCount === 0 || s.isUnmatched ? 'search_missed' : 'search',
+        title: s.matchedCount === 0 || s.isUnmatched ? 'সার্চ করে বাসা পায়নি (০ রেজাল্ট)' : `বাসা সার্চ করেছে (${s.matchedCount}টি পাওয়া গেছে)`,
+        detail: [
+          s.area ? `এলাকা: ${s.area}` : '',
+          s.tenantType ? `ধরন: ${s.tenantType}` : '',
+          s.budgetMax ? `বাজেট: ≤৳${Number(s.budgetMax).toLocaleString('en-US')}` : '',
+          s.queryText ? `"${s.queryText}"` : '',
+        ]
+          .filter(Boolean)
+          .join(' • '),
+        at: s.createdAt,
+      });
+    }
+    for (const sess of chatSessions) {
+      for (const m of (sess.messages || []).filter((x) => x.role === 'user').slice(-10)) {
+        timeline.push({
+          type: 'ai_chat',
+          title: 'AI চ্যাটবটে মেসেজ করেছে',
+          detail: m.text,
+          at: m.createdAt || sess.lastMessageAt,
+        });
+      }
+    }
+    for (const h of hhOrders) {
+      const hArea = h.targetArea || (Array.isArray(h.targetAreas) && h.targetAreas.join(', ')) || 'ঢাকা';
+      timeline.push({
+        type: 'house_hunter',
+        title: `১,০০০৳ হোম হান্টার অর্ডার (${h.status})`,
+        detail: `${hArea} • ${h.tenantType || 'Family'}${h.budgetMax ? ` • বাজেট ≤৳${h.budgetMax}` : ''}`,
+        at: h.createdAt,
+      });
+    }
+    for (const p of smsLogs) {
+      timeline.push({
+        type: 'payment',
+        title: `পেমেন্ট SMS (৳${p.amount || 0})`,
+        detail: `TrxID: ${p.trxId || 'N/A'} • ${p.isClaimed ? 'ভেরিফায়েড' : 'আনক্লেইমড'}`,
+        at: p.createdAt,
+      });
+    }
+    for (const pv of pendingVerifs) {
+      timeline.push({
+        type: 'payment_attempt',
+        title: `পেমেন্ট ভেরিফাই চেষ্টা (${pv.status})`,
+        detail: `TrxID: ${pv.trxId || 'N/A'} • ৳${pv.expectedAmount || 0}`,
+        at: pv.createdAt,
+      });
+    }
+    for (const n of crmLead?.notes || []) {
+      timeline.push({
+        type: 'admin_call_note',
+        title: `এডমিন কল নোট (${n.adminName || 'Admin'})`,
+        detail: n.text,
+        at: n.createdAt,
+      });
+    }
+
+    timeline.sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime());
+
+    return {
+      profile: {
+        userId: resolvedUid,
+        name: user?.name || crmLead?.userName || 'ফ্যামিলি গ্রাহক',
+        phone: resolvedPhone,
+        role: user?.role || 'seeker',
+        isPaid: Boolean(user?.isPaid && (!user?.paidMonth || user.paidMonth === currentMonthYear)),
+        everPaid: Boolean(user?.isPaid),
+        paidMonth: user?.paidMonth || '',
+        accountCreatedAt: user?.createdAt || null,
+        lastActiveAt: user?.lastActiveAt || interestDoc?.lastActiveAt || null,
+        platformLabel: pm.platformLabel,
+        lastPlatformLabel: pm.lastPlatformLabel,
+        contactUnlockCount: currentMonthDevice?.count || 0,
+        customLimit: user?.customContactLimit || currentMonthDevice?.customLimit || 3,
+        interestSummary: interestDoc?.summary || {},
+      },
+      crmLead: crmLead
+        ? {
+            leadStatus: crmLead.leadStatus,
+            priority: crmLead.priority,
+            callCount: crmLead.callCount || (crmLead.notes || []).length,
+            objectionTags: crmLead.objectionTags || [],
+            latestNote: crmLead.latestNote || '',
+            nextFollowUpDate: crmLead.nextFollowUpDate || null,
+            lastContactedAt: crmLead.lastContactedAt || null,
+            notes: (crmLead.notes || []).slice().reverse(),
+          }
+        : null,
+      viewedProperties,
+      unlockedContacts,
+      searchLogs: searchLogs.map((s) => ({
+        id: String(s._id),
+        source: s.source,
+        queryText: s.queryText || '',
+        area: s.area || '',
+        subArea: s.subArea || '',
+        tenantType: s.tenantType || '',
+        budgetMax: s.budgetMax || 0,
+        bedrooms: s.bedrooms || 0,
+        matchedCount: s.matchedCount || 0,
+        isUnmatched: Boolean(s.isUnmatched || s.matchedCount === 0),
+        createdAt: s.createdAt,
+      })),
+      chatSessions: chatSessions.map((sess) => ({
+        sessionId: sess.sessionId,
+        state: sess.state || {},
+        lastMessageAt: sess.lastMessageAt,
+        messages: (sess.messages || []).slice(-30).map((m) => ({
+          role: m.role,
+          text: m.text,
+          totalMatched: m.totalMatched || 0,
+          createdAt: m.createdAt,
+        })),
+      })),
+      houseHunterRequests: hhOrders,
+      homeServiceBookings: hsBookings,
+      payments: { smsLogs, pendingVerifs },
+      timeline: timeline.slice(0, 80),
     };
   }
 }

@@ -118,6 +118,11 @@
 
         <div class="px-2.5 pt-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">সেলস, বাসা ও অপারেশন</div>
 
+        <button onclick="switchSection('family')" id="sec-family" class="sidebar-btn-inactive w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-all">
+          <span class="flex items-center gap-2.5"><i class="fa-solid fa-house-user w-4 text-center text-emerald-600"></i><span>ফ্যামিলি লিড (১,০০০৳)</span></span>
+          <span id="sidebarFamilyBadge" class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+
         <button onclick="switchSection('customers')" id="sec-customers" class="sidebar-btn-inactive w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-all">
           <span class="flex items-center gap-2.5"><i class="fa-solid fa-users-viewfinder w-4 text-center text-rose-500"></i><span>কাস্টমার, লিড ও চ্যাট</span></span>
           <span id="sidebarCustomerBadge" class="bg-rose-100 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
@@ -1826,6 +1831,136 @@
 
       </section>
 
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <!-- SECTION: FAMILY HOUSE SEEKERS CRM (৳1,000 PACKAGE TARGETS) -->
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <section id="view-familyLeads" class="space-y-5 hidden">
+
+        <!-- Hero Header Banner -->
+        <div class="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 rounded-2xl p-4 sm:p-5 text-white shadow-lg border border-emerald-800/50">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-2xl shrink-0">
+                <i class="fa-solid fa-house-user text-emerald-300"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-base sm:text-lg font-black">ফ্যামিলি বাসা খোঁজা কাস্টমার (১,০০০৳ প্যাকেজ CRM)</h2>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                    হাই-কনভার্সন কল পাইপলাইন
+                  </span>
+                </div>
+                <p class="text-xs text-emerald-100/85 mt-0.5">
+                  অ্যাপ ও ওয়েবসাইটে যারা ফ্যামিলি বাসা দেখছে, সার্চ করছে বা AI চ্যাটে খুঁজছে — তাদের A-to-Z অ্যাক্টিভিটি দেখে কল করুন ও ১,০০০৳ টিম সার্ভিস ক্লোজ করুন।
+                </p>
+              </div>
+            </div>
+            <button onclick="fetchFamilyLeads(1)" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 flex items-center gap-1.5 self-start md:self-center shrink-0 transition-all">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <span>রিফ্রেশ করুন</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Clickable KPI Summary Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <button onclick="setFamilyLeadFilter('all')" class="text-left bg-white hover:border-emerald-400 rounded-2xl border border-slate-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-slate-500">মোট ফ্যামিলি লিড</p>
+            <p id="flStatTotal" class="text-2xl font-black text-slate-900 mt-0.5">0</p>
+            <p class="text-[10px] text-emerald-700 font-semibold mt-1">ফোন নম্বরসহ কাস্টমার</p>
+          </button>
+          <button onclick="setFamilyLeadFilter('today')" class="text-left bg-white hover:border-emerald-400 rounded-2xl border border-emerald-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-emerald-700">আজকে অ্যাক্টিভ</p>
+            <p id="flStatToday" class="text-2xl font-black text-emerald-600 mt-0.5">0</p>
+            <p class="text-[10px] text-slate-400 mt-1">এখনই কল করলে সেরা ফল</p>
+          </button>
+          <button onclick="setFamilyLeadFilter('uncalled')" class="text-left bg-white hover:border-rose-400 rounded-2xl border border-rose-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-rose-700">কল বাকি (নতুন)</p>
+            <p id="flStatUncalled" class="text-2xl font-black text-rose-600 mt-0.5">0</p>
+            <p class="text-[10px] text-slate-400 mt-1">এখনো কল দেওয়া হয়নি</p>
+          </button>
+          <button onclick="setFamilyLeadFilter('hot_views')" class="text-left bg-white hover:border-amber-400 rounded-2xl border border-amber-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-amber-800">লিমিট শেষ / ৩+ বাসা</p>
+            <p id="flStatHotViews" class="text-2xl font-black text-amber-600 mt-0.5">0</p>
+            <p class="text-[10px] text-slate-400 mt-1">সিরিয়াস বাসা খুঁজছে</p>
+          </button>
+          <button onclick="setFamilyLeadFilter('missed')" class="text-left bg-white hover:border-orange-400 rounded-2xl border border-orange-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-orange-800">ফ্যামিলি বাসা পায়নি</p>
+            <p id="flStatMissed" class="text-2xl font-black text-orange-600 mt-0.5">0</p>
+            <p class="text-[10px] text-slate-400 mt-1">১,০০০৳ টিমের সেরা টার্গেট</p>
+          </button>
+          <button onclick="setFamilyLeadFilter('interested')" class="text-left bg-white hover:border-violet-400 rounded-2xl border border-violet-200 p-3.5 shadow-xs transition-all">
+            <p class="text-[11px] font-bold text-violet-800">আগ্রহী / ফলো-আপ</p>
+            <p id="flStatInterested" class="text-2xl font-black text-violet-700 mt-0.5">0</p>
+            <p id="flStatPaidUpsellSub" class="text-[10px] text-violet-600 font-semibold mt-1">১০০৳ পেইড আপসেল: 0</p>
+          </button>
+        </div>
+
+        <!-- Top Family Demand Areas Chips -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-2 flex-wrap text-xs">
+          <span class="font-black text-slate-700 flex items-center gap-1.5 mr-1">
+            <i class="fa-solid fa-fire text-rose-500"></i>
+            <span>ফ্যামিলি বাসা বেশি খুঁজছে যে এলাকায়:</span>
+          </span>
+          <div id="flTopAreasWrap" class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-slate-400 text-[11px]">লোড হচ্ছে...</span>
+          </div>
+          <button onclick="clearFamilyAreaFilter()" id="btnClearFlArea" class="hidden ml-auto text-[11px] font-bold text-teal-700 hover:underline">সব এলাকা দেখুন</button>
+        </div>
+
+        <!-- Filter Pills + Search + Sort Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+          <div class="flex items-center gap-2 overflow-x-auto scrollbar-none text-xs pb-0.5" id="flFilterButtons">
+            <button onclick="setFamilyLeadFilter('all')" id="flFilter-all" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-900 text-white shrink-0 transition-all">সব ফ্যামিলি লিড</button>
+            <button onclick="setFamilyLeadFilter('today')" id="flFilter-today" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-emerald-50 shrink-0 transition-all">আজ অ্যাক্টিভ</button>
+            <button onclick="setFamilyLeadFilter('uncalled')" id="flFilter-uncalled" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-rose-50 shrink-0 transition-all">কল বাকি (নতুন)</button>
+            <button onclick="setFamilyLeadFilter('hot_views')" id="flFilter-hot_views" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-amber-50 shrink-0 transition-all">লিমিট শেষ / ৩+ ভিউ</button>
+            <button onclick="setFamilyLeadFilter('missed')" id="flFilter-missed" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-orange-50 shrink-0 transition-all">মিসড ডিমান্ড</button>
+            <button onclick="setFamilyLeadFilter('paid_upsell')" id="flFilter-paid_upsell" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-indigo-50 shrink-0 transition-all">১০০৳ পেইড (১,০০০৳ আপসেল)</button>
+            <button onclick="setFamilyLeadFilter('interested')" id="flFilter-interested" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-violet-50 shrink-0 transition-all">আগ্রহী / ফলো-আপ</button>
+            <button onclick="setFamilyLeadFilter('called')" id="flFilter-called" class="px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-teal-50 shrink-0 transition-all">কল করা হয়েছে</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-5 relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="flSearchInput" oninput="debounceFamilyLeadsSearch()" placeholder="নাম, ফোন নম্বর, এলাকা বা কল নোট দিয়ে খুঁজুন..." class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="sm:col-span-3">
+              <input type="text" id="flAreaInput" oninput="debounceFamilyLeadsSearch()" placeholder="এলাকা ফিল্টার (যেমন: Mirpur)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="sm:col-span-3">
+              <select id="flSortSelect" onchange="fetchFamilyLeads(1)" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="hot">সাজানো: সবচেয়ে হট লিড (১,০০০৳ স্কোর)</option>
+                <option value="recent">সাজানো: সর্বশেষ অ্যাক্টিভ আগে</option>
+                <option value="views">সাজানো: বেশি ফ্যামিলি বাসা দেখেছে</option>
+                <option value="newest">সাজানো: নতুন অ্যাকাউন্ট আগে</option>
+              </select>
+            </div>
+            <div class="sm:col-span-1">
+              <button onclick="fetchFamilyLeads(1)" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">খুঁজুন</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Family Leads List Container -->
+        <div id="familyLeadsList" class="space-y-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+            <i class="fa-solid fa-spinner animate-spin mr-1"></i> ফ্যামিলি কাস্টমার তালিকা লোড হচ্ছে...
+          </div>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="flex items-center justify-between bg-white rounded-2xl border border-slate-200 px-4 py-3 text-xs">
+          <span id="flPaginationText" class="font-bold text-slate-600">মোট ০ জন</span>
+          <div class="flex items-center gap-2">
+            <button id="btnFlPrev" onclick="changeFamilyLeadsPage(-1)" disabled class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 font-bold">আগের পাতা</button>
+            <button id="btnFlNext" onclick="changeFamilyLeadsPage(1)" disabled class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 font-bold">পরের পাতা</button>
+          </div>
+        </div>
+
+      </section>
+
     </main>
     </div>
   </div>
@@ -1910,6 +2045,56 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 0B. FAMILY SEEKER COMPLETE A-TO-Z APP ACTIVITY MODAL -->
+  <div id="familyActivityModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-sm p-2 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-slate-900 via-teal-950 to-emerald-950 p-4 sm:p-5 text-white flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="famActName" class="text-base sm:text-lg font-black truncate">ফ্যামিলি কাস্টমার</h3>
+            <span id="famActPaidBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15">ফ্রি</span>
+            <span id="famActPlatformBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/30 text-indigo-100">অ্যাপ</span>
+          </div>
+          <p id="famActMeta" class="text-xs text-slate-300 font-mono">লোড হচ্ছে...</p>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <a id="famActCallBtn" href="#" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-phone"></i><span>কল দিন</span>
+          </a>
+          <button id="famActNoteBtn" onclick="openCallNoteFromFamilyActivity()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5">
+            <i class="fa-solid fa-pen-to-square"></i><span>কল নোট</span>
+          </button>
+          <a id="famActWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-brands fa-whatsapp"></i><span>১,০০০৳ পিচ</span>
+          </a>
+          <button onclick="closeFamilyActivityModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center ml-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Profile Metrics Strip -->
+      <div id="famActStatsStrip" class="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs"></div>
+
+      <!-- 6 Activity Sub-Tabs -->
+      <div class="px-4 sm:px-5 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs">
+        <button onclick="switchFamilyActTab('timeline')" id="famTab-timeline" class="tab-active px-3 py-1.5 rounded-lg whitespace-nowrap">সম্পূর্ণ টাইমলাইন (A-Z)</button>
+        <button onclick="switchFamilyActTab('views')" id="famTab-views" class="tab-inactive px-3 py-1.5 rounded-lg whitespace-nowrap">দেখা বাসা (0)</button>
+        <button onclick="switchFamilyActTab('unlocks')" id="famTab-unlocks" class="tab-inactive px-3 py-1.5 rounded-lg whitespace-nowrap">আনলক নম্বর (0)</button>
+        <button onclick="switchFamilyActTab('searches')" id="famTab-searches" class="tab-inactive px-3 py-1.5 rounded-lg whitespace-nowrap">সার্চ ও মিসড (0)</button>
+        <button onclick="switchFamilyActTab('chats')" id="famTab-chats" class="tab-inactive px-3 py-1.5 rounded-lg whitespace-nowrap">AI চ্যাট (0)</button>
+        <button onclick="switchFamilyActTab('crm')" id="famTab-crm" class="tab-inactive px-3 py-1.5 rounded-lg whitespace-nowrap">কল নোট ও অর্ডার</button>
+      </div>
+
+      <!-- Scrollable Activity Body -->
+      <div id="famActBody" class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/50 space-y-3 text-xs">
+        <div class="text-center py-10 text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> সম্পূর্ণ অ্যাক্টিভিটি লোড হচ্ছে...</div>
+      </div>
     </div>
   </div>
 
@@ -3788,11 +3973,12 @@
     // ─────────────────────────────────────────────────────────────
     // VERTICAL SIDEBAR + CONTEXTUAL SUB-TAB NAVIGATION
     // ─────────────────────────────────────────────────────────────
-    const tabs = ['overview', 'growthAdvisor', 'limits', 'users', 'demandLeads', 'properties', 'houseHunter', 'homeServices', 'houseFinders', 'reports', 'notifications', 'settings'];
+    const tabs = ['overview', 'growthAdvisor', 'familyLeads', 'limits', 'users', 'demandLeads', 'properties', 'houseHunter', 'homeServices', 'houseFinders', 'reports', 'notifications', 'settings'];
 
     const SECTION_CONFIG = {
       overview:  { title: 'ড্যাশবোর্ড ওভারভিউ', defaultTab: 'overview', subtabsId: null },
       growth:    { title: 'AI গ্রোথ অ্যাডভাইজার ও চ্যাট', defaultTab: 'growthAdvisor', subtabsId: 'subtabs-growth' },
+      family:    { title: 'ফ্যামিলি বাসা খোঁজা কাস্টমার (১,০০০৳ CRM)', defaultTab: 'familyLeads', subtabsId: null },
       customers: { title: 'কাস্টমার, লিড ও চ্যাট CRM', defaultTab: 'demandLeads', subtabsId: 'subtabs-customers' },
       listings:  { title: 'বাসা ও রিপোর্ট ম্যানেজমেন্ট', defaultTab: 'properties', subtabsId: 'subtabs-listings' },
       services:  { title: 'সার্ভিস ও ফিল্ড টিম', defaultTab: 'houseHunter', subtabsId: 'subtabs-services' },
@@ -3802,6 +3988,7 @@
     const TAB_TO_SECTION = {
       overview: 'overview',
       growthAdvisor: 'growth',
+      familyLeads: 'family',
       demandLeads: 'customers',
       limits: 'customers',
       users: 'customers',
@@ -3933,6 +4120,7 @@
         if (currentGrowthSubTab === 'chat') loadGrowthAdvisorChat();
         else loadGrowthAdvisorReport();
       }
+      if (target === 'familyLeads') fetchFamilyLeads(1);
       if (target === 'users') fetchUsers();
       if (target === 'demandLeads') fetchDemandDashboard();
       if (target === 'properties') fetchProperties();
@@ -4026,6 +4214,7 @@
       // Keep vertical sidebar badges & Overview AI snapshot in sync
       syncSidebarBadges();
       loadOverviewGrowthCard();
+      preloadFamilyLeadsCount();
     }
 
     function renderModeBadge(mode) {
@@ -9631,6 +9820,14 @@
         if (currentGrowthReport?.reportDate) {
           loadGrowthAdvisorReport(currentGrowthReport.reportDate);
         }
+        const flView = document.getElementById('view-familyLeads');
+        if (flView && !flView.classList.contains('hidden')) {
+          fetchFamilyLeads(familyLeadsPage);
+        }
+        const famModal = document.getElementById('familyActivityModal');
+        if (famModal && !famModal.classList.contains('hidden') && currentFamilyActivityTarget) {
+          openFamilyActivityModal(currentFamilyActivityTarget.phone, currentFamilyActivityTarget.userId);
+        }
       } catch (err) {
         showToast(err.message || 'কল নোট সংরক্ষণ ব্যর্থ হয়েছে', true);
       } finally {
@@ -9770,6 +9967,568 @@
         loadGrowthAdvisorChat();
       } catch (err) {
         showToast(err.message || 'রিসেট ব্যর্থ হয়েছে', true);
+      }
+    }
+
+    // ═════════════════════════════════════════════════════════════
+    // FAMILY HOUSE SEEKERS CRM (৳1,000 PACKAGE PRIORITY PIPELINE)
+    // ═════════════════════════════════════════════════════════════
+    let familyLeadsFilter = 'all';
+    let familyLeadsPage = 1;
+    let familyLeadsDebounce = null;
+    let currentFamilyActivityData = null;
+    let currentFamilyActivityTarget = null;
+    let currentFamilyActivityTab = 'timeline';
+
+    const CRM_STATUS_LABEL = {
+      NEW: { text: 'কল বাকি (নতুন)', cls: 'bg-rose-100 text-rose-800 border-rose-200' },
+      CALLED_TALKED: { text: 'কথা হয়েছে', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+      NO_ANSWER: { text: 'ফোন ধরেনি', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+      INTERESTED: { text: 'আগ্রহী (হট)', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+      PAYMENT_PENDING: { text: 'টাকা পাঠাবে', cls: 'bg-violet-100 text-violet-800 border-violet-200' },
+      CLOSED_RENTED: { text: 'বাসা পেয়ে গেছে', cls: 'bg-slate-200 text-slate-700 border-slate-300' },
+      LOST_NOT_INTERESTED: { text: 'আগ্রহী নয়', cls: 'bg-slate-100 text-slate-500 border-slate-200' },
+    };
+
+    function formatRelativeBn(dateVal) {
+      if (!dateVal) return 'অজানা';
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return 'অজানা';
+      const diffMs = Date.now() - d.getTime();
+      const mins = Math.floor(diffMs / 60000);
+      if (mins < 2) return 'এইমাত্র';
+      if (mins < 60) return `${mins} মি. আগে`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs} ঘণ্টা আগে`;
+      const days = Math.floor(hrs / 24);
+      if (days < 7) return `${days} দিন আগে`;
+      return d.toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' });
+    }
+
+    function buildFamily1000WaUrl(phone, name, area, budget) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      const waPhone = digits.startsWith('01') && digits.length === 11 ? `88${digits}` : digits;
+      const gName = name && name !== 'ফ্যামিলি গ্রাহক' ? `${name} ভাই/আপু` : 'ভাই/আপু';
+      const areaLine = area ? `${area} এলাকায়` : 'আপনার পছন্দের এলাকায়';
+      const budgetLine = budget ? ` (বাজেট ~৳${Number(budget).toLocaleString('en-US')})` : '';
+      const msg =
+        `আসসালামু আলাইকুম ${gName},\n` +
+        `*বাসাবন্ধু (BasaBondhu)* থেকে বলছি।\n\n` +
+        `দেখলাম আপনি আমাদের অ্যাপে ${areaLine} ফ্যামিলি বাসা${budgetLine} খুঁজছেন। নিজে রোদে ঘুরে দালালের ঝামেলা ছাড়াই যদি দ্রুত পছন্দের ফ্যামিলি বাসা চান, তাহলে আমাদের *১,০০০ টাকার হাউস হান্টার টিম সার্ভিস* নিতে পারেন:\n\n` +
+        `- আমাদের ফিল্ড টিম সরাসরি আপনার পছন্দের এলাকায় গিয়ে বাসা খুঁজে ছবি/ভিডিও পাঠাবে\n` +
+        `- ৭ দিনের মধ্যে পছন্দের বাসা কনফার্ম করে দেওয়ার গ্যারান্টি (কোনো অতিরিক্ত দালাল ফি নেই)\n` +
+        `- আপনি চাইলে সরাসরি ভিজিট করে বাড়িওয়ালার সাথে ফাইনাল করতে পারবেন\n\n` +
+        `আপনার কত বেডরুমের বাসা ও কোন মাস থেকে উঠবেন জানালে আমাদের টিম আজই কাজ শুরু করে দেবে!`;
+      return `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(msg)}`;
+    }
+
+    async function preloadFamilyLeadsCount() {
+      try {
+        const res = await apiCall('/family-leads?limit=1&page=1');
+        const total = res?.summary?.totalFamilyLeads || 0;
+        const badge = document.getElementById('sidebarFamilyBadge');
+        if (badge) badge.textContent = total;
+      } catch (_) {}
+    }
+
+    function debounceFamilyLeadsSearch() {
+      if (familyLeadsDebounce) clearTimeout(familyLeadsDebounce);
+      familyLeadsDebounce = setTimeout(() => fetchFamilyLeads(1), 300);
+    }
+
+    function setFamilyLeadFilter(filterKey) {
+      familyLeadsFilter = filterKey;
+      const keys = ['all', 'today', 'uncalled', 'hot_views', 'missed', 'paid_upsell', 'interested', 'called'];
+      keys.forEach((k) => {
+        const btn = document.getElementById(`flFilter-${k}`);
+        if (!btn) return;
+        btn.className = k === filterKey
+          ? 'px-3.5 py-1.5 rounded-full font-bold bg-slate-900 text-white shrink-0 transition-all shadow-xs'
+          : 'px-3.5 py-1.5 rounded-full font-bold bg-slate-100 text-slate-700 hover:bg-emerald-50 shrink-0 transition-all';
+      });
+      fetchFamilyLeads(1);
+    }
+
+    function filterFamilyByArea(areaName) {
+      const inp = document.getElementById('flAreaInput');
+      if (inp) inp.value = areaName || '';
+      const clr = document.getElementById('btnClearFlArea');
+      if (clr) clr.classList.toggle('hidden', !areaName);
+      fetchFamilyLeads(1);
+    }
+
+    function clearFamilyAreaFilter() {
+      filterFamilyByArea('');
+    }
+
+    function changeFamilyLeadsPage(delta) {
+      fetchFamilyLeads(Math.max(1, familyLeadsPage + delta));
+    }
+
+    async function fetchFamilyLeads(page = 1) {
+      familyLeadsPage = page;
+      const listEl = document.getElementById('familyLeadsList');
+      if (listEl) {
+        listEl.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> ফ্যামিলি বাসা খোঁজা কাস্টমার লোড হচ্ছে...</div>';
+      }
+
+      const search = (document.getElementById('flSearchInput')?.value || '').trim();
+      const area = (document.getElementById('flAreaInput')?.value || '').trim();
+      const sort = document.getElementById('flSortSelect')?.value || 'hot';
+      const clr = document.getElementById('btnClearFlArea');
+      if (clr) clr.classList.toggle('hidden', !area);
+
+      try {
+        const qs = new URLSearchParams({
+          filter: familyLeadsFilter,
+          area,
+          search,
+          sort,
+          page: String(page),
+          limit: '25',
+        });
+        const data = await apiCall(`/family-leads?${qs.toString()}`);
+        renderFamilyLeads(data);
+      } catch (err) {
+        if (listEl) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl border border-rose-200 p-8 text-center text-xs text-rose-600 font-bold">${escapeHtml(err.message || 'লোড করতে সমস্যা হয়েছে')}</div>`;
+        }
+      }
+    }
+
+    function renderFamilyLeads(data) {
+      const s = data?.summary || {};
+      const leads = data?.leads || [];
+      const pag = data?.pagination || { total: 0, page: 1, totalPages: 1 };
+
+      // KPIs & Sidebar Badge
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('flStatTotal', s.totalFamilyLeads ?? 0);
+      setTxt('flStatToday', s.activeTodayCount ?? 0);
+      setTxt('flStatUncalled', s.uncalledCount ?? 0);
+      setTxt('flStatHotViews', s.limitOrHotCount ?? 0);
+      setTxt('flStatMissed', s.missedDemandCount ?? 0);
+      setTxt('flStatInterested', s.interestedFollowUpCount ?? 0);
+      setTxt('flStatPaidUpsellSub', `১০০৳ পেইড আপসেল: ${s.paid100UpsellCount ?? 0} • ১,০০০৳ অ্যাক্টিভ: ${s.houseHunterActiveCount ?? 0}`);
+      setTxt('sidebarFamilyBadge', s.totalFamilyLeads ?? 0);
+
+      // Top Areas
+      const areasWrap = document.getElementById('flTopAreasWrap');
+      if (areasWrap) {
+        const areas = s.topAreas || [];
+        areasWrap.innerHTML = areas.length
+          ? areas.map((a) => `
+              <button onclick="filterFamilyByArea('${escapeHtmlAttr(a.area)}')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-[11px] transition-all">
+                ${escapeHtml(a.area)} <span class="ml-1 px-1.5 bg-emerald-600 text-white rounded-full text-[10px]">${a.count}</span>
+              </button>
+            `).join('')
+          : '<span class="text-slate-400 text-[11px]">কোনো এলাকা পাওয়া যায়নি</span>';
+      }
+
+      // Pagination
+      setTxt('flPaginationText', `মোট ${pag.total} জন ফ্যামিলি কাস্টমার (পৃষ্ঠা ${pag.page} / ${pag.totalPages})`);
+      const prevBtn = document.getElementById('btnFlPrev');
+      const nextBtn = document.getElementById('btnFlNext');
+      if (prevBtn) prevBtn.disabled = pag.page <= 1;
+      if (nextBtn) nextBtn.disabled = pag.page >= pag.totalPages;
+
+      const listEl = document.getElementById('familyLeadsList');
+      if (!leads.length) {
+        listEl.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">এই ফিল্টারে কোনো ফ্যামিলি কাস্টমার পাওয়া যায়নি।</div>';
+        return;
+      }
+
+      listEl.innerHTML = leads.map((l) => {
+        const stInfo = CRM_STATUS_LABEL[l.crmStatus] || CRM_STATUS_LABEL.NEW;
+        const heatCls = l.heatScore >= 85
+          ? 'bg-rose-600 text-white'
+          : l.heatScore >= 55
+          ? 'bg-amber-500 text-slate-950'
+          : 'bg-slate-200 text-slate-700';
+
+        const safePhone = escapeHtmlAttr(l.phone || '');
+        const safeName = escapeHtmlAttr(l.name || 'ফ্যামিলি গ্রাহক');
+        const safeUid = escapeHtmlAttr(l.userId || '');
+        const safeStatus = escapeHtmlAttr(l.crmStatus || 'CALLED_TALKED');
+        const waUrl = buildFamily1000WaUrl(l.phone, l.name, l.primaryArea, l.avgBudget || l.maxBudget);
+
+        const signalsHtml = (l.signals || []).map((sig) =>
+          `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">${escapeHtml(sig)}</span>`
+        ).join('');
+
+        const viewedChips = (l.recentViewedProperties || []).map((vp) => `
+          <button onclick="openPropertyDetailsModal('${escapeHtmlAttr(vp.id)}')" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] text-slate-700 font-semibold transition-all">
+            <span class="font-mono font-black text-emerald-700">#${escapeHtml(vp.propertyCode || 'N/A')}</span>
+            ${escapeHtml((vp.area || '').slice(0, 18))}${vp.rentPrice ? ` • ৳${Number(vp.rentPrice).toLocaleString('en-US')}` : ''}
+          </button>
+        `).join('');
+
+        const objTagsHtml = (l.objectionTags || []).map((t) =>
+          `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">${escapeHtml(t)}</span>`
+        ).join('');
+
+        const followUpTxt = l.nextFollowUpDate
+          ? new Date(l.nextFollowUpDate).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short' })
+          : '';
+
+        return `
+          <div class="bg-white rounded-2xl border ${l.isActiveToday ? 'border-emerald-300 ring-1 ring-emerald-100' : 'border-slate-200'} p-4 shadow-xs hover:shadow-md transition-all space-y-3">
+            <!-- Top Row: Identity + Heat + Actions -->
+            <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${heatCls}">স্কোর ${l.heatScore}</span>
+                  <h4 class="font-black text-slate-900 text-sm">${escapeHtml(l.name)}</h4>
+                  <a href="tel:${safePhone}" class="font-mono text-xs font-extrabold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200 hover:underline">${escapeHtml(l.phone)}</a>
+                  ${l.houseHunterPaid
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white">১,০০০৳ পেইড</span>'
+                    : l.isPaid
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">১০০৳ পেইড</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">ফ্রি ইউজার</span>'
+                  }
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(l.platformLabel || 'অ্যাপ')}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${stInfo.cls}">${stInfo.text}${l.callCount > 0 ? ` (${l.callCount} কল)` : ''}</span>
+                </div>
+
+                <!-- Area, Budget & Activity Meta -->
+                <div class="flex items-center gap-3 flex-wrap text-[11px] text-slate-600">
+                  <span><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>এলাকা: <strong class="text-slate-900">${escapeHtml((l.areas || []).join(', ') || 'উল্লেখ নেই')}</strong></span>
+                  <span><i class="fa-solid fa-bangladeshi-taka-sign text-emerald-600 mr-1"></i>বাজেট: <strong class="text-slate-900">${l.avgBudget ? `~৳${Number(l.avgBudget).toLocaleString('en-US')}` : 'অনির্ধারিত'}</strong></span>
+                  <span><i class="fa-regular fa-clock text-indigo-500 mr-1"></i>শেষ অ্যাক্টিভ: <strong class="${l.isActiveToday ? 'text-emerald-700' : 'text-slate-700'}">${formatRelativeBn(l.lastActiveAt)}</strong></span>
+                  <span><i class="fa-solid fa-eye text-slate-400 mr-1"></i>ফ্যামিলি ভিউ: <strong>${l.familyViewsCount}</strong> (মোট ${l.totalViewsCount})</span>
+                  ${l.contactUnlockCount > 0 ? `<span><i class="fa-solid fa-unlock-keyhole text-amber-600 mr-1"></i>নম্বর আনলক: <strong>${l.contactUnlockCount}</strong></span>` : ''}
+                </div>
+              </div>
+
+              <!-- 4 Instant Action Buttons -->
+              <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                <a href="tel:${safePhone}" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-phone"></i><span>কল দিন</span>
+                </a>
+                <button onclick="openFamilyActivityModal('${safePhone}', '${safeUid}')" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-timeline"></i><span>পুরো অ্যাক্টিভিটি (A-Z)</span>
+                </button>
+                <button onclick="openQuickCallNoteModal('${safePhone}', '${safeName}', '${safeUid}', '${safeStatus}')" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-pen-to-square"></i><span>কল নোট</span>
+                </button>
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-brands fa-whatsapp"></i><span>১,০০০৳ পিচ</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Signals + Last Search/Chat Snippet -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${signalsHtml}
+              ${l.lastSearchQuery ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-orange-50 text-orange-800 border border-orange-200"><i class="fa-solid fa-magnifying-glass mr-1"></i>সার্চ: "${escapeHtml(l.lastSearchQuery.slice(0, 65))}"</span>` : ''}
+              ${l.lastChatMessage ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200"><i class="fa-solid fa-robot mr-1"></i>চ্যাট: "${escapeHtml(l.lastChatMessage.slice(0, 65))}"</span>` : ''}
+            </div>
+
+            ${viewedChips ? `
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <span class="text-[10px] font-bold text-slate-400">সম্প্রতি দেখা ফ্যামিলি বাসা:</span>
+                ${viewedChips}
+              </div>
+            ` : ''}
+
+            ${(l.latestNote || objTagsHtml || followUpTxt) ? `
+              <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-amber-900"><i class="fa-solid fa-note-sticky mr-1"></i>সর্বশেষ কল নোট:</span>
+                  ${objTagsHtml}
+                  ${l.latestNote ? `<span class="text-slate-700 font-medium">"${escapeHtml(l.latestNote)}"</span>` : ''}
+                </div>
+                ${followUpTxt ? `<span class="font-bold text-rose-700 bg-white px-2 py-0.5 rounded-md border border-rose-200">ফলো-আপ: ${followUpTxt}</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ─── COMPLETE A-TO-Z FAMILY SEEKER ACTIVITY MODAL ───
+    async function openFamilyActivityModal(phone, userId = '') {
+      currentFamilyActivityTarget = { phone, userId };
+      currentFamilyActivityTab = 'timeline';
+      const modal = document.getElementById('familyActivityModal');
+      const body = document.getElementById('famActBody');
+      modal.classList.remove('hidden');
+      body.innerHTML = '<div class="text-center py-12 text-slate-400"><i class="fa-solid fa-spinner animate-spin mr-1"></i> ইউজারের সম্পূর্ণ A-to-Z অ্যাপ ও ওয়েবসাইট অ্যাক্টিভিটি লোড হচ্ছে...</div>';
+
+      try {
+        const qs = new URLSearchParams();
+        if (phone) qs.set('phone', phone);
+        if (userId) qs.set('userId', userId);
+        const data = await apiCall(`/family-leads/activity?${qs.toString()}`);
+        currentFamilyActivityData = data;
+        renderFamilyActivityModal(data);
+      } catch (err) {
+        body.innerHTML = `<div class="text-center py-10 text-rose-600 font-bold">${escapeHtml(err.message || 'অ্যাক্টিভিটি লোড করতে সমস্যা হয়েছে')}</div>`;
+      }
+    }
+
+    function closeFamilyActivityModal() {
+      document.getElementById('familyActivityModal').classList.add('hidden');
+    }
+
+    function openCallNoteFromFamilyActivity() {
+      const p = currentFamilyActivityData?.profile;
+      const crm = currentFamilyActivityData?.crmLead;
+      if (!p?.phone) return;
+      openQuickCallNoteModal(p.phone, p.name || 'ফ্যামিলি গ্রাহক', p.userId || '', crm?.leadStatus || 'CALLED_TALKED');
+    }
+
+    function renderFamilyActivityModal(data) {
+      const p = data.profile || {};
+      const crm = data.crmLead || null;
+
+      document.getElementById('famActName').textContent = p.name || 'ফ্যামিলি গ্রাহক';
+      const paidBadge = document.getElementById('famActPaidBadge');
+      paidBadge.textContent = p.isPaid ? `১০০৳ পেইড (${p.paidMonth || 'সক্রিয়'})` : 'ফ্রি ইউজার';
+      paidBadge.className = p.isPaid
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 text-slate-200';
+
+      document.getElementById('famActPlatformBadge').textContent = `${p.platformLabel || 'অ্যাপ'} • শেষ ব্রাউজ: ${p.lastPlatformLabel || 'অ্যাপ'}`;
+
+      const joinedStr = p.accountCreatedAt ? new Date(p.accountCreatedAt).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' }) : 'অজানা';
+      document.getElementById('famActMeta').textContent = `${p.phone || 'নম্বর নেই'} • একাউন্ট: ${joinedStr} • শেষ অ্যাক্টিভ: ${formatRelativeBn(p.lastActiveAt)}`;
+
+      document.getElementById('famActCallBtn').href = p.phone ? `tel:${p.phone}` : '#';
+      document.getElementById('famActWaBtn').href = buildFamily1000WaUrl(
+        p.phone,
+        p.name,
+        p.interestSummary?.primaryArea || '',
+        p.interestSummary?.avgBudget || 0
+      );
+
+      // Stats Strip
+      const totalChatMsgs = (data.chatSessions || []).reduce((acc, s) => acc + (s.messages?.length || 0), 0);
+      const missedCount = (data.searchLogs || []).filter((s) => s.isUnmatched).length;
+      document.getElementById('famActStatsStrip').innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+          <p class="text-[10px] text-slate-500 font-bold">মোট বাসা দেখেছে</p>
+          <p class="text-base font-black text-slate-900">${(data.viewedProperties || []).length} টি</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+          <p class="text-[10px] text-slate-500 font-bold">নম্বর আনলক / লিমিট</p>
+          <p class="text-base font-black text-amber-600">${p.contactUnlockCount || 0} / ${p.customLimit || 3}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+          <p class="text-[10px] text-slate-500 font-bold">সার্চ / মিসড</p>
+          <p class="text-base font-black text-rose-600">${(data.searchLogs || []).length} (${missedCount} মিসড)</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+          <p class="text-[10px] text-slate-500 font-bold">AI চ্যাট মেসেজ</p>
+          <p class="text-base font-black text-violet-700">${totalChatMsgs} টি</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5">
+          <p class="text-[10px] text-slate-500 font-bold">কল নোট / স্ট্যাটাস</p>
+          <p class="text-xs font-black text-teal-700 mt-1">${(CRM_STATUS_LABEL[crm?.leadStatus || 'NEW']?.text) || 'নতুন'} (${crm?.callCount || 0})</p>
+        </div>
+      `;
+
+      // Update Tab Counts
+      document.getElementById('famTab-views').textContent = `দেখা বাসা (${(data.viewedProperties || []).length})`;
+      document.getElementById('famTab-unlocks').textContent = `আনলক নম্বর (${(data.unlockedContacts || []).length})`;
+      document.getElementById('famTab-searches').textContent = `সার্চ ও মিসড (${(data.searchLogs || []).length})`;
+      document.getElementById('famTab-chats').textContent = `AI চ্যাট (${totalChatMsgs})`;
+
+      switchFamilyActTab(currentFamilyActivityTab || 'timeline');
+    }
+
+    function switchFamilyActTab(tabKey) {
+      currentFamilyActivityTab = tabKey;
+      const keys = ['timeline', 'views', 'unlocks', 'searches', 'chats', 'crm'];
+      keys.forEach((k) => {
+        const b = document.getElementById(`famTab-${k}`);
+        if (b) b.className = `${k === tabKey ? 'tab-active' : 'tab-inactive'} px-3 py-1.5 rounded-lg whitespace-nowrap`;
+      });
+
+      const body = document.getElementById('famActBody');
+      const d = currentFamilyActivityData;
+      if (!d) return;
+
+      const fmtTime = (t) => t ? new Date(t).toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+
+      if (tabKey === 'timeline') {
+        const items = d.timeline || [];
+        if (!items.length) {
+          body.innerHTML = '<div class="text-center py-8 text-slate-400">কোনো অ্যাক্টিভিটি রেকর্ড পাওয়া যায়নি।</div>';
+          return;
+        }
+        const iconMap = {
+          account_joined: { icon: 'fa-user-plus', bg: 'bg-emerald-100 text-emerald-700' },
+          property_view: { icon: 'fa-eye', bg: 'bg-sky-100 text-sky-700' },
+          contact_unlock: { icon: 'fa-phone-volume', bg: 'bg-amber-100 text-amber-800' },
+          search_missed: { icon: 'fa-circle-exclamation', bg: 'bg-rose-100 text-rose-700' },
+          search: { icon: 'fa-magnifying-glass', bg: 'bg-slate-100 text-slate-700' },
+          ai_chat: { icon: 'fa-robot', bg: 'bg-violet-100 text-violet-700' },
+          house_hunter: { icon: 'fa-person-shelter', bg: 'bg-emerald-600 text-white' },
+          payment: { icon: 'fa-bangladeshi-taka-sign', bg: 'bg-teal-100 text-teal-800' },
+          payment_attempt: { icon: 'fa-clock', bg: 'bg-orange-100 text-orange-800' },
+          admin_call_note: { icon: 'fa-headset', bg: 'bg-indigo-100 text-indigo-800' },
+        };
+        body.innerHTML = items.map((ev) => {
+          const st = iconMap[ev.type] || { icon: 'fa-circle', bg: 'bg-slate-100 text-slate-600' };
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-xl ${st.bg} flex items-center justify-center shrink-0">
+                <i class="fa-solid ${st.icon}"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <p class="font-black text-slate-900">${escapeHtml(ev.title)}</p>
+                  <span class="text-[10px] text-slate-400 font-mono">${fmtTime(ev.at)}</span>
+                </div>
+                ${ev.detail ? `<p class="text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(ev.detail)}</p>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      if (tabKey === 'views') {
+        const list = d.viewedProperties || [];
+        body.innerHTML = list.length
+          ? list.map((v) => `
+              <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">#${escapeHtml(v.propertyCode || 'N/A')}</span>
+                    <span class="font-bold text-slate-900 truncate">${escapeHtml(v.title)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">
+                    ${escapeHtml(v.area)}${v.subArea ? `, ${escapeHtml(v.subArea)}` : ''} • ${v.rentPrice ? `৳${Number(v.rentPrice).toLocaleString('en-US')}` : 'আলোচনা সাপেক্ষে'} • ${escapeHtml(v.tenantType || '')} • ${v.platform === 'web' ? 'ওয়েবসাইট' : 'অ্যাপ'}
+                  </p>
+                </div>
+                <div class="text-right shrink-0 space-y-1">
+                  <p class="text-[10px] text-slate-400">${fmtTime(v.viewedAt)}</p>
+                  <button onclick="openPropertyDetailsModal('${escapeHtmlAttr(v.propertyId)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 font-bold text-[11px]">বাসা দেখুন</button>
+                </div>
+              </div>
+            `).join('')
+          : '<div class="text-center py-8 text-slate-400">এখনো কোনো বাসা দেখার রেকর্ড নেই।</div>';
+        return;
+      }
+
+      if (tabKey === 'unlocks') {
+        const list = d.unlockedContacts || [];
+        body.innerHTML = list.length
+          ? list.map((u) => `
+              <div class="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded">#${escapeHtml(u.propertyCode || 'N/A')}</span>
+                    <span class="font-bold text-slate-900">${escapeHtml(u.title)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-1">
+                    ${escapeHtml(u.area || 'ঢাকা')} • ${u.rentPrice ? `৳${Number(u.rentPrice).toLocaleString('en-US')}` : 'আলোচনা সাপেক্ষে'} ${u.landlordPhone ? `• বাড়িওয়ালা: <strong class="font-mono">${escapeHtml(u.landlordPhone)}</strong>` : ''}
+                  </p>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${fmtTime(u.unlockedAt)}</span>
+              </div>
+            `).join('')
+          : '<div class="text-center py-8 text-slate-400">এখনো কোনো বাড়িওয়ালার নম্বর আনলক করেনি।</div>';
+        return;
+      }
+
+      if (tabKey === 'searches') {
+        const list = d.searchLogs || [];
+        body.innerHTML = list.length
+          ? list.map((s) => `
+              <div class="bg-white rounded-xl border ${s.isUnmatched ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200'} p-3 flex items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${s.isUnmatched ? 'bg-rose-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
+                      ${s.isUnmatched ? '০টি ম্যাচ (পায়নি)' : `${s.matchedCount}টি ম্যাচ`}
+                    </span>
+                    <span class="font-bold text-slate-900">${escapeHtml(s.area || 'সব এলাকা')}${s.tenantType ? ` • ${escapeHtml(s.tenantType)}` : ''}</span>
+                    ${s.budgetMax ? `<span class="text-slate-600 font-mono">≤৳${Number(s.budgetMax).toLocaleString('en-US')}</span>` : ''}
+                  </div>
+                  ${s.queryText ? `<p class="text-slate-600 italic">"${escapeHtml(s.queryText)}"</p>` : ''}
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${fmtTime(s.createdAt)}</span>
+              </div>
+            `).join('')
+          : '<div class="text-center py-8 text-slate-400">কোনো সার্চ লগ পাওয়া যায়নি।</div>';
+        return;
+      }
+
+      if (tabKey === 'chats') {
+        const sessions = d.chatSessions || [];
+        if (!sessions.length) {
+          body.innerHTML = '<div class="text-center py-8 text-slate-400">এই ইউজার এখনো AI চ্যাটবটে মেসেজ করেনি।</div>';
+          return;
+        }
+        body.innerHTML = sessions.map((sess, idx) => `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2 bg-violet-50 border-b border-violet-100 flex items-center justify-between">
+              <span class="font-black text-violet-900">সেশন #${idx + 1} (${escapeHtml(sess.state?.area || 'সাধারণ')})</span>
+              <span class="text-[10px] text-slate-500">${fmtTime(sess.lastMessageAt)}</span>
+            </div>
+            <div class="p-3 space-y-2 max-h-72 overflow-y-auto">
+              ${(sess.messages || []).map((m) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                  <div class="max-w-[85%] rounded-xl px-3 py-2 ${m.role === 'user' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-800'}">
+                    <p>${escapeHtml(m.text)}</p>
+                    <p class="text-[9px] mt-1 opacity-70 text-right">${fmtTime(m.createdAt)}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (tabKey === 'crm') {
+        const crm = d.crmLead;
+        const notes = crm?.notes || [];
+        const hh = d.houseHunterRequests || [];
+        const sms = d.payments?.smsLogs || [];
+        const pv = d.payments?.pendingVerifs || [];
+
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="font-black text-slate-900">এডমিন কল নোট হিস্ট্রি (${notes.length})</h4>
+                <button onclick="openCallNoteFromFamilyActivity()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-[11px]">+ নতুন কল নোট যোগ করুন</button>
+              </div>
+              ${(crm?.objectionTags || []).length ? `<div class="flex flex-wrap gap-1.5">${crm.objectionTags.map((t) => `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+              ${notes.length
+                ? notes.map((n) => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <p class="text-slate-800 font-medium">${escapeHtml(n.text)}</p>
+                      <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(n.adminName || 'Admin')} • ${fmtTime(n.createdAt)}</p>
+                    </div>
+                  `).join('')
+                : '<p class="text-slate-400">এখনো কোনো কল নোট দেওয়া হয়নি।</p>'
+              }
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+              <h4 class="font-black text-slate-900">১,০০০৳ হোম হান্টার অর্ডার (${hh.length})</h4>
+              ${hh.length
+                ? hh.map((h) => `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between"><span><strong>${escapeHtml(h.targetArea || (Array.isArray(h.targetAreas) && h.targetAreas.join(', ')) || 'ঢাকা')}</strong> • ${escapeHtml(h.status)}</span><span class="text-slate-500">${fmtTime(h.createdAt)}</span></div>`).join('')
+                : '<p class="text-slate-400">এখনো ১,০০০৳ হোম হান্টার অর্ডার করেনি।</p>'
+              }
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+              <h4 class="font-black text-slate-900">পেমেন্ট হিস্ট্রি (${sms.length} SMS, ${pv.length} পেন্ডিং)</h4>
+              ${(sms.length || pv.length)
+                ? [
+                    ...sms.map((s) => `<div class="p-2 rounded-lg bg-teal-50 border border-teal-200 flex justify-between"><span>৳${s.amount || 0} • TrxID: <strong class="font-mono">${escapeHtml(s.trxId || '')}</strong></span><span>${fmtTime(s.createdAt)}</span></div>`),
+                    ...pv.map((v) => `<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 flex justify-between"><span>চেষ্টা: ৳${v.expectedAmount || 0} (${escapeHtml(v.status)}) • TrxID: <strong class="font-mono">${escapeHtml(v.trxId || '')}</strong></span><span>${fmtTime(v.createdAt)}</span></div>`),
+                  ].join('')
+                : '<p class="text-slate-400">কোনো পেমেন্ট রেকর্ড নেই।</p>'
+              }
+            </div>
+          </div>
+        `;
       }
     }
 
