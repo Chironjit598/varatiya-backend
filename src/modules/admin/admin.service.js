@@ -2087,6 +2087,8 @@ class AdminService {
     const startToday = this.getStartOfTodayBST();
     if (filter === 'today') {
       andConds.push({ lastMessageAt: { $gte: startToday } });
+    } else if (filter === 'team_interested') {
+      andConds.push({ teamInterestLevel: { $in: ['WARM_PAIN', 'ASKED_DETAILS', 'READY_TO_BOOK'] } });
     } else if (filter === 'unmatched') {
       andConds.push({ hadUnmatchedSearch: true });
     } else if (filter === 'paused') {
@@ -2128,7 +2130,7 @@ class AdminService {
       query.$and = andConds;
     }
 
-    const [total, rawSessions, totalAllSessions, todaySessions, unmatchedSessions, pausedSessions] =
+    const [total, rawSessions, totalAllSessions, todaySessions, unmatchedSessions, pausedSessions, teamInterestedSessions] =
       await Promise.all([
         ChatSession.countDocuments(query),
         ChatSession.find(query)
@@ -2141,6 +2143,7 @@ class AdminService {
         ChatSession.countDocuments({ ...baseQuery, lastMessageAt: { $gte: startToday } }),
         ChatSession.countDocuments({ ...baseQuery, hadUnmatchedSearch: true }),
         ChatSession.countDocuments({ ...baseQuery, autoFollowUpPaused: true }),
+        ChatSession.countDocuments({ ...baseQuery, teamInterestLevel: { $in: ['WARM_PAIN', 'ASKED_DETAILS', 'READY_TO_BOOK'] } }),
       ]);
 
     const items = rawSessions.map((s) => {
@@ -2177,6 +2180,9 @@ class AdminService {
         unseenAutoMsgCount: s.unseenAutoMsgCount || 0,
         autoFollowUpPaused: Boolean(s.autoFollowUpPaused),
         hadUnmatchedSearch: Boolean(s.hadUnmatchedSearch),
+        funnelStage: s.funnelStage || 'DISCOVERY',
+        teamInterestLevel: s.teamInterestLevel || 'NONE',
+        teamInterestUpdatedAt: s.teamInterestUpdatedAt || null,
         lastPushStatus: s.lastPushStatus || 'NONE',
         pushHealthy,
         winBackStatus: s.winBackStatus || 'NONE',
@@ -2190,6 +2196,7 @@ class AdminService {
         todaySessions,
         unmatchedSessions,
         pausedSessions,
+        teamInterestedSessions,
       },
       items,
       pagination: {
@@ -2425,6 +2432,7 @@ class AdminService {
         $or: [
           { 'state.tenantType': FAMILY_RE },
           { lastUserMessage: FAMILY_QUERY_RE },
+          { teamInterestLevel: { $in: ['WARM_PAIN', 'ASKED_DETAILS', 'READY_TO_BOOK'] } },
         ],
       })
         .sort({ lastMessageAt: -1 })
@@ -2528,6 +2536,7 @@ class AdminService {
           chatSessionsCount: 0,
           chatMessagesCount: 0,
           lastChatMessage: '',
+          chatTeamInterest: 'NONE',
           houseHunterStatus: '',
           houseHunterId: '',
           houseHunterPaid: false,
@@ -2668,7 +2677,19 @@ class AdminService {
       }
       if (s.state?.area) entry.areas.set(s.state.area, (entry.areas.get(s.state.area) || 0) + 2);
       if (Number(s.state?.budgetMax) > 0) entry.budgets.push(Number(s.state.budgetMax));
-      entry.signals.add('AI চ্যাটে ফ্যামিলি বাসা খুঁজেছে');
+      const tRank = { NONE: 0, WARM_PAIN: 1, ASKED_DETAILS: 2, READY_TO_BOOK: 3 };
+      if ((tRank[s.teamInterestLevel] || 0) > (tRank[entry.chatTeamInterest] || 0)) {
+        entry.chatTeamInterest = s.teamInterestLevel;
+      }
+      if (s.teamInterestLevel === 'READY_TO_BOOK') {
+        entry.signals.add('চ্যাটে ১,০০০৳ বুকিং রেডি');
+      } else if (s.teamInterestLevel === 'ASKED_DETAILS') {
+        entry.signals.add('চ্যাটে ১,০০০৳ বিস্তারিত জেনেছে');
+      } else if (s.teamInterestLevel === 'WARM_PAIN') {
+        entry.signals.add('চ্যাটে ব্যস্ত/খুঁজতে কষ্ট বলেছে');
+      } else {
+        entry.signals.add('চ্যাটে ফ্যামিলি বাসা খুঁজেছে');
+      }
       bumpActivity(entry, s.lastUserInteractionAt || s.lastMessageAt);
     }
 
@@ -2754,6 +2775,9 @@ class AdminService {
       if (entry.missedSearchesCount > 0) heatScore += 24;
       if (entry.isPaid && !entry.houseHunterPaid) heatScore += 22;
       if (entry.houseHunterStatus && !entry.houseHunterPaid) heatScore += 42;
+      if (entry.chatTeamInterest === 'READY_TO_BOOK') heatScore += 48;
+      else if (entry.chatTeamInterest === 'ASKED_DETAILS') heatScore += 36;
+      else if (entry.chatTeamInterest === 'WARM_PAIN') heatScore += 20;
       if (maxBudget >= 12000) heatScore += 12;
       if (entry.chatSessionsCount > 0) heatScore += 10;
       if (entry.phone) heatScore += 15;
@@ -2811,6 +2835,7 @@ class AdminService {
         chatSessionsCount: entry.chatSessionsCount,
         chatMessagesCount: entry.chatMessagesCount,
         lastChatMessage: entry.lastChatMessage,
+        chatTeamInterest: entry.chatTeamInterest,
         houseHunterStatus: entry.houseHunterStatus,
         houseHunterPaid: entry.houseHunterPaid,
         signals: Array.from(entry.signals).slice(0, 5),
@@ -2840,6 +2865,7 @@ class AdminService {
         (l) =>
           ['INTERESTED', 'PAYMENT_PENDING'].includes(l.crmStatus) ||
           (l.objectionTags || []).includes('১০০০৳ আগ্রহী') ||
+          (l.chatTeamInterest && l.chatTeamInterest !== 'NONE') ||
           (l.houseHunterStatus && !l.houseHunterPaid)
       ).length,
       houseHunterActiveCount: callableLeads.filter((l) => l.houseHunterPaid).length,
@@ -2866,6 +2892,7 @@ class AdminService {
         (l) =>
           ['INTERESTED', 'PAYMENT_PENDING'].includes(l.crmStatus) ||
           (l.objectionTags || []).includes('১০০০৳ আগ্রহী') ||
+          (l.chatTeamInterest && l.chatTeamInterest !== 'NONE') ||
           (l.houseHunterStatus && !l.houseHunterPaid)
       );
     } else if (filter === 'called') {

@@ -1361,6 +1361,9 @@
                 <button onclick="setChatHistoryFilter('all')" id="chFilter-all" class="px-3 py-1.5 rounded-full font-extrabold bg-slate-900 text-white">
                   সব চ্যাট <span id="chCount-all" class="ml-1 opacity-90">0</span>
                 </button>
+                <button onclick="setChatHistoryFilter('team_interested')" id="chFilter-team_interested" class="px-3 py-1.5 rounded-full font-extrabold bg-violet-600 text-white shadow-xs">
+                  ১,০০০৳ টিম আগ্রহী <span id="chCount-team" class="ml-1 bg-white/20 px-1.5 rounded-full">0</span>
+                </button>
                 <button onclick="setChatHistoryFilter('today')" id="chFilter-today" class="px-3 py-1.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   আজকের <span id="chCount-today" class="ml-1 font-black">0</span>
                 </button>
@@ -8424,7 +8427,7 @@
 
     function setChatHistoryFilter(f) {
       currentChatHistoryFilter = f;
-      ['all', 'today', 'unmatched', 'paused', 'identified'].forEach(k => {
+      ['all', 'team_interested', 'today', 'unmatched', 'paused', 'identified'].forEach(k => {
         const b = document.getElementById(`chFilter-${k}`);
         if (!b) return;
         b.classList.toggle('ring-2', k === f);
@@ -8446,11 +8449,13 @@
 
         const s = res.summary || {};
         const elAll = document.getElementById('chCount-all');
+        const elTeam = document.getElementById('chCount-team');
         const elToday = document.getElementById('chCount-today');
         const elUnmatched = document.getElementById('chCount-unmatched');
         const elPaused = document.getElementById('chCount-paused');
         const badge = document.getElementById('dlChatsBadge');
         if (elAll) elAll.textContent = s.totalSessions || 0;
+        if (elTeam) elTeam.textContent = s.teamInterestedSessions || 0;
         if (elToday) elToday.textContent = s.todaySessions || 0;
         if (elUnmatched) elUnmatched.textContent = s.unmatchedSessions || 0;
         if (elPaused) elPaused.textContent = s.pausedSessions || 0;
@@ -8478,6 +8483,7 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="font-extrabold text-slate-900 text-xs truncate">${escapeHtml(it.userName)}</span>
                       <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${it.isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${it.isPaid ? 'পেইড' : 'ফ্রি'}</span>
+                      ${it.teamInterestLevel === 'READY_TO_BOOK' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-violet-600 text-white">১,০০০৳ বুকিং রেডি</span>' : it.teamInterestLevel === 'ASKED_DETAILS' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">টিম বিস্তারিত জেনেছে</span>' : it.teamInterestLevel === 'WARM_PAIN' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900">ব্যস্ত/সাহায্য চায়</span>' : ''}
                       ${it.hadUnmatchedSearch ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-700">বাসা পায়নি</span>' : ''}
                       ${it.autoFollowUpPaused ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">Paused</span>' : ''}
                       ${it.winBackStatus === 'SENT_WHATSAPP' ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-800">WA Sent</span>' : ''}

@@ -190,6 +190,23 @@ const chatSessionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    funnelStage: {
+      type: String,
+      enum: ['DISCOVERY', 'EMPATHY_PAIN', 'TEAM_TEASER', 'TEAM_EXPLAINED', 'READY_TO_BOOK', 'DECLINED'],
+      default: 'DISCOVERY',
+      index: true,
+    },
+    teamInterestLevel: {
+      type: String,
+      enum: ['NONE', 'WARM_PAIN', 'ASKED_DETAILS', 'READY_TO_BOOK'],
+      default: 'NONE',
+      index: true,
+    },
+    teamInterestUpdatedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

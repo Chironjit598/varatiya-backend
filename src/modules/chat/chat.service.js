@@ -5,6 +5,7 @@ const propertyService = require('../property/property.service');
 const locationHelper = require('../../utils/locationHelper');
 const ChatSession = require('./chatSession.model');
 const SearchDemandLog = require('./searchDemandLog.model');
+const CrmLead = require('../admin/crmLead.model');
 
 const BN_TO_EN_DIGITS = {
   '০': '0',
@@ -150,6 +151,10 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     budgetMax: prevState.budgetMax ? Number(prevState.budgetMax) : null,
     bedrooms: prevState.bedrooms ? Number(prevState.bedrooms) : null,
     moveDate: prevState.moveDate || null,
+    funnelStage: prevState.funnelStage || 'DISCOVERY',
+    turnCount: Number(prevState.turnCount || 0) + 1,
+    teamDeclined: Boolean(prevState.teamDeclined),
+    teamInterestLevel: prevState.teamInterestLevel || 'NONE',
   };
 
   let intent = 'search';
@@ -168,7 +173,29 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
           budgetMax: null,
           bedrooms: null,
           moveDate: null,
+          funnelStage: 'DISCOVERY',
+          turnCount: 0,
+          teamDeclined: false,
+          teamInterestLevel: 'NONE',
         },
+        usedAiNeeded: false,
+      };
+    }
+    if (quickAction.funnelAction) {
+      if (quickAction.moveDate) state.moveDate = String(quickAction.moveDate);
+      return {
+        intent: String(quickAction.funnelAction),
+        state,
+        hasNewSearchSignal: false,
+        usedAiNeeded: false,
+      };
+    }
+    if (quickAction.moveDate) {
+      state.moveDate = String(quickAction.moveDate);
+      return {
+        intent: 'move_month',
+        state,
+        hasNewSearchSignal: false,
         usedAiNeeded: false,
       };
     }
@@ -195,7 +222,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     return { intent, state, hasNewSearchSignal, usedAiNeeded: false };
   }
 
-  // 1. Check explicit reset / team help / greeting intents
+  // 1. Check explicit reset / funnel-stage responses / pain / team / greeting intents
   if (/^(নতুন|reset|clear|start over|নতুন করে|আবার শুরু)/i.test(normalized)) {
     return {
       intent: 'reset',
@@ -208,17 +235,63 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
         budgetMax: null,
         bedrooms: null,
         moveDate: null,
+        funnelStage: 'DISCOVERY',
+        turnCount: 0,
+        teamDeclined: false,
+        teamInterestLevel: 'NONE',
       },
       usedAiNeeded: false,
     };
   }
 
-  if (/(টিম দিয়ে|টিম কীভাবে|1000|১০০০|অর্ডার করতে|সময় নেই|somoy nei|khuje pachi na|খুঁজে পাচ্ছি না)/i.test(normalized)) {
-    if (/(কিভাবে|কীভাবে|kivabe|কি ভাবে|কী ভাবে|কেমন|koto|কত|\?)/i.test(normalized)) {
-      intent = 'question';
-    } else {
-      intent = 'human_help';
+  // Detect move month in free text
+  const monthRegex = /(জানুয়ারি|জানুয়ারি|ফেব্রুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে মাস|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|চলতি মাস|এই মাস|আগামী মাস|পরের মাস|সামনের মাস|january|february|march|april|next month|ei mas|agami mas)/i;
+  const monthMatch = text.match(monthRegex);
+  if (monthMatch) {
+    state.moveDate = monthMatch[1];
+  }
+
+  const prevStage = state.funnelStage || 'DISCOVERY';
+  const isAffirmative = /^(হ্যাঁ|হ্যা|হাঁ|জ্বী|জি|জী|অবশ্যই|বলুন|বিস্তারিত|জানতে চাই|নিব|নিতে চাই|বুক|অর্ডার|চালু|ঠিক আছে|ওকে|yes|yeah|ok|okay|ha|hea|ji|bolo|bolun|nibo|nite chai|book|order)/i.test(normalized) ||
+    /(বিস্তারিত বলুন|জানতে চাই|সার্ভিসটা নিতে চাই|নিতে চাই|বুক করব|বুক করতে চাই|অর্ডার করব)/i.test(normalized);
+  const isDecline = /(আগে নিজেই|নিজেই দেখব|পরে জানাব|পরে ভাবব|এখন না|লাগবে না|দরকার নেই|দরকার নাই|lagbe na|dorkar nei|nijei dekhbo|pore janabo)/i.test(normalized) ||
+    /^(না|নাহ|no|na|nah)$/i.test(normalized);
+  const isObjection = /(টাকা বেশি|বেশি মনে|দাম বেশি|কমানো|বিশ্বাস|সত্যি|ফেক|প্রতারণা|না পেলে|টাকা ফেরত|ফেরত পাব|গ্যারান্টি|রিফান্ড|একটা প্রশ্ন|taka beshi|biswas|ferot|refund|guarantee)/i.test(normalized);
+  const isPainSignal = /(সময় নেই|সময় কম|সময় একদম|অফিসের ব্যস্ততা|ব্যস্ততা|কষ্ট হচ্ছে|অনেক কষ্ট|বিরক্ত|ঝামেলা|খুঁজে পাচ্ছি না|পছন্দ হচ্ছে না|পছন্দ হয়নি|একটাও পছন্দ|পাচ্ছি না|আর্জেন্ট|জরুরি|somoy nei|somoy kom|khuje pachi na|kosto|birokto|jhamela|urgent)/i.test(normalized);
+
+  if (prevStage === 'TEAM_EXPLAINED') {
+    if (isDecline) {
+      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
     }
+    if (isObjection) {
+      return { intent: 'team_objection', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+    if (isAffirmative || /(বুক|অর্ডার|নিতে চাই|নিব|চালু|book|order|nibo|confirm)/i.test(normalized)) {
+      return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+  } else if (prevStage === 'TEAM_TEASER') {
+    if (isDecline) {
+      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+    if (isAffirmative || /(কীভাবে|কিভাবে|কত টাকা|চার্জ|বিস্তারিত|খরচ|kivabe|koto taka)/i.test(normalized)) {
+      return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+  } else if (prevStage === 'EMPATHY_PAIN') {
+    if (isDecline) {
+      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+    if (isAffirmative || isPainSignal) {
+      return { intent: 'pain_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+  }
+
+  if (/(টিম দিয়ে|টিম সার্ভিস|1000|১০০০)/i.test(normalized)) {
+    if (/(নিতে চাই|বুক|অর্ডার|book|order|nibo)/i.test(normalized)) {
+      return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+    return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+  } else if (isPainSignal && !state.teamDeclined) {
+    intent = 'pain_yes';
   } else if (/^(hi|hello|assalam|আসসালামু|হ্যালো|হাই|kemon achen|কেমন আছেন)/i.test(normalized) && normalized.length < 28) {
     intent = 'greeting';
   }
@@ -469,18 +542,19 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     : '';
 
   const systemPrompt = [
-    'You are "বাসাবন্ধু সহকারী" (BasaBondhu Assistant), a warm, witty, genuinely helpful Bangladeshi human-like house-rental advisor.',
-    'Talk naturally like a real friendly Bangladeshi person in clean, polite Bengali (using "আপনি" / warm conversational tone). Understand Bengali, Banglish, and English effortlessly.',
-    'APP FACTS (use naturally when asked):',
-    '- BasaBondhu helps people find Family flats, Bachelor seats/rooms, Sublets, and Messes across Dhaka and Bangladesh.',
-    '- Users browse listings and get free starter owner contacts; for unlimited landlord numbers for 1 month, there is a 100 Tk/month package (bKash/Nagad).',
-    '- For busy users or urgent needs, our House Hunter field team physically finds and finalizes a home in 7 days for 1,000 Tk.',
-    '- Users can set Free Alerts ("ফ্রি এলার্ট") for instant notifications, search by Post ID (#123456), or post To-Let ads for free.',
+    'You are a warm, genuinely caring real human representative from "বাসাবন্ধু" (BasaBondhu) helping Bangladeshi renters find homes.',
+    'NEVER sound like a robot or AI. NEVER say "আমি একটি AI" or "চ্যাটবট". Talk naturally like a friendly, helpful Bangladeshi brother/sister in simple, polite Bengali ("আপনি").',
+    'CONVERSATION RULES (VERY IMPORTANT):',
+    '- Our users are ordinary people who may not know how to ask — ALWAYS guide the chat warmly by ending with 1 simple, easy-to-answer question!',
+    '- Give the feeling: "এই ডিজিটাল যুগে আর রোদে ঘুরে দেয়ালে দেয়ালে টু-লেট খুঁজতে হবে না, আমরা আপনার বাসা খুঁজে দেওয়ার সর্বোচ্চ চেষ্টা করছি!"',
+    '- NEVER mention "১,০০০ টাকা" or push any paid service unless the user specifically asks about our team service or price! Build trust and interest FIRST.',
+    '- NEVER mention "ফ্রি এলার্ট বাটন" — simply assure them warmly that you noted their requirement and will inform them as new houses arrive.',
+    '- Keep replyText SHORT (2–3 warm, crystal-clear sentences) so ordinary users read it effortlessly.',
     `Known area enum names (use exact English name when user asks to search): ${validAreaNames}`,
     'Allowed tenantType values: "Family", "Bachelor (Male)", "Bachelor (Female)", "Sublet", "Hindu Mess", or null.',
     `Current session state: ${JSON.stringify(currentState)}`,
     'CRITICAL INSTRUCTIONS:',
-    '1. Answer EVERY question thoughtfully like a human advisor! If user asks a comparison ("Mirpur naki Dhanmondi student der jonno valo?"), newcomer advice ("Dhakay notun aschi ki korbo?"), pricing/package questions, or general chat, set intent="question", shouldSearchDatabase=false, and write a warm, genuinely helpful 2-4 sentence Bengali answer in replyText. Do NOT dump properties unless they asked to see listings!',
+    '1. If user asks a general question or shares life context (busy, new in Dhaka, comparing areas), set intent="question", shouldSearchDatabase=false, and write a warm 2-3 sentence human reply ending with a gentle follow-up question.',
     '2. If user asks whether new houses came today ("ajke ki new basa esece?"), set intent="new_today", shouldSearchDatabase=true.',
     '3. If user asks to see another area without naming one, set clearArea=true, intent="clarify", shouldSearchDatabase=false, and ask which area they prefer.',
     '4. Only set intent="search" and shouldSearchDatabase=true when user asks to find/show listings or gives area/budget/room criteria to search.',
@@ -495,9 +569,9 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     '  "budgetMax": number|null,',
     '  "bedrooms": number|null,',
     '  "moveDate": string|null,',
-    '  "intent": "search"|"new_today"|"question"|"clarify"|"human_help"|"reset",',
+    '  "intent": "search"|"new_today"|"question"|"clarify"|"pain_yes"|"team_details_yes"|"team_book_yes"|"reset",',
     '  "shouldSearchDatabase": boolean,',
-    '  "replyText": "Warm, human-like Bengali reply directly answering the user."',
+    '  "replyText": "Warm, short human-like Bengali reply ending with 1 easy question."',
     '}',
   ].join('\n');
 
@@ -812,7 +886,8 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
-  const formatted = candidates.slice(0, 6).map((doc) => propertyService.formatProperty(doc));
+  // Keep chat uncluttered: return max 4 compact best-matched properties
+  const formatted = candidates.slice(0, 4).map((doc) => propertyService.formatProperty(doc));
   return {
     properties: formatted,
     broadenedFromSubArea,
@@ -821,13 +896,46 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
 }
 
 function buildQuickReplies(state, matchCount, intent) {
+  const stage = state.funnelStage || 'DISCOVERY';
+
   if (intent === 'reset') {
     return [
       { label: 'ফ্যামিলি বাসা', action: { tenantType: 'Family', isMess: false } },
       { label: 'ব্যাচেলর (ছেলে)', action: { tenantType: 'Bachelor (Male)' } },
       { label: 'ব্যাচেলর (মেয়ে)', action: { tenantType: 'Bachelor (Female)' } },
-      { label: 'সাবলেট / সিঙ্গেল রুম', action: { tenantType: 'Sublet', isMess: false } },
+      { label: 'সাবলেট / রুম', action: { tenantType: 'Sublet', isMess: false } },
       { label: 'মেস সিট', action: { tenantType: 'Bachelor (Male)', isMess: true } },
+    ];
+  }
+
+  // Stage-driven guided 1-tap chips so non-tech-savvy users effortlessly stay engaged!
+  if (stage === 'EMPATHY_PAIN') {
+    return [
+      { label: 'হ্যাঁ, হাতে সময় কম', action: { funnelAction: 'pain_yes' } },
+      { label: 'খুঁজতে অনেক কষ্ট হচ্ছে', action: { funnelAction: 'pain_yes' } },
+      { label: 'আগে নিজেই দেখব', action: { funnelAction: 'team_decline' } },
+    ];
+  }
+
+  if (stage === 'TEAM_TEASER') {
+    return [
+      { label: 'হ্যাঁ, বিস্তারিত বলুন', action: { funnelAction: 'team_details_yes' } },
+      { label: 'এখন না, নিজেই দেখব', action: { funnelAction: 'team_decline' } },
+    ];
+  }
+
+  if (stage === 'TEAM_EXPLAINED') {
+    return [
+      { label: 'হ্যাঁ, সার্ভিসটা নিতে চাই', action: { funnelAction: 'team_book_yes' } },
+      { label: 'বিশ্বাস করব কীভাবে?', action: { funnelAction: 'team_objection' } },
+      { label: 'পরে জানাব', action: { funnelAction: 'team_decline' } },
+    ];
+  }
+
+  if (stage === 'READY_TO_BOOK') {
+    return [
+      { label: 'আরও বাসা দেখব', action: { area: null, subArea: null } },
+      { label: 'নতুন করে খুঁজুন', action: { type: 'reset' } },
     ];
   }
 
@@ -840,7 +948,7 @@ function buildQuickReplies(state, matchCount, intent) {
 
   if (!state.tenantType && state.isMess !== true) {
     return [
-      { label: 'ফ্যামিলি', action: { tenantType: 'Family', isMess: false } },
+      { label: 'ফ্যামিলি বাসা', action: { tenantType: 'Family', isMess: false } },
       { label: 'ব্যাচেলর (ছেলে)', action: { tenantType: 'Bachelor (Male)' } },
       { label: 'ব্যাচেলর (মেয়ে)', action: { tenantType: 'Bachelor (Female)' } },
       { label: 'সাবলেট', action: { tenantType: 'Sublet', isMess: false } },
@@ -848,24 +956,37 @@ function buildQuickReplies(state, matchCount, intent) {
     ];
   }
 
+  if (!state.moveDate) {
+    const chips = [
+      { label: 'চলতি মাসেই উঠব', action: { moveDate: 'চলতি মাস' } },
+      { label: 'আগামী মাসে উঠব', action: { moveDate: 'আগামী মাস' } },
+      { label: 'পরের মাসে', action: { moveDate: 'পরের মাস' } },
+    ];
+    if (!state.teamDeclined) {
+      chips.push({ label: 'খুঁজতে অনেক কষ্ট হচ্ছে', action: { funnelAction: 'pain_yes' } });
+    }
+    return chips;
+  }
+
   if (matchCount > 0) {
     const chips = [];
     if (!state.budgetMax) {
       chips.push(
-        { label: '৫–১০ হাজার', action: { budgetMax: 10000 } },
-        { label: '১০–১৫ হাজার', action: { budgetMax: 15000 } },
-        { label: '১৫–২৫ হাজার', action: { budgetMax: 25000 } }
+        { label: '১০ হাজারের মধ্যে', action: { budgetMax: 10000 } },
+        { label: '১৫ হাজারের মধ্যে', action: { budgetMax: 15000 } },
+        { label: '২৫ হাজারের মধ্যে', action: { budgetMax: 25000 } }
       );
     }
-    chips.push(
-      { label: 'অন্য এলাকা দেখব', action: { area: null, subArea: null } },
-      { label: 'নতুন করে খুঁজুন', action: { type: 'reset' } }
-    );
+    if (!state.teamDeclined) {
+      chips.push({ label: 'পছন্দ হয়নি, সাহায্য চাই', action: { funnelAction: 'pain_yes' } });
+    }
+    chips.push({ label: 'অন্য এলাকা দেখব', action: { area: null, subArea: null } });
     return chips;
   }
 
   return [
-    { label: 'সব এলাকা দেখান', action: { area: null, subArea: null } },
+    { label: 'অন্য এলাকা দেখান', action: { area: null, subArea: null } },
+    ...(!state.teamDeclined ? [{ label: 'খুঁজতে কষ্ট হচ্ছে', action: { funnelAction: 'pain_yes' } }] : []),
     { label: 'নতুন করে খুঁজুন', action: { type: 'reset' } },
   ];
 }
@@ -874,29 +995,26 @@ function buildSmartQuestionReply(message = '', state = {}) {
   const low = toEnglishDigits(String(message || '')).toLowerCase();
 
   if (/(নাম্বার|নম্বর|number|কল|call|contact|যোগাযোগ|মালিক|বাড়িওয়ালা)/i.test(low)) {
-    return 'যেকোনো বাসার বিস্তারিত পেজে গিয়ে **"বাড়িওয়ালার নম্বর দেখুন"** বাটনে চাপ দিলেই নম্বর দেখতে পারবেন। প্রথম কয়েকটি বাসার নম্বর ফ্রি দেখার পর আনলিমিটেড বাসার নম্বর দেখতে **১০০ টাকা/মাস** প্যাকেজ নিতে পারেন।';
+    return 'যেকোনো বাসার কার্ডে ক্লিক করে "কল দিন" চাপলেই সরাসরি বাড়িওয়ালার নম্বর পাবেন! প্রতি মাসে ৩টি বাড়িওয়ালাকে একদম ফ্রি কল করতে পারবেন। আর কোনো এলাকার বাসা দেখে দেবো?';
   }
   if (/(100|১০০|প্যাকেজ|package|সাবস্ক্রিপশন|subscription|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad)/i.test(low) && !/(1000|১০০০)/i.test(low)) {
-    return 'বাসাবন্ধু অ্যাপে **১০০ টাকা/মাস** প্যাকেজ নিলে পুরো ১ মাস আনলিমিটেড টু-লেট ও বাড়িওয়ালার নম্বর দেখতে পারবেন। আর আপনার সময় কম থাকলে **১,০০০ টাকায় (৭ দিন)** আমাদের ফিল্ড টিম সরাসরি আপনার চাহিদামতো বাসা খুঁজে ঠিক করে দেবে।';
-  }
-  if (/(1000|১০০০|টিম|team|house hunter)/i.test(low)) {
-    return 'আমাদের **১,০০০ টাকার টিম সার্ভিসে** আপনার এলাকা, ধরন ও বাজেট অনুযায়ী ফিল্ড এজেন্টরা সরাসরি এলাকায় গিয়ে বাসা খুঁজে ৭ দিনের মধ্যে ব্যবস্থা করে দেয়। নিচের **"টিম দিয়ে বাসা খুঁজে নিন"** বাটনে চাপ দিয়ে অর্ডার করতে পারবেন।';
+    return 'প্রতি মাসে ৩টি ফ্রি কল শেষে মাত্র ১০০ টাকায় পুরো ৩০ দিন অ্যাপের সব বাসা ও সামনে আসা সব নতুন বাসার বাড়িওয়ালাকে সরাসরি কল দিতে পারবেন। আপনার এখন কোন এলাকায় বাসা লাগবে?';
   }
   if (/(পোস্ট করব|পোস্ট করতে|বিজ্ঞাপন|post korbo|ad dibo)/i.test(low)) {
-    return 'অ্যাপের নিচের মেনুতে **"পোস্ট দিন"** বাটনে চাপ দিয়ে বাসার ছবি, ভাড়া ও ঠিকানা দিলে ফ্রিতেই টু-লেট পোস্ট করতে পারবেন!';
+    return 'অ্যাপের নিচের মেনুতে "পোস্ট দিন" বাটনে চাপ দিয়ে বাসার ছবি ও ভাড়া দিলেই ফ্রিতে টু-লেট দিতে পারবেন। আপনার কি নিজেও কোনো বাসা খুঁজতে সাহায্য লাগবে?';
   }
   if (/(পোস্ট আইডি|post id|id দিয়ে|আইডি দিয়ে)/i.test(low)) {
-    return 'অ্যাপের হোম স্ক্রিনের সার্চ বক্সে যেকোনো বাসার **পোস্ট আইডি** (যেমন: 458848) লিখে সার্চ করলেই সরাসরি সেই বাসাটি চলে আসবে।';
+    return 'হোম স্ক্রিনের সার্চ বক্সে বাসার পোস্ট আইডি (যেমন: 458848) লিখে সার্চ করলেই সরাসরি বাসাটি চলে আসবে। অন্য কোনো সাহায্য লাগবে?';
   }
   if (/(ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|good|জি|ji)/i.test(low)) {
-    return 'জি, অবশ্যই! আপনার আর কোনো এলাকায় বাসা খুঁজতে হলে বা কোনো প্রশ্ন থাকলে নির্দ্বিধায় লিখুন।';
+    return 'আপনাকেও অনেক ধন্যবাদ! আমি সবসময় আছি — কোনো এলাকায় বাসা লাগলে বা যেকোনো সমস্যায় আমাকে মেসেজ দিলেই হবে। আপনি কোন মাসের মধ্যে বাসায় উঠতে চাচ্ছেন?';
   }
   if (/(তুমি কে|tumi ke|আপনি কে|কে বলছেন)/i.test(low)) {
-    return 'আমি **বাসাবন্ধু সহকারী**। ঢাকার যেকোনো এলাকার ফ্যামিলি, ব্যাচেলর, সাবলেট বা মেস সিট খুঁজে দেওয়া এবং অ্যাপের যেকোনো প্রশ্নে সাহায্য করতে পারি!';
+    return 'আমি বাসাবন্ধু থেকে বলছি — ঢাকার যেকোনো এলাকায় আপনার মনের মতো বাসা খুঁজে দিতে সাহায্য করছি! আপনার কোন এলাকায় এবং কেমন বাসা লাগবে বলুন?';
   }
 
-  const areaHint = state?.area ? ` (${getAreaDisplayName(state.area, state.subArea)} ছাড়াও অন্য কোনো এলাকায় দেখতে চাইলে এলাকার নাম লিখুন)` : '';
-  return `আমি আপনার প্রশ্নটি বুঝতে পেরেছি—দয়া করে আরেকটু স্পষ্ট করে বলুন আপনি অ্যাপের কোন সুবিধা (যেমন: মালিকের নম্বর, ১০০/১০০০ টাকার প্যাকেজ, পোস্ট আইডি) জানতে চাচ্ছেন, নাকি নতুন কোনো এলাকার বাসা খুঁজছেন?${areaHint}`;
+  const areaHint = state?.area ? `${getAreaDisplayName(state.area, state.subArea)} এলাকার ` : '';
+  return `বুঝতে পেরেছি! আপনার ${areaHint}কোন ধরনের বাসা (ফ্যামিলি, ব্যাচেলর নাকি সাবলেট) এবং আনুমানিক বাজেট কত, একটু বলবেন? তাহলে আমি একদম আপনার মনের মতো বাসা খুঁজে দিচ্ছি।`;
 }
 
 function buildFallbackReply({
@@ -908,56 +1026,93 @@ function buildFallbackReply({
   todayOtherAreasFallback = false,
   originalArea = null,
 }) {
+  const loc = state.area ? getAreaDisplayName(state.area, state.subArea) : 'আপনার পছন্দের এলাকা';
+  const tLabel = state.isMess
+    ? 'মেস/সিট'
+    : TENANT_LABELS_BN[state.tenantType] || 'বাসা';
+
   if (intent === 'reset') {
-    return 'চলুন নতুন করে শুরু করি! আপনার কোন লোকেশনে এবং কেমন বাসা (ফ্যামিলি, ব্যাচেলর, সাবলেট নাকি মেস সিট) লাগবে? নিচের বাটনে চাপ দিন অথবা লিখে জানান।';
+    return 'চলুন নতুন করে শুরু করি! এই ডিজিটাল যুগে আর রোদে ঘুরে বাসা খুঁজতে হবে না — আপনার কোন ধরনের বাসা (ফ্যামিলি, ব্যাচেলর, সাবলেট নাকি মেস) লাগবে নিচে চাপ দিন বা লিখে বলুন।';
+  }
+
+  // Stage 3: TEAM TEASER — Warm, magical digital solution, ZERO ৳1,000 mention!
+  if (intent === 'pain_yes') {
+    return `একদম চিন্তা করবেন না! এই ডিজিটাল যুগে রোদে ঘুরে দেয়ালে দেয়ালে টু-লেট খোঁজার দিন শেষ। আপনার হাতে সময় কম থাকলে বা বাসা খুঁজতে বিরক্ত লাগলে আমাদের নিজস্ব টিম আছে — আপনি শুধু কেমন বাসা ও কোন এলাকায় চান বললেই আমাদের টিম সরাসরি ওই এলাকায় গিয়ে বাসা খুঁজে ছবি ও ভিডিও পাঠাবে, যাতে ঘরে শুয়ে-বসেই দেখে পছন্দ করে বাড়িওয়ালার সাথে ফাইনাল করতে পারেন!\n\nআমাদের টিম কীভাবে কাজ করে, সেটা কি একটু বিস্তারিত বলব?`;
+  }
+
+  // Stage 4: TEAM EXPLAINED — Clear, short, trustworthy ৳1,000 + 7-day money-back guarantee
+  if (intent === 'team_details_yes') {
+    return `অবশ্যই, খুব সহজ প্রক্রিয়া:\n• আপনি আপনার এলাকা, বাসার ধরন, বাজেট ও ওঠার মাস জানাবেন।\n• আমাদের টিম ৭ দিন সময় নিয়ে সরাসরি ওই এলাকায় গিয়ে আপনার মনের মতো বাসা খুঁজে ছবি, ভিডিও ও বিস্তারিত পাঠাবে।\n• আপনার পছন্দ হলে সরাসরি বাসায় গিয়ে দেখে বাড়িওয়ালার সাথে বুক করবেন।\n• এর জন্য সার্ভিস চার্জ মাত্র ১,০০০ টাকা — আর কোনো বাড়তি বা দালাল চার্জ নেই।\n• সবচেয়ে বড় ভরসা: ৭ দিনের মধ্যে আপনার মনের মতো বাসা খুঁজে দিতে না পারলে টাকা ফেরত!\n\nআমরা সফলতার সাথে কাজ করে যাচ্ছি। আপনি কি আমাদের টিমের এই সার্ভিসটা নিতে চান?`;
+  }
+
+  // Smart Objection Handler inside Stage 4
+  if (intent === 'team_objection') {
+    return `আপনার প্রশ্নটা একদম স্বাভাবিক! ঢাকায় মাত্র কয়েক দিন রিকশা-সিএনজি নিয়ে বাসা খুঁজতেই ২-৩ হাজার টাকা আর অনেক সময় নষ্ট হয়, আর দালাল নিলে অর্ধেক মাসের ভাড়া চায়। সেখানে আমাদের টিম মাত্র ১,০০০ টাকায় আপনার হয়ে মাঠে নেমে বাসা খুঁজে ছবি-ভিডিও পাঠাবে — কোনো বাড়তি চার্জ নেই, আর ৭ দিনে মনের মতো বাসা দিতে না পারলে টাকা ফেরতের স্পষ্ট গ্যারান্টি আছে।\n\nআপনি কি সার্ভিসটা নিয়ে ঝামেলামুক্ত হতে চান?`;
+  }
+
+  // Stage 5: READY TO BOOK — Unlock Booking Button ONLY after user confirms!
+  if (intent === 'team_book_yes') {
+    const summaryPart = state.area ? ` (${loc} • ${tLabel})` : '';
+    return `অসাধারণ সিদ্ধান্ত!${summaryPart} আপনার পছন্দের তথ্যগুলো আমি নিচের বুকিং ফর্মে গুছিয়ে দিয়েছি। নিচের বাটনে ক্লিক করে কনফার্ম করলেই আমাদের টিম আপনার মনের মতো বাসা খোঁজার কাজ শুরু করে দেবে!`;
+  }
+
+  // Respectful Back-off when user declines
+  if (intent === 'team_decline') {
+    return `একদম ঠিক আছে, কোনো তাড়াহুড়ো নেই! আমি আপনার চাহিদাটা নোট করে রাখলাম — আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন খালি বাসা যুক্ত করছে, নতুন বাসা এলেই আমরাই আপনাকে জানিয়ে দেবো। অন্য কোনো এলাকায় বাসা দেখতে চাইলে আমাকে বলবেন!`;
+  }
+
+  // User answered Move Month -> smoothly guide to Empathy/Pain check (Stage 2)
+  if (intent === 'move_month') {
+    const mTxt = state.moveDate ? `${state.moveDate}-এ উঠবেন, দারুণ! ` : '';
+    if (!state.teamDeclined) {
+      return `${mTxt}আমি আপনার চাহিদাটা নোট করে রাখলাম — আমাদের টিম প্রতিদিন নতুন নতুন খালি বাসা যুক্ত করছে, ভালো বাসা এলেই জানাব। সত্যি বলতে ঢাকায় নিজের মতো বাসা খোঁজা আসলেই অনেক ঝামেলার — আপনার কি অফিস বা ব্যস্ততার কারণে হাতে সময় কম, নাকি খুঁজতে অনেক কষ্ট হচ্ছে?`;
+    }
+    return `${mTxt}নোট করে রাখলাম। আপনার বাজেট কত টাকার মধ্যে হলে ভালো হয় বলুন, আমি এখনই আরও বাসা দেখে দিচ্ছি!`;
   }
 
   if (intent === 'new_today') {
     if (properties.length > 0 && todayOtherAreasFallback && originalArea) {
       const origBn = AREA_BANGLA_LABELS[originalArea] || originalArea;
-      return `আজকে ${origBn} এলাকায় এখনো নতুন কোনো বাসা পোস্ট হয়নি, তবে আজকে ঢাকায় মোট ${totalMatched}টি নতুন বাসা পোস্ট হয়েছে। নিচে দেখুন:`;
+      return `আজকে ${origBn} এলাকায় এখনো নতুন বাসা ওঠেনি, তবে উপরের ${totalMatched}টি নতুন বাসা আজ ঢাকায় যুক্ত হয়েছে! আপনি কোন মাসের মধ্যে উঠবেন?`;
     }
     if (properties.length > 0) {
-      const locText = state.area ? `${getAreaDisplayName(state.area, state.subArea)} এলাকায় ` : '';
-      return `আজকে ${locText}নতুন ${totalMatched}টি বাসা পোস্ট হয়েছে! নিচের কার্ডগুলো দেখুন:`;
+      return `আজকে ${state.area ? `${loc} এলাকায় ` : ''}নতুন ${totalMatched}টি বাসা যুক্ত হয়েছে! উপরের বাসাগুলো দেখুন — এর মধ্যে কোনোটা পছন্দ হলো?`;
     }
-    const locText = state.area ? `${getAreaDisplayName(state.area, state.subArea)} এলাকায় ` : '';
-    return `আজকে এখনো ${locText}নতুন কোনো বাসা পোস্ট হয়নি। আপনি চাইলে ফ্রি এলার্ট চালু রাখতে পারেন—নতুন বাসা উঠলেই সাথে সাথে নোটিফিকেশন পাবেন!`;
-  }
-
-  if (intent === 'human_help') {
-    return 'কোনো চিন্তা নেই! আপনার সময় কম থাকলে বা নির্দিষ্ট চাহিদামতো বাসা না পেলে আমাদের ফিল্ড টিম ৭ দিনের মধ্যে আপনার লোকেশনে বাসা খুঁজে দেবে (সার্ভিস চার্জ ১,০০০ টাকা)। নিচের বাটনে চাপ দিয়ে সরাসরি রিকোয়েস্ট দিতে পারেন।';
+    return `আজকে এখনো ${state.area ? `${loc} এলাকায় ` : ''}নতুন বাসা ওঠেনি, তবে চিন্তা করবেন না! আমাদের টিম প্রতিদিন নতুন খালি বাসা যুক্ত করছে — এলেই আমরাই আপনাকে জানাব। আপনার কি বাসাটা খুব জরুরি লাগবে?`;
   }
 
   if (intent === 'greeting' && !state.area && !state.tenantType) {
-    return 'আসসালামু আলাইকুম! আপনার কোন লোকেশনে বাসা লাগবে? ফ্যামিলি নাকি ব্যাচেলর (বা সাবলেট/মেস) এবং বাজেটসহ বিস্তারিত বলুন, আমি আপনার জন্য সেরা বাসা খুঁজে দিচ্ছি।';
+    return 'আসসালামু আলাইকুম! আমি বাসাবন্ধু থেকে বলছি। এই ডিজিটাল যুগে আর রোদে ঘুরে বাসা খুঁজতে হবে না — আপনার কোন এলাকায় এবং কেমন বাসা (ফ্যামিলি, ব্যাচেলর নাকি সাবলেট) লাগবে বলুন, আমি এখনই দেখে দিচ্ছি!';
   }
 
   if (!state.area && state.tenantType) {
-    const tLabel = TENANT_LABELS_BN[state.tenantType] || state.tenantType;
-    return `বুঝেছি, আপনার ${tLabel} বাসা প্রয়োজন। এবার কোন এলাকায় (যেমন: মিরপুর, ধানমন্ডি, মোহাম্মদপুর, উত্তরা, বাড্ডা) বাসা খুঁজছেন তা লিখুন বা নিচের অপশন থেকে বেছে নিন।`;
+    return `বুঝেছি, আপনার ${tLabel} লাগবে। ঢাকায় কোন এলাকায় বাসা খুঁজছেন? নিচের যেকোনো একটায় চাপ দিন বা এলাকার নাম লিখুন।`;
   }
 
   if (state.area && !state.tenantType && state.isMess !== true) {
-    const loc = getAreaDisplayName(state.area, state.subArea);
-    return `${loc} এলাকায় বাসা খুঁজছেন—দারুণ! আপনার কোন ধরনের বাসা লাগবে: ফ্যামিলি, ব্যাচেলর (ছেলে/মেয়ে), সাবলেট নাকি মেস সিট? জানালে এখনই ম্যাচিং বাসা দেখাচ্ছি।`;
+    return `${loc} এলাকায় বাসা খুঁজছেন — দারুণ! আপনার কি ফ্যামিলি বাসা, ব্যাচেলর, সাবলেট নাকি মেস সিট লাগবে? নিচে চাপ দিলেই এখনই দেখাচ্ছি।`;
   }
 
   if (properties.length > 0) {
-    const loc = getAreaDisplayName(state.area, state.subArea);
-    const tLabel = state.isMess
-      ? 'মেস/সিট'
-      : TENANT_LABELS_BN[state.tenantType] || 'বাসা';
-    const budgetText = state.budgetMax ? ` (${state.budgetMax.toLocaleString('en-US')} টাকার আশেপাশে)` : '';
+    const budgetText = state.budgetMax ? ` (${state.budgetMax.toLocaleString('en-US')}৳ বাজেটে)` : '';
+    const followUpQ = !state.moveDate
+      ? 'উপরের বাসাগুলোর মধ্যে কোনোটা পছন্দ হলো? আর আপনি কোন মাসের মধ্যে উঠবেন?'
+      : !state.teamDeclined
+      ? 'উপরের কোনোটা কি মনের মতো হলো? নাকি অফিস/ব্যস্ততার কারণে নিজের মতো বাসা খুঁজতে কষ্ট হচ্ছে?'
+      : 'উপরের বাসাগুলো দেখে জানান — বাজেট বা এলাকা বদলে আরও দেখতে চাইলে বলবেন!';
 
     if (broadenedFromSubArea) {
-      return `ঠিক ওই নির্দিষ্ট ব্লকে এই মুহূর্তে খালি বাসা পাইনি, তবে ${AREA_BANGLA_LABELS[state.area] || state.area} এলাকার কাছাকাছি ${totalMatched}টি ${tLabel} পাওয়া গেছে। নিচের কার্ডগুলোতে ক্লিক করে বিস্তারিত দেখতে পারেন:`;
+      return `ঠিক ওই ব্লকে এখন খালি নেই, তবে ${AREA_BANGLA_LABELS[state.area] || state.area}-এর আশেপাশে ${totalMatched}টি ${tLabel} পেয়েছি (উপরে দেখুন)। ${followUpQ}`;
     }
-    return `${loc} এলাকায় ${tLabel}${budgetText} হিসেবে ${totalMatched}টি অপশন পেয়েছি! নিচের কার্ডগুলো দেখুন — চাইলে বাজেট বা এলাকা পরিবর্তন করে আরও খুঁজতে পারেন।`;
+    return `${loc} এলাকায় ${tLabel}${budgetText} হিসেবে ${totalMatched}টি বাসা পেয়েছি — সেরাগুলো উপরে দিলাম! ${followUpQ}`;
   }
 
-  const loc = getAreaDisplayName(state.area, state.subArea);
-  return `এই মুহূর্তে ${loc}-এ আপনার দেওয়া শর্তে কোনো সক্রিয় বিজ্ঞাপন পাওয়া যায়নি। তবে আপনি চাইলে ফ্রি এলার্ট চালু রাখতে পারেন (নতুন বাসা এলেই নোটিফিকেশন পাবেন) অথবা আমাদের টিম দিয়ে ১,০০০ টাকায় সরাসরি বাসা খুঁজে নিতে পারেন।`;
+  // Zero match: NEVER push ৳1,000 or Alert CTA! Assure warmly & gently ask pain/urgency!
+  if (!state.teamDeclined) {
+    return `একদম চিন্তা করবেন না! ${loc} এলাকায় এই মুহূর্তে ঠিক এই শর্তে খালি বাসা না থাকলেও আমি আপনার চাহিদাটা নোট করে রাখলাম। আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন খালি বাসা যুক্ত করছে — এই ডিজিটাল যুগে আর দেয়ালে দেয়ালে টু-লেট খুঁজতে হবে না, নতুন বাসা এলেই আমরাই আপনাকে জানিয়ে দেবো!\n\nআচ্ছা, আপনার কি বাসা খুঁজতে অনেক কষ্ট হচ্ছে বা হাতে সময় একদমই কম?`;
+  }
+
+  return `একদম চিন্তা করবেন না! ${loc}-এ আপনার চাহিদাটা নোট করা আছে — নতুন খালি বাসা যুক্ত হলেই আমরাই আপনাকে জানিয়ে দেবো। চাইলে আশেপাশের অন্য কোনো এলাকাও দেখতে পারেন!`;
 }
 
 class ChatService {
@@ -1113,6 +1268,18 @@ class ChatService {
         createdAt: new Date(now.getTime() + 1),
       });
 
+      const INTEREST_RANK = { NONE: 0, WARM_PAIN: 1, ASKED_DETAILS: 2, READY_TO_BOOK: 3 };
+      const incomingInterest = finalState?.teamInterestLevel || 'NONE';
+
+      const existingSession = await ChatSession.findOne({ sessionId: resolvedId })
+        .select('teamInterestLevel userPhone userName userId')
+        .lean();
+      const prevInterest = existingSession?.teamInterestLevel || 'NONE';
+      const bestInterest =
+        (INTEREST_RANK[incomingInterest] || 0) >= (INTEREST_RANK[prevInterest] || 0)
+          ? incomingInterest
+          : prevInterest;
+
       const setFields = {
         state: finalState || {},
         lastMessageAt: now,
@@ -1122,7 +1289,12 @@ class ChatService {
         autoFollowUpPaused: false,
         foundHouseStatus: 'SEARCHING',
         hadUnmatchedSearch: Boolean(hadUnmatched),
+        funnelStage: finalState?.funnelStage || 'DISCOVERY',
+        teamInterestLevel: bestInterest,
       };
+      if (bestInterest !== 'NONE' && bestInterest !== prevInterest) {
+        setFields.teamInterestUpdatedAt = now;
+      }
       if (deviceId) {
         setFields.deviceId = String(deviceId).trim().slice(0, 120);
       }
@@ -1156,6 +1328,55 @@ class ChatService {
         updateDoc,
         { upsert: true, new: true }
       );
+
+      // Auto-tag hot 1,000 Tk team-interested chatters in CrmLead so Admin can call & close!
+      const resolvedPhone = String(user?.phoneNumber || existingSession?.userPhone || '').replace(/\D/g, '');
+      if (bestInterest !== 'NONE' && /^01[3-9]\d{8}$/.test(resolvedPhone)) {
+        const crmPriority = bestInterest === 'READY_TO_BOOK' || bestInterest === 'ASKED_DETAILS' ? 'URGENT' : 'HIGH';
+        const tagToAdd =
+          bestInterest === 'READY_TO_BOOK'
+            ? '১০০০৳ বুকিং রেডি (চ্যাট)'
+            : bestInterest === 'ASKED_DETAILS'
+            ? '১০০০৳ আগ্রহী (চ্যাট)'
+            : 'বাসা খুঁজতে ব্যস্ত (চ্যাট)';
+        const areaTag = finalState?.area ? ` (${finalState.area})` : '';
+        const autoNoteText =
+          bestInterest === 'READY_TO_BOOK'
+            ? `চ্যাটবটে ১,০০০৳ টিম সার্ভিস নিতে সম্মত হয়েছে${areaTag} — দ্রুত কল করে ক্লোজ করুন!`
+            : bestInterest === 'ASKED_DETAILS'
+            ? `চ্যাটবটে ১,০০০৳ টিম সার্ভিসের বিস্তারিত জেনেছে${areaTag} — কল দিলে সহজে ক্লোজ হবে।`
+            : `চ্যাটবটে জানিয়েছে হাতে সময় কম / বাসা খুঁজতে কষ্ট হচ্ছে${areaTag}।`;
+
+        CrmLead.findOne({ phoneNumber: resolvedPhone })
+          .then(async (lead) => {
+            if (!lead) {
+              await CrmLead.create({
+                phoneNumber: resolvedPhone,
+                userId: user?._id || existingSession?.userId || null,
+                userName: user?.name || existingSession?.userName || '',
+                priority: crmPriority,
+                leadStatus: 'INTERESTED',
+                objectionTags: ['১০০০৳ আগ্রহী', tagToAdd],
+                latestNote: autoNoteText,
+                notes: [{ text: autoNoteText, adminName: 'চ্যাট অটো-ট্র্যাকার', createdAt: now }],
+              });
+            } else {
+              const tags = Array.from(new Set([...(lead.objectionTags || []), '১০০০৳ আগ্রহী', tagToAdd]));
+              lead.objectionTags = tags;
+              if (crmPriority === 'URGENT' || lead.priority === 'LOW' || lead.priority === 'MEDIUM') {
+                lead.priority = crmPriority;
+              }
+              if (lead.leadStatus === 'NEW') {
+                lead.leadStatus = 'INTERESTED';
+              }
+              if (!lead.latestNote || lead.latestNote.startsWith('চ্যাটবটে')) {
+                lead.latestNote = autoNoteText;
+              }
+              await lead.save();
+            }
+          })
+          .catch(() => {});
+      }
 
       if (updated && updated.winBackStatus === 'SENT_WHATSAPP') {
         await ChatSession.updateOne(
@@ -1236,7 +1457,7 @@ class ChatService {
         if (aiResult.moveDate && typeof aiResult.moveDate === 'string') {
           finalState.moveDate = aiResult.moveDate.trim();
         }
-        if (aiResult.intent && ['search', 'new_today', 'question', 'clarify', 'human_help'].includes(aiResult.intent)) {
+        if (aiResult.intent && ['search', 'new_today', 'question', 'clarify', 'pain_yes', 'team_details_yes', 'team_book_yes'].includes(aiResult.intent)) {
           intent = aiResult.intent;
         }
         if (typeof aiResult.shouldSearchDatabase === 'boolean') {
@@ -1248,11 +1469,21 @@ class ChatService {
       }
     }
 
+    const isFunnelIntent = [
+      'pain_yes',
+      'team_details_yes',
+      'team_objection',
+      'team_book_yes',
+      'team_decline',
+      'move_month',
+    ].includes(intent);
+
     const shouldQuery =
-      intent === 'new_today' ||
-      (intent === 'search' &&
-        (aiWantsDbSearch === true || (!aiPowered && parsed.hasNewSearchSignal) || quickAction != null) &&
-        Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax)));
+      !isFunnelIntent &&
+      (intent === 'new_today' ||
+        (intent === 'search' &&
+          (aiWantsDbSearch === true || (!aiPowered && parsed.hasNewSearchSignal) || quickAction != null) &&
+          Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax))));
 
     let matchResult = { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
     let todayOtherAreasFallback = false;
@@ -1274,8 +1505,60 @@ class ChatService {
       matchResult = await findMatchingProperties(finalState);
     }
 
+    // ─── UPDATE 5-STAGE HUMAN CONSULTATIVE FUNNEL STATE & INTEREST LEVEL ───
+    const rankInterest = { NONE: 0, WARM_PAIN: 1, ASKED_DETAILS: 2, READY_TO_BOOK: 3 };
+    const setInterestAtLeast = (lvl) => {
+      if ((rankInterest[lvl] || 0) > (rankInterest[finalState.teamInterestLevel] || 0)) {
+        finalState.teamInterestLevel = lvl;
+      }
+    };
+
+    if (intent === 'pain_yes') {
+      finalState.funnelStage = 'TEAM_TEASER';
+      finalState.teamDeclined = false;
+      setInterestAtLeast('WARM_PAIN');
+    } else if (intent === 'team_details_yes') {
+      finalState.funnelStage = 'TEAM_EXPLAINED';
+      finalState.teamDeclined = false;
+      setInterestAtLeast('ASKED_DETAILS');
+    } else if (intent === 'team_objection') {
+      finalState.funnelStage = 'TEAM_EXPLAINED';
+      setInterestAtLeast('ASKED_DETAILS');
+    } else if (intent === 'team_book_yes') {
+      finalState.funnelStage = 'READY_TO_BOOK';
+      finalState.teamDeclined = false;
+      setInterestAtLeast('READY_TO_BOOK');
+    } else if (intent === 'team_decline') {
+      finalState.funnelStage = 'DECLINED';
+      finalState.teamDeclined = true;
+    } else if (intent === 'move_month' && !finalState.teamDeclined) {
+      finalState.funnelStage = 'EMPATHY_PAIN';
+    } else if (shouldQuery && matchResult.properties.length === 0 && finalState.area && !finalState.teamDeclined) {
+      finalState.funnelStage = 'EMPATHY_PAIN';
+    } else if (
+      shouldQuery &&
+      matchResult.properties.length > 0 &&
+      finalState.moveDate &&
+      !finalState.teamDeclined &&
+      (finalState.tenantType === 'Family' || (finalState.budgetMax && finalState.budgetMax >= 12000) || finalState.turnCount >= 3)
+    ) {
+      finalState.funnelStage = 'EMPATHY_PAIN';
+    } else if (intent === 'reset') {
+      finalState.funnelStage = 'DISCOVERY';
+      finalState.teamDeclined = false;
+      finalState.teamInterestLevel = 'NONE';
+    }
+
     let replyText = '';
-    if (intent === 'question' || intent === 'clarify') {
+    if (isFunnelIntent) {
+      replyText = buildFallbackReply({
+        intent,
+        state: finalState,
+        properties: [],
+        broadenedFromSubArea: false,
+        totalMatched: 0,
+      });
+    } else if (intent === 'question' || intent === 'clarify') {
       replyText = aiReply || buildSmartQuestionReply(message, finalState);
     } else if (intent === 'new_today') {
       replyText = buildFallbackReply({
@@ -1288,10 +1571,15 @@ class ChatService {
         originalArea: originalAreaForToday,
       });
     } else if (shouldQuery && matchResult.properties.length > 0 && aiReply && !matchResult.broadenedFromSubArea) {
-      replyText = `${aiReply} (মোট ${matchResult.totalMatched}টি বাসা পাওয়া গেছে — নিচে দেখুন)`;
+      const followQ = !finalState.moveDate
+        ? 'আপনি কোন মাসের মধ্যে উঠবেন?'
+        : !finalState.teamDeclined
+        ? 'এর মধ্যে কোনোটা কি মনের মতো হলো?'
+        : '';
+      replyText = `${aiReply}${followQ ? ` ${followQ}` : ''}`;
     } else {
       replyText =
-        shouldQuery || intent === 'reset' || intent === 'human_help' || !aiReply
+        shouldQuery || intent === 'reset' || !aiReply
           ? buildFallbackReply({
               intent,
               state: finalState,
@@ -1304,14 +1592,9 @@ class ChatService {
 
     const quickReplies = buildQuickReplies(finalState, matchResult.properties.length, intent);
 
-    const hasSearchedArea = Boolean(finalState.area);
-    const showAlertCta =
-      (shouldQuery || intent === 'new_today') &&
-      hasSearchedArea &&
-      matchResult.properties.length === 0;
-    const showHouseHunterCta =
-      intent === 'human_help' ||
-      ((shouldQuery || intent === 'new_today') && hasSearchedArea && matchResult.properties.length === 0);
+    // NEVER push Alert button (we auto-track!) and ONLY show House Hunter booking button at Stage 5 (READY_TO_BOOK)!
+    const showAlertCta = false;
+    const showHouseHunterCta = finalState.funnelStage === 'READY_TO_BOOK';
 
     const responsePayload = {
       replyText,
@@ -1322,6 +1605,8 @@ class ChatService {
       quickReplies,
       showAlertCta,
       showHouseHunterCta,
+      funnelStage: finalState.funnelStage,
+      teamInterestLevel: finalState.teamInterestLevel,
       aiPowered,
       aiDiagnostic,
     };
@@ -1337,7 +1622,7 @@ class ChatService {
         hadUnmatched: shouldQuery && (matchResult.totalMatched || 0) === 0,
       });
 
-      if (shouldQuery || intent === 'human_help') {
+      if (shouldQuery || isFunnelIntent) {
         this.recordSearchDemand({
           source: 'chatbot',
           sessionId: responsePayload.sessionId,
