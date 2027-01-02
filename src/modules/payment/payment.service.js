@@ -63,7 +63,7 @@ class PaymentService {
           feeAmount: Number(env.CONNECTION_FEE) || 100,
           freeGuestLimit: (env.GUEST_FREE_CONTACT_LIMIT !== undefined && env.GUEST_FREE_CONTACT_LIMIT !== '')
             ? Number(env.GUEST_FREE_CONTACT_LIMIT)
-            : 0,
+            : 3,
           adminPasskey: '5980',
         });
       }
@@ -453,14 +453,14 @@ class PaymentService {
         authProvider: 'phone_auto',
         isPaid: true,
         paidMonth: monthYear,
-        paidUntil: new Date(Date.now() + 32 * 24 * 60 * 60 * 1000), // 32 days
+        paidUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
       });
       isNewUser = true;
     } else {
-      // Update existing user's paid status for current month
+      // Update existing user's paid status for 30 days from now
       user.isPaid = true;
       user.paidMonth = monthYear;
-      user.paidUntil = new Date(Date.now() + 32 * 24 * 60 * 60 * 1000);
+      user.paidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       await user.save();
 
       // If user was auto-generated originally and hasn't linked email, password was basha + last3
@@ -506,14 +506,21 @@ class PaymentService {
       }
     }
 
-    // Check if user already exists and is already paid for current month
+    // Check if user already exists and already has active 30-day access
     const existingUser = await User.findOne({ phoneNumber: cleanPhone });
-    if (existingUser && existingUser.isPaid && existingUser.paidMonth === monthYear) {
+    const now = new Date();
+    const isAlreadyActive = Boolean(
+      existingUser &&
+      existingUser.isPaid &&
+      ((existingUser.paidUntil && new Date(existingUser.paidUntil) > now) ||
+        (!existingUser.paidUntil && existingUser.paidMonth === monthYear))
+    );
+    if (isAlreadyActive) {
       const tokens = this.generateTokens(existingUser);
       return {
         matched: true,
         alreadyActive: true,
-        message: 'আপনার চলতি মাসের সংযোগ ইতোমধ্যে সক্রিয় রয়েছে!',
+        message: 'আপনার ৩০ দিনের আনলিমিটেড কল আগে থেকেই চালু আছে!',
         user: existingUser.toJSON(),
         tokens,
         autoPassword: existingUser.authProvider === 'phone_auto' ? `basha${cleanPhone.slice(-3)}` : null,
@@ -542,7 +549,7 @@ class PaymentService {
       return {
         matched: true,
         isNewUser: userResult.isNewUser,
-        message: `অভিনন্দন! আপনার ${this.getBengaliMonthName()} মাসের সংযোগ সফলভাবে সক্রিয় হয়েছে।`,
+        message: 'অভিনন্দন! এখন ৩০ দিন অ্যাপের সব বাড়িওয়ালাকে সরাসরি কল দিতে পারবেন।',
         user: userResult.user,
         tokens: userResult.tokens,
         autoPassword: userResult.autoPassword,
@@ -665,15 +672,15 @@ class PaymentService {
       nagadNumber: cfg.nagadNumber || process.env.NAGAD_PERSONAL_NUMBER || '01306070598',
       whatsAppNumber: cfg.whatsAppNumber || process.env.WHATSAPP_SUPPORT_NUMBER || '01312757668',
       paymentType: 'Send Money (পার্সোনাল)',
-      title: `পুরো ${monthName} মাস আনলিমিটেড বাড়িওয়ালার ডিরেক্ট নম্বর দেখুন`,
+      title: `মাত্র ${feeAmount} টাকায় ৩০ দিন সব বাড়িওয়ালাকে সরাসরি কল`,
       complianceHeading: 'মাঠপর্যায়ে টু-লেট সংগ্রহ ও বাড়িওয়ালার সাথে সরাসরি কানেকশন সার্ভিস চার্জ',
       emotionalHook:
-        `আমাদের টিম প্রতিনিয়ত নতুন নতুন টু-লেট সংগ্রহ করে যুক্ত করছে! মাত্র ${feeAmount} টাকায় পুরো মাস সরাসরি বাড়িওয়ালার সাথে কথা বলুন — আর রাস্তায় রাস্তায় ঘুরতে হবে না।`,
+        `মাত্র ${feeAmount} টাকায় ৩০ দিন অ্যাপের সব বাসা ও সামনে আসা নতুন সব বাসার বাড়িওয়ালাকে সরাসরি কল দিন।`,
       freeGuestLimit: (cfg?.freeGuestLimit !== undefined && cfg?.freeGuestLimit !== null)
         ? Number(cfg.freeGuestLimit)
         : ((env.GUEST_FREE_CONTACT_LIMIT !== undefined && env.GUEST_FREE_CONTACT_LIMIT !== '')
             ? Number(env.GUEST_FREE_CONTACT_LIMIT)
-            : 0),
+            : 3),
       noticeBanner: cfg.noticeBanner || '',
     };
   }

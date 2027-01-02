@@ -1127,8 +1127,15 @@ class PropertyService {
       };
     }
 
-    // 1. If user is logged in and paid for this month: UNLIMITED access
-    if (user && user.isPaid && user.paidMonth === currentMonthYear) {
+    // 1. If user is logged in and has active 30-day access (with legacy paidMonth fallback): UNLIMITED access
+    const now = new Date();
+    const isPaidActive = Boolean(
+      user &&
+      user.isPaid &&
+      ((user.paidUntil && new Date(user.paidUntil) > now) ||
+        (!user.paidUntil && user.paidMonth === currentMonthYear))
+    );
+    if (isPaidActive) {
       return {
         unlocked: true,
         isPaid: true,
@@ -1137,14 +1144,14 @@ class PropertyService {
         landlordName: property.landlordName || 'বাড়িওয়ালা',
         remaining: 999,
         limitReached: false,
-        message: 'চলতি মাসের কানেকশন সক্রিয় আছে',
+        message: '৩০ দিনের আনলিমিটেড কল চালু আছে',
       };
     }
 
     // 2. Contact Unlock is Subscription-Only (no Rewarded Ad unlock on To-Let calls)
     const feeAmount = paymentService.getEffectiveFeeAmount();
 
-    // 3. Free / Quota check strictly against User Account (falls back to deviceId if not logged in)
+    // 3. Monthly Free Quota (3 free calls/month) strictly against User Account (falls back to deviceId if not logged in)
     const identifier = user ? `user_${user._id || user.id}` : (deviceId || null);
     if (!identifier) {
       const error = new Error('ইউজার আইডি বা ডিভাইস আইডি পাওয়া যায়নি');
@@ -1179,23 +1186,25 @@ class PropertyService {
       ? Number(cachedLimit)
       : ((env.GUEST_FREE_CONTACT_LIMIT !== undefined && env.GUEST_FREE_CONTACT_LIMIT !== '')
           ? Number(env.GUEST_FREE_CONTACT_LIMIT)
-          : 0);
+          : 3);
     const maxLimit = (user?.customLimit !== undefined && user?.customLimit !== null)
       ? Number(user.customLimit)
       : ((tracking.customLimit !== undefined && tracking.customLimit !== null) ? Number(tracking.customLimit) : baseLimit);
 
-    // If free limit is 0 (or less), immediately require monthly subscription
+    // If free limit is 0 (or less), immediately require 30-day access
     if (maxLimit <= 0) {
       return {
         unlocked: false,
         isPaid: false,
         limitReached: true,
+        freeLimit: 0,
+        usedCount: tracking.count,
         remaining: 0,
         contactPhone: null,
         feeAmount,
         remainingAdsToday: 0,
         canWatchAd: false,
-        message: `বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ${feeAmount} টাকায় মাসিক সাবস্ক্রিপশন নিন।`,
+        message: `মাত্র ${feeAmount} টাকায় ৩০ দিন অ্যাপের সব বাড়িওয়ালাকে সরাসরি কল দিন।`,
         currentMonthName: paymentService.getBengaliMonthName(),
       };
     }
@@ -1212,24 +1221,28 @@ class PropertyService {
         isPaid: false,
         contactPhone: resolvedPhone,
         landlordName: property.landlordName || 'বাড়িওয়ালা',
+        freeLimit: maxLimit,
+        usedCount: tracking.count,
         remaining: Math.max(0, maxLimit - tracking.count),
         limitReached: false,
-        message: 'এই বাসার নম্বর আপনি ইতোমধ্যেই দেখেছেন',
+        message: 'এই বাসার নম্বর আগেই আনলক করা আছে',
       };
     }
 
-    // Quota exhausted
+    // Quota exhausted (3 free calls used this month)
     if (tracking.count >= maxLimit) {
       return {
         unlocked: false,
         isPaid: false,
         limitReached: true,
+        freeLimit: maxLimit,
+        usedCount: tracking.count,
         remaining: 0,
         contactPhone: null,
         feeAmount,
         remainingAdsToday: 0,
         canWatchAd: false,
-        message: `বাড়িওয়ালার নম্বর সরাসরি দেখতে মাত্র ${feeAmount} টাকায় মাসিক সাবস্ক্রিপশন নিন।`,
+        message: `আপনার ${maxLimit}টি ফ্রি কল শেষ! মাত্র ${feeAmount} টাকায় ৩০ দিন সব বাড়িওয়ালাকে কল দিন।`,
         currentMonthName: paymentService.getBengaliMonthName(),
       };
     }
@@ -1253,9 +1266,13 @@ class PropertyService {
       isPaid: false,
       contactPhone: resolvedPhone,
       landlordName: property.landlordName || 'বাড়িওয়ালা',
+      freeLimit: maxLimit,
+      usedCount: tracking.count,
       remaining,
       limitReached: false,
-      message: `নম্বর আনলক হয়েছে! এই মাসে আপনার আর ${remaining}টি ফ্রি নম্বর দেখার সুযোগ বাকি আছে।`,
+      message: remaining > 0
+        ? `ফ্রি কল চালু হয়েছে! এই মাসে আর ${remaining}টি ফ্রি কল বাকি।`
+        : `এটি আপনার এই মাসের শেষ ফ্রি কল! এরপর মাত্র ${feeAmount} টাকায় ৩০ দিন আনলিমিটেড কল।`,
     };
   }
 
