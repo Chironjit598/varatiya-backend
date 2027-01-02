@@ -113,6 +113,65 @@ const TENANT_LABELS_BN = {
   Mess: 'মেস সিট',
 };
 
+const MONTH_DEFS = [
+  { index: 0, bn: 'জানুয়ারি', pattern: 'জানুয়?ার[িী]|জানুয?়ার[িী]|january|\\bjan\\b' },
+  { index: 1, bn: 'ফেব্রুয়ারি', pattern: 'ফেব্রুয়?ার[িী]|ফেব্রুয?়ার[িী]|february|\\bfeb\\b' },
+  { index: 2, bn: 'মার্চ', pattern: 'মার্চ|march|\\bmar\\b' },
+  { index: 3, bn: 'এপ্রিল', pattern: 'এপ্রিল|april|\\bapr\\b' },
+  { index: 4, bn: 'মে', pattern: 'মে\\s*মাস|মে\\s*২০|১লা\\s*মে|may' },
+  { index: 5, bn: 'জুন', pattern: 'জুন|june|\\bjun\\b' },
+  { index: 6, bn: 'জুলাই', pattern: 'জুলাই|july|\\bjul\\b' },
+  { index: 7, bn: 'আগস্ট', pattern: 'আগস্ট|আগষ্ট|august|\\baug\\b' },
+  { index: 8, bn: 'সেপ্টেম্বর', pattern: 'সেপ্টেম্বর|september|\\bsep\\b' },
+  { index: 9, bn: 'অক্টোবর', pattern: 'অক্টোবর|october|\\boct\\b' },
+  { index: 10, bn: 'নভেম্বর', pattern: 'নভেম্বর|november|\\bnov\\b' },
+  { index: 11, bn: 'ডিসেম্বর', pattern: 'ডিসেম্বর|december|\\bdec\\b' },
+];
+
+function getBstNow() {
+  return new Date(Date.now() + 6 * 3600 * 1000);
+}
+
+/**
+ * Resolve any Bengali/English/relative moveDate string ("আগামী মাস", "ফেব্রুয়ারি", "feb", "চলতি মাস")
+ * into a canonical Bengali month + strict availableMonth MongoDB RegExp!
+ */
+function resolveMonthTarget(rawText = '') {
+  const s = String(rawText || '').trim();
+  if (!s) return null;
+  const low = toEnglishDigits(s).toLowerCase();
+  const bstNow = getBstNow();
+  const curIdx = bstNow.getUTCMonth();
+
+  let targetIdx = null;
+  if (/(চলতি\s*মাস|এই\s*মাস|রানিং|এখনই|immediate|this\s*month|ei\s*mas|cholti\s*mas)/i.test(low)) {
+    targetIdx = curIdx;
+  } else if (/(আগামী\s*মাস|সামনের\s*মাস|পরের\s*মাস|next\s*month|agami\s*mas|porer\s*mas|samner\s*mas)/i.test(low)) {
+    targetIdx = (curIdx + 1) % 12;
+  } else {
+    for (const m of MONTH_DEFS) {
+      if (new RegExp(m.pattern, 'i').test(low)) {
+        targetIdx = m.index;
+        break;
+      }
+    }
+  }
+
+  if (targetIdx === null) return null;
+  const def = MONTH_DEFS[targetIdx];
+  const parts = [def.pattern];
+  if (targetIdx === curIdx) {
+    parts.push('চলতি\\s*মাস', 'রানিং', 'immediate');
+  } else if (targetIdx === (curIdx + 1) % 12) {
+    parts.push('আগামী\\s*মাস\\s*থেকে');
+  }
+  return {
+    monthIndex: targetIdx,
+    canonicalBn: def.bn,
+    regex: new RegExp(`(${parts.join('|')})`, 'i'),
+  };
+}
+
 function toEnglishDigits(str = '') {
   return String(str).replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d);
 }
@@ -190,12 +249,21 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
         usedAiNeeded: false,
       };
     }
+    if (quickAction.moreResults === true) {
+      return {
+        intent: 'more_results',
+        state,
+        hasNewSearchSignal: true,
+        usedAiNeeded: false,
+      };
+    }
     if (quickAction.moveDate) {
-      state.moveDate = String(quickAction.moveDate);
+      const resolvedM = resolveMonthTarget(String(quickAction.moveDate));
+      state.moveDate = resolvedM ? resolvedM.canonicalBn : String(quickAction.moveDate);
       return {
         intent: 'move_month',
         state,
-        hasNewSearchSignal: false,
+        hasNewSearchSignal: true,
         usedAiNeeded: false,
       };
     }
@@ -244,11 +312,21 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     };
   }
 
-  // Detect move month in free text
-  const monthRegex = /(জানুয়ারি|জানুয়ারি|ফেব্রুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে মাস|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|চলতি মাস|এই মাস|আগামী মাস|পরের মাস|সামনের মাস|january|february|march|april|next month|ei mas|agami mas)/i;
-  const monthMatch = text.match(monthRegex);
-  if (monthMatch) {
-    state.moveDate = monthMatch[1];
+  // Detect move month in free text (normalize immediately to canonical Bengali month!)
+  const resolvedTextMonth = resolveMonthTarget(text);
+  if (resolvedTextMonth) {
+    state.moveDate = resolvedTextMonth.canonicalBn;
+    hasNewSearchSignal = true;
+  }
+
+  // Detect explicit "show more / different houses" intent
+  if (/(আরও দেখাও|আরো দেখাও|আরও বাসা|আরো বাসা|নতুন আর|অন্য বাসা দেখাও|more house|aro basa|onno basa)/i.test(normalized) && state.area) {
+    return {
+      intent: 'more_results',
+      state,
+      hasNewSearchSignal: true,
+      usedAiNeeded: false,
+    };
   }
 
   const prevStage = state.funnelStage || 'DISCOVERY';
@@ -356,6 +434,9 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
   }
 
   if (detectedArea) {
+    if (prevState.area && prevState.area !== detectedArea) {
+      state._areaChanged = true;
+    }
     state.area = detectedArea;
     state.subArea = detectedSubArea;
     hasNewSearchSignal = true;
@@ -755,20 +836,32 @@ function getStartOfTodayBST() {
 /**
  * Query MongoDB Property collection based on normalized state criteria.
  */
-async function findMatchingProperties(state, { onlyToday = false } = {}) {
+async function findMatchingProperties(state, { onlyToday = false, excludeIds = [], strictExclude = false } = {}) {
   if (!onlyToday && !state.area && !state.subArea && !state.tenantType && state.isMess !== true) {
-    return { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
+    return { properties: [], broadenedFromSubArea: false, clearedStaleBudget: false, allExhausted: false, totalMatched: 0, matchedMonthBn: null };
   }
 
   const startToday = onlyToday ? getStartOfTodayBST() : null;
+  const monthTarget = state.moveDate ? resolveMonthTarget(state.moveDate) : null;
+  const validExcludeOids = (excludeIds || [])
+    .map((id) => String(id || '').trim())
+    .filter((id) => /^[a-f\d]{24}$/i.test(id));
 
-  const buildQuery = ({ includeSubArea = true, includeBedrooms = true } = {}) => {
+  const buildQuery = ({ includeSubArea = true, includeBedrooms = true, includeBudget = true, includeExclude = true } = {}) => {
     const filter = {
       isActive: true,
       isCommunityPaused: { $ne: true },
       ...(startToday ? { createdAt: { $gte: startToday } } : {}),
     };
     const andConditions = [];
+
+    if (includeExclude && validExcludeOids.length > 0) {
+      andConditions.push({ _id: { $nin: validExcludeOids } });
+    }
+
+    if (monthTarget && monthTarget.regex) {
+      andConditions.push({ availableMonth: monthTarget.regex });
+    }
 
     if (state.area) {
       const areaPattern = locationHelper.buildAreaRegexPattern(state.area);
@@ -821,9 +914,8 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
       andConditions.push({ bedrooms: { $gte: state.bedrooms } });
     }
 
-    if (state.budgetMax && state.budgetMax > 0) {
+    if (includeBudget && state.budgetMax && state.budgetMax > 0) {
       const softCeiling = Math.round(state.budgetMax * 1.15);
-      // Include negotiable listings only when budget is realistic (>= 4000 Tk for mess/sublet or >= 6000 Tk for family)
       const allowNegotiable = state.tenantType === 'Family' ? state.budgetMax >= 6000 : state.budgetMax >= 3500;
       if (allowNegotiable) {
         andConditions.push({
@@ -845,14 +937,17 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
   };
 
   let broadenedFromSubArea = false;
-  let candidates = await Property.find(buildQuery({ includeSubArea: true, includeBedrooms: true }))
+  let clearedStaleBudget = false;
+  let allExhausted = false;
+
+  let candidates = await Property.find(buildQuery({ includeSubArea: true, includeBedrooms: true, includeBudget: true, includeExclude: true }))
     .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
     .sort({ createdAt: -1 })
     .limit(24)
     .lean();
 
   if (candidates.length === 0 && state.subArea && state.area) {
-    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: true }))
+    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: true, includeBudget: true, includeExclude: true }))
       .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
       .sort({ createdAt: -1 })
       .limit(24)
@@ -863,15 +958,51 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
   }
 
   if (candidates.length === 0 && state.bedrooms && state.area) {
-    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: false }))
+    candidates = await Property.find(buildQuery({ includeSubArea: false, includeBedrooms: false, includeBudget: true, includeExclude: true }))
       .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
       .sort({ createdAt: -1 })
       .limit(24)
       .lean();
   }
 
-  // Rank candidates so exact budget matches & non-default-banner posts with real photos appear first
-  const maxBudget = state.budgetMax || 0;
+  // Smart Auto-Recovery: If user switched to a NEW area and old stale budget yielded 0 matches,
+  // auto-clear the stale budget so they aren't trapped in 0 results (NO manual X clicking needed!)
+  if (candidates.length === 0 && state._areaChanged && state.budgetMax) {
+    const withoutBudget = await Property.find(
+      buildQuery({ includeSubArea: false, includeBedrooms: true, includeBudget: false, includeExclude: true })
+    )
+      .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
+      .sort({ createdAt: -1 })
+      .limit(24)
+      .lean();
+    if (withoutBudget.length > 0) {
+      candidates = withoutBudget;
+      clearedStaleBudget = true;
+    }
+  }
+
+  // Dedupe handling: never repeat identical properties when user asks for more!
+  if (candidates.length === 0 && validExcludeOids.length > 0) {
+    const totalWithoutExclude = await Property.countDocuments(
+      buildQuery({ includeSubArea: !broadenedFromSubArea, includeBedrooms: true, includeBudget: !clearedStaleBudget, includeExclude: false })
+    );
+    if (totalWithoutExclude > 0) {
+      if (strictExclude) {
+        allExhausted = true;
+      } else {
+        candidates = await Property.find(
+          buildQuery({ includeSubArea: !broadenedFromSubArea, includeBedrooms: true, includeBudget: !clearedStaleBudget, includeExclude: false })
+        )
+          .populate('owner', 'name phoneNumber avatar isPhoneVerified createdAt')
+          .sort({ createdAt: -1 })
+          .limit(24)
+          .lean();
+      }
+    }
+  }
+
+  // Rank candidates so exact budget matches & real photos appear first
+  const maxBudget = clearedStaleBudget ? 0 : (state.budgetMax || 0);
   candidates.sort((a, b) => {
     const aHasImg = Array.isArray(a.imageUrls) && a.imageUrls.length > 0 ? 1 : 0;
     const bHasImg = Array.isArray(b.imageUrls) && b.imageUrls.length > 0 ? 1 : 0;
@@ -891,7 +1022,10 @@ async function findMatchingProperties(state, { onlyToday = false } = {}) {
   return {
     properties: formatted,
     broadenedFromSubArea,
+    clearedStaleBudget,
+    allExhausted,
     totalMatched: candidates.length,
+    matchedMonthBn: monthTarget ? monthTarget.canonicalBn : null,
   };
 }
 
@@ -910,11 +1044,15 @@ function buildQuickReplies(state, matchCount, intent) {
 
   // Stage-driven guided 1-tap chips so non-tech-savvy users effortlessly stay engaged!
   if (stage === 'EMPATHY_PAIN') {
-    return [
+    const chips = [
       { label: 'হ্যাঁ, হাতে সময় কম', action: { funnelAction: 'pain_yes' } },
       { label: 'খুঁজতে অনেক কষ্ট হচ্ছে', action: { funnelAction: 'pain_yes' } },
-      { label: 'আগে নিজেই দেখব', action: { funnelAction: 'team_decline' } },
     ];
+    if (matchCount > 0) {
+      chips.push({ label: 'আরও নতুন বাসা দেখান', action: { moreResults: true } });
+    }
+    chips.push({ label: 'আগে নিজেই দেখব', action: { funnelAction: 'team_decline' } });
+    return chips;
   }
 
   if (stage === 'TEAM_TEASER') {
@@ -957,11 +1095,18 @@ function buildQuickReplies(state, matchCount, intent) {
   }
 
   if (!state.moveDate) {
+    const bstNow = getBstNow();
+    const curM = MONTH_DEFS[bstNow.getUTCMonth()].bn;
+    const nextM = MONTH_DEFS[(bstNow.getUTCMonth() + 1) % 12].bn;
+    const afterNextM = MONTH_DEFS[(bstNow.getUTCMonth() + 2) % 12].bn;
     const chips = [
-      { label: 'চলতি মাসেই উঠব', action: { moveDate: 'চলতি মাস' } },
-      { label: 'আগামী মাসে উঠব', action: { moveDate: 'আগামী মাস' } },
-      { label: 'পরের মাসে', action: { moveDate: 'পরের মাস' } },
+      { label: `${curM} মাসেই উঠব`, action: { moveDate: curM } },
+      { label: `${nextM} মাসে উঠব`, action: { moveDate: nextM } },
+      { label: `${afterNextM} মাসে`, action: { moveDate: afterNextM } },
     ];
+    if (matchCount > 0) {
+      chips.push({ label: 'আরও নতুন বাসা দেখান', action: { moreResults: true } });
+    }
     if (!state.teamDeclined) {
       chips.push({ label: 'খুঁজতে অনেক কষ্ট হচ্ছে', action: { funnelAction: 'pain_yes' } });
     }
@@ -969,7 +1114,7 @@ function buildQuickReplies(state, matchCount, intent) {
   }
 
   if (matchCount > 0) {
-    const chips = [];
+    const chips = [{ label: 'আরও নতুন বাসা দেখান', action: { moreResults: true } }];
     if (!state.budgetMax) {
       chips.push(
         { label: '১০ হাজারের মধ্যে', action: { budgetMax: 10000 } },
@@ -1022,6 +1167,8 @@ function buildFallbackReply({
   state,
   properties,
   broadenedFromSubArea,
+  clearedStaleBudget = false,
+  allExhausted = false,
   totalMatched,
   todayOtherAreasFallback = false,
   originalArea = null,
@@ -1030,6 +1177,7 @@ function buildFallbackReply({
   const tLabel = state.isMess
     ? 'মেস/সিট'
     : TENANT_LABELS_BN[state.tenantType] || 'বাসা';
+  const monthPrefix = state.moveDate ? `${state.moveDate} মাসের ` : '';
 
   if (intent === 'reset') {
     return 'চলুন নতুন করে শুরু করি! এই ডিজিটাল যুগে আর রোদে ঘুরে বাসা খুঁজতে হবে না — আপনার কোন ধরনের বাসা (ফ্যামিলি, ব্যাচেলর, সাবলেট নাকি মেস) লাগবে নিচে চাপ দিন বা লিখে বলুন।';
@@ -1061,13 +1209,26 @@ function buildFallbackReply({
     return `একদম ঠিক আছে, কোনো তাড়াহুড়ো নেই! আমি আপনার চাহিদাটা নোট করে রাখলাম — আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন খালি বাসা যুক্ত করছে, নতুন বাসা এলেই আমরাই আপনাকে জানিয়ে দেবো। অন্য কোনো এলাকায় বাসা দেখতে চাইলে আমাকে বলবেন!`;
   }
 
-  // User answered Move Month -> smoothly guide to Empathy/Pain check (Stage 2)
+  // User answered Move Month -> show ONLY that month's houses FIRST, then gently guide!
   if (intent === 'move_month') {
-    const mTxt = state.moveDate ? `${state.moveDate}-এ উঠবেন, দারুণ! ` : '';
-    if (!state.teamDeclined) {
-      return `${mTxt}আমি আপনার চাহিদাটা নোট করে রাখলাম — আমাদের টিম প্রতিদিন নতুন নতুন খালি বাসা যুক্ত করছে, ভালো বাসা এলেই জানাব। সত্যি বলতে ঢাকায় নিজের মতো বাসা খোঁজা আসলেই অনেক ঝামেলার — আপনার কি অফিস বা ব্যস্ততার কারণে হাতে সময় কম, নাকি খুঁজতে অনেক কষ্ট হচ্ছে?`;
+    const mTxt = state.moveDate ? `${state.moveDate} মাসের ` : '';
+    if (properties.length > 0) {
+      if (!state.teamDeclined) {
+        return `${loc} এলাকায় ${mTxt}${totalMatched}টি ${tLabel} পেয়েছি — উপরেরগুলো শুধু ${state.moveDate || 'আপনার পছন্দের'} মাসের! এর মধ্যে কোনোটা পছন্দ হলো, নাকি অফিস/ব্যস্ততার কারণে নিজের মতো বাসা খুঁজতে কষ্ট হচ্ছে?`;
+      }
+      return `${loc} এলাকায় ${mTxt}${totalMatched}টি ${tLabel} উপরে দিলাম! এর মধ্যে কোনোটা পছন্দ হলো?`;
     }
-    return `${mTxt}নোট করে রাখলাম। আপনার বাজেট কত টাকার মধ্যে হলে ভালো হয় বলুন, আমি এখনই আরও বাসা দেখে দিচ্ছি!`;
+    if (!state.teamDeclined) {
+      return `একদম চিন্তা করবেন না! ${loc} এলাকায় ${mTxt}খালি বাসা এই মুহূর্তে এখনো ওঠেনি, তবে আমি আপনার ${mTxt}চাহিদাটা নোট করে রাখলাম — আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন বাসা যুক্ত করছে, উঠলেই আমরাই আপনাকে জানিয়ে দেবো!\n\nআচ্ছা, আপনার কি অফিস/ব্যস্ততার কারণে হাতে সময় কম, নাকি বাসা খুঁজতে অনেক কষ্ট হচ্ছে?`;
+    }
+    return `${loc} এলাকায় ${mTxt}বাসা এখন খালি নেই, তবে নোট করে রাখলাম — নতুন বাসা এলেই আমরাই জানাব। অন্য কোনো এলাকা দেখতে চাইলে বলবেন!`;
+  }
+
+  if (allExhausted) {
+    if (!state.teamDeclined) {
+      return `${loc} এলাকায় আপনার দেওয়া শর্তে (${monthPrefix}${tLabel}) আমাদের কাছে থাকা সব বাসাই আপনি ইতিমধ্যে দেখে ফেলেছেন! কোনোটা কি মনের মতো হয়নি, নাকি ব্যস্ততার কারণে বাসা খুঁজতে কষ্ট হচ্ছে?`;
+    }
+    return `${loc} এলাকায় এই শর্তের সব বাসাই আপনি দেখে ফেলেছেন — আমি চাহিদাটা নোট করে রাখলাম, নতুন বাসা এলেই আমরাই জানাব। চাইলে অন্য কোনো এলাকাও দেখতে পারেন!`;
   }
 
   if (intent === 'new_today') {
@@ -1094,25 +1255,30 @@ function buildFallbackReply({
   }
 
   if (properties.length > 0) {
-    const budgetText = state.budgetMax ? ` (${state.budgetMax.toLocaleString('en-US')}৳ বাজেটে)` : '';
-    const followUpQ = !state.moveDate
+    const budgetText = state.budgetMax && !clearedStaleBudget ? ` (${state.budgetMax.toLocaleString('en-US')}৳ বাজেটে)` : '';
+    const staleAsk = clearedStaleBudget
+      ? 'আপনার বাজেট কত টাকার মধ্যে হলে ভালো হয় বলবেন? '
+      : '';
+    const followUpQ = clearedStaleBudget
+      ? `${staleAsk}আর কোন মাসের মধ্যে উঠতে চাচ্ছেন?`
+      : !state.moveDate
       ? 'উপরের বাসাগুলোর মধ্যে কোনোটা পছন্দ হলো? আর আপনি কোন মাসের মধ্যে উঠবেন?'
       : !state.teamDeclined
       ? 'উপরের কোনোটা কি মনের মতো হলো? নাকি অফিস/ব্যস্ততার কারণে নিজের মতো বাসা খুঁজতে কষ্ট হচ্ছে?'
-      : 'উপরের বাসাগুলো দেখে জানান — বাজেট বা এলাকা বদলে আরও দেখতে চাইলে বলবেন!';
+      : 'উপরের বাসাগুলো দেখে জানান — আরও নতুন বাসা বা অন্য এলাকা দেখতে চাইলে বলবেন!';
 
     if (broadenedFromSubArea) {
-      return `ঠিক ওই ব্লকে এখন খালি নেই, তবে ${AREA_BANGLA_LABELS[state.area] || state.area}-এর আশেপাশে ${totalMatched}টি ${tLabel} পেয়েছি (উপরে দেখুন)। ${followUpQ}`;
+      return `ঠিক ওই ব্লকে এখন খালি নেই, তবে ${AREA_BANGLA_LABELS[state.area] || state.area}-এর আশেপাশে ${monthPrefix}${totalMatched}টি ${tLabel} পেয়েছি (উপরে দেখুন)। ${followUpQ}`;
     }
-    return `${loc} এলাকায় ${tLabel}${budgetText} হিসেবে ${totalMatched}টি বাসা পেয়েছি — সেরাগুলো উপরে দিলাম! ${followUpQ}`;
+    return `${loc} এলাকায় ${monthPrefix}${tLabel}${budgetText} হিসেবে ${totalMatched}টি নতুন বাসা পেয়েছি — সেরাগুলো উপরে দিলাম! ${followUpQ}`;
   }
 
   // Zero match: NEVER push ৳1,000 or Alert CTA! Assure warmly & gently ask pain/urgency!
   if (!state.teamDeclined) {
-    return `একদম চিন্তা করবেন না! ${loc} এলাকায় এই মুহূর্তে ঠিক এই শর্তে খালি বাসা না থাকলেও আমি আপনার চাহিদাটা নোট করে রাখলাম। আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন খালি বাসা যুক্ত করছে — এই ডিজিটাল যুগে আর দেয়ালে দেয়ালে টু-লেট খুঁজতে হবে না, নতুন বাসা এলেই আমরাই আপনাকে জানিয়ে দেবো!\n\nআচ্ছা, আপনার কি বাসা খুঁজতে অনেক কষ্ট হচ্ছে বা হাতে সময় একদমই কম?`;
+    return `একদম চিন্তা করবেন না! ${loc} এলাকায় এই মুহূর্তে ${monthPrefix}ঠিক এই শর্তে খালি বাসা না থাকলেও আমি আপনার চাহিদাটা নোট করে রাখলাম। আমাদের টিম প্রতিদিন ঢাকার নতুন নতুন খালি বাসা যুক্ত করছে — এই ডিজিটাল যুগে আর দেয়ালে দেয়ালে টু-লেট খুঁজতে হবে না, নতুন বাসা এলেই আমরাই আপনাকে জানিয়ে দেবো!\n\nআচ্ছা, আপনার কি বাসা খুঁজতে অনেক কষ্ট হচ্ছে বা হাতে সময় একদমই কম?`;
   }
 
-  return `একদম চিন্তা করবেন না! ${loc}-এ আপনার চাহিদাটা নোট করা আছে — নতুন খালি বাসা যুক্ত হলেই আমরাই আপনাকে জানিয়ে দেবো। চাইলে আশেপাশের অন্য কোনো এলাকাও দেখতে পারেন!`;
+  return `একদম চিন্তা করবেন না! ${loc}-এ আপনার ${monthPrefix}চাহিদাটা নোট করা আছে — নতুন খালি বাসা যুক্ত হলেই আমরাই আপনাকে জানিয়ে দেবো। চাইলে আশেপাশের অন্য কোনো এলাকাও দেখতে পারেন!`;
 }
 
 class ChatService {
@@ -1455,7 +1621,8 @@ class ChatService {
           finalState.bedrooms = Math.round(Number(aiResult.bedrooms));
         }
         if (aiResult.moveDate && typeof aiResult.moveDate === 'string') {
-          finalState.moveDate = aiResult.moveDate.trim();
+          const rm = resolveMonthTarget(aiResult.moveDate);
+          finalState.moveDate = rm ? rm.canonicalBn : aiResult.moveDate.trim();
         }
         if (aiResult.intent && ['search', 'new_today', 'question', 'clarify', 'pain_yes', 'team_details_yes', 'team_book_yes'].includes(aiResult.intent)) {
           intent = aiResult.intent;
@@ -1469,32 +1636,42 @@ class ChatService {
       }
     }
 
-    const isFunnelIntent = [
+    const isPureFunnelIntent = [
       'pain_yes',
       'team_details_yes',
       'team_objection',
       'team_book_yes',
       'team_decline',
-      'move_month',
     ].includes(intent);
 
+    // Fetch already-shown property IDs for this session so we NEVER keep repeating the same 4 houses!
+    let prevSentIds = [];
+    if (intent !== 'reset') {
+      const existingSess = await this._findExistingSession({ sessionId, user });
+      if (existingSess && Array.isArray(existingSess.sentPropertyIds)) {
+        prevSentIds = existingSess.sentPropertyIds.map((id) => String(id));
+      }
+    }
+
     const shouldQuery =
-      !isFunnelIntent &&
+      !isPureFunnelIntent &&
       (intent === 'new_today' ||
+        intent === 'more_results' ||
+        (intent === 'move_month' && Boolean(finalState.area)) ||
         (intent === 'search' &&
           (aiWantsDbSearch === true || (!aiPowered && parsed.hasNewSearchSignal) || quickAction != null) &&
           Boolean(finalState.area || (finalState.tenantType && finalState.budgetMax))));
 
-    let matchResult = { properties: [], broadenedFromSubArea: false, totalMatched: 0 };
+    let matchResult = { properties: [], broadenedFromSubArea: false, clearedStaleBudget: false, allExhausted: false, totalMatched: 0, matchedMonthBn: null };
     let todayOtherAreasFallback = false;
     const originalAreaForToday = finalState.area;
 
     if (intent === 'new_today') {
-      matchResult = await findMatchingProperties(finalState, { onlyToday: true });
+      matchResult = await findMatchingProperties(finalState, { onlyToday: true, excludeIds: prevSentIds });
       if (matchResult.properties.length === 0 && finalState.area) {
         const allTodayResult = await findMatchingProperties(
           { area: null, subArea: null, tenantType: finalState.tenantType, isMess: finalState.isMess, budgetMax: finalState.budgetMax },
-          { onlyToday: true }
+          { onlyToday: true, excludeIds: prevSentIds }
         );
         if (allTodayResult.properties.length > 0) {
           matchResult = allTodayResult;
@@ -1502,8 +1679,15 @@ class ChatService {
         }
       }
     } else if (shouldQuery) {
-      matchResult = await findMatchingProperties(finalState);
+      matchResult = await findMatchingProperties(finalState, {
+        excludeIds: prevSentIds,
+        strictExclude: intent === 'more_results',
+      });
+      if (matchResult.clearedStaleBudget) {
+        finalState.budgetMax = null;
+      }
     }
+    delete finalState._areaChanged;
 
     // ─── UPDATE 5-STAGE HUMAN CONSULTATIVE FUNNEL STATE & INTEREST LEVEL ───
     const rankInterest = { NONE: 0, WARM_PAIN: 1, ASKED_DETAILS: 2, READY_TO_BOOK: 3 };
@@ -1533,7 +1717,7 @@ class ChatService {
       finalState.teamDeclined = true;
     } else if (intent === 'move_month' && !finalState.teamDeclined) {
       finalState.funnelStage = 'EMPATHY_PAIN';
-    } else if (shouldQuery && matchResult.properties.length === 0 && finalState.area && !finalState.teamDeclined) {
+    } else if (shouldQuery && (matchResult.properties.length === 0 || matchResult.allExhausted) && finalState.area && !finalState.teamDeclined) {
       finalState.funnelStage = 'EMPATHY_PAIN';
     } else if (
       shouldQuery &&
@@ -1550,13 +1734,15 @@ class ChatService {
     }
 
     let replyText = '';
-    if (isFunnelIntent) {
+    if (isPureFunnelIntent || intent === 'move_month' || intent === 'more_results') {
       replyText = buildFallbackReply({
         intent,
         state: finalState,
-        properties: [],
-        broadenedFromSubArea: false,
-        totalMatched: 0,
+        properties: matchResult.properties,
+        broadenedFromSubArea: matchResult.broadenedFromSubArea,
+        clearedStaleBudget: matchResult.clearedStaleBudget,
+        allExhausted: matchResult.allExhausted,
+        totalMatched: matchResult.totalMatched,
       });
     } else if (intent === 'question' || intent === 'clarify') {
       replyText = aiReply || buildSmartQuestionReply(message, finalState);
@@ -1570,7 +1756,7 @@ class ChatService {
         todayOtherAreasFallback,
         originalArea: originalAreaForToday,
       });
-    } else if (shouldQuery && matchResult.properties.length > 0 && aiReply && !matchResult.broadenedFromSubArea) {
+    } else if (shouldQuery && matchResult.properties.length > 0 && aiReply && !matchResult.broadenedFromSubArea && !matchResult.clearedStaleBudget) {
       const followQ = !finalState.moveDate
         ? 'আপনি কোন মাসের মধ্যে উঠবেন?'
         : !finalState.teamDeclined
@@ -1585,6 +1771,8 @@ class ChatService {
               state: finalState,
               properties: matchResult.properties,
               broadenedFromSubArea: matchResult.broadenedFromSubArea,
+              clearedStaleBudget: matchResult.clearedStaleBudget,
+              allExhausted: matchResult.allExhausted,
               totalMatched: matchResult.totalMatched,
             })
           : aiReply;
@@ -1622,7 +1810,7 @@ class ChatService {
         hadUnmatched: shouldQuery && (matchResult.totalMatched || 0) === 0,
       });
 
-      if (shouldQuery || isFunnelIntent) {
+      if (shouldQuery || isPureFunnelIntent) {
         this.recordSearchDemand({
           source: 'chatbot',
           sessionId: responsePayload.sessionId,
@@ -1652,6 +1840,7 @@ class ChatService {
       return {
         sessionId: this._normalizeSessionId(sessionId, user),
         state: {},
+        quickReplies: buildQuickReplies({}, 0, 'reset'),
         messages: [],
       };
     }
@@ -1674,16 +1863,25 @@ class ChatService {
         text: m.text || '',
         properties: populatedProps,
         totalMatched: m.totalMatched || populatedProps.length,
-        showAlertCta: Boolean(m.showAlertCta),
+        showAlertCta: false,
         showHouseHunterCta: Boolean(m.showHouseHunterCta),
         stateSnapshot: m.stateSnapshot || {},
         timestamp: m.createdAt ? new Date(m.createdAt).toISOString() : new Date().toISOString(),
       };
     });
 
+    const restoredState = existing.state || {};
+    const lastAssistantMsg = [...formattedMessages].reverse().find((m) => !m.isUser);
+    const restoredQuickReplies = buildQuickReplies(
+      restoredState,
+      lastAssistantMsg?.properties?.length || 0,
+      'history'
+    );
+
     return {
       sessionId: existing.sessionId,
-      state: existing.state || {},
+      state: restoredState,
+      quickReplies: restoredQuickReplies,
       unseenAutoMsgCount: existing.unseenAutoMsgCount || 0,
       foundHouseStatus: existing.foundHouseStatus || 'SEARCHING',
       messages: formattedMessages,
@@ -1699,7 +1897,15 @@ class ChatService {
 
     await ChatSession.updateMany(
       { $or: conditions },
-      { $set: { messages: [], state: {} } }
+      {
+        $set: {
+          messages: [],
+          state: {},
+          sentPropertyIds: [],
+          funnelStage: 'DISCOVERY',
+          teamInterestLevel: 'NONE',
+        },
+      }
     );
   }
 
