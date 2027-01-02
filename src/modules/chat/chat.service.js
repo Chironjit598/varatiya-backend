@@ -216,7 +216,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     teamInterestLevel: prevState.teamInterestLevel || 'NONE',
   };
 
-  let intent = 'search';
+  let intent = 'question';
   let hasNewSearchSignal = false;
 
   if (quickAction && typeof quickAction === 'object') {
@@ -268,21 +268,28 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
       };
     }
     if (quickAction.area !== undefined) {
+      if (prevState.area && quickAction.area && prevState.area !== quickAction.area) {
+        state._areaChanged = true;
+      }
       state.area = quickAction.area || null;
       state.subArea = quickAction.subArea !== undefined ? (quickAction.subArea || null) : null;
       hasNewSearchSignal = true;
+      intent = 'search';
     }
     if (quickAction.tenantType !== undefined) {
       state.tenantType = quickAction.tenantType || null;
       hasNewSearchSignal = true;
+      intent = 'search';
     }
     if (quickAction.isMess !== undefined) {
       state.isMess = quickAction.isMess;
       hasNewSearchSignal = true;
+      intent = 'search';
     }
     if (quickAction.budgetMax !== undefined) {
       state.budgetMax = quickAction.budgetMax ? Number(quickAction.budgetMax) : null;
       hasNewSearchSignal = true;
+      intent = 'search';
     }
     if (quickAction.intent) {
       intent = quickAction.intent;
@@ -290,7 +297,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     return { intent, state, hasNewSearchSignal, usedAiNeeded: false };
   }
 
-  // 1. Check explicit reset / funnel-stage responses / pain / team / greeting intents
+  // 1. Explicit reset check
   if (/^(নতুন|reset|clear|start over|নতুন করে|আবার শুরু)/i.test(normalized)) {
     return {
       intent: 'reset',
@@ -312,86 +319,31 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     };
   }
 
-  // Detect move month in free text (normalize immediately to canonical Bengali month!)
-  const resolvedTextMonth = resolveMonthTarget(text);
-  if (resolvedTextMonth) {
-    state.moveDate = resolvedTextMonth.canonicalBn;
-    hasNewSearchSignal = true;
-  }
+  const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10);
 
-  // Detect explicit "show more / different houses" intent
-  if (/(আরও দেখাও|আরো দেখাও|আরও বাসা|আরো বাসা|নতুন আর|অন্য বাসা দেখাও|more house|aro basa|onno basa)/i.test(normalized) && state.area) {
+  // 2. Pure Greeting check FIRST (NEVER let old history hijack "Hi" / "Assalamu Alaikum" / "Kemon achen"!)
+  const isPureGreeting =
+    /^(hi+|hello+|hey+|hlw|assalamu\s*alaikum|salam|আসসালামু\s*আলাইকুম|সালাম|হ্যালো|হেলো|হাই|কেমন\s*আছেন|kemon\s*achen|kmn\s*achen|valo\s*achen|ভালো\s*আছেন|ভাল\s*আছেন|কি\s*অবস্থা|ki\s*obostha)[\s!?.]*$/i.test(
+      normalized
+    );
+  if (isPureGreeting) {
     return {
-      intent: 'more_results',
+      intent: 'greeting',
       state,
-      hasNewSearchSignal: true,
-      usedAiNeeded: false,
+      hasNewSearchSignal: false,
+      usedAiNeeded: hasKey,
     };
   }
 
-  const prevStage = state.funnelStage || 'DISCOVERY';
-  const isAffirmative = /^(হ্যাঁ|হ্যা|হাঁ|জ্বী|জি|জী|অবশ্যই|বলুন|বিস্তারিত|জানতে চাই|নিব|নিতে চাই|বুক|অর্ডার|চালু|ঠিক আছে|ওকে|yes|yeah|ok|okay|ha|hea|ji|bolo|bolun|nibo|nite chai|book|order)/i.test(normalized) ||
-    /(বিস্তারিত বলুন|জানতে চাই|সার্ভিসটা নিতে চাই|নিতে চাই|বুক করব|বুক করতে চাই|অর্ডার করব)/i.test(normalized);
-  const isDecline = /(আগে নিজেই|নিজেই দেখব|পরে জানাব|পরে ভাবব|এখন না|লাগবে না|দরকার নেই|দরকার নাই|lagbe na|dorkar nei|nijei dekhbo|pore janabo)/i.test(normalized) ||
-    /^(না|নাহ|no|na|nah)$/i.test(normalized);
-  const isObjection = /(টাকা বেশি|বেশি মনে|দাম বেশি|কমানো|বিশ্বাস|সত্যি|ফেক|প্রতারণা|না পেলে|টাকা ফেরত|ফেরত পাব|গ্যারান্টি|রিফান্ড|একটা প্রশ্ন|taka beshi|biswas|ferot|refund|guarantee)/i.test(normalized);
-  const isPainSignal = /(সময় নেই|সময় কম|সময় একদম|অফিসের ব্যস্ততা|ব্যস্ততা|কষ্ট হচ্ছে|অনেক কষ্ট|বিরক্ত|ঝামেলা|খুঁজে পাচ্ছি না|পছন্দ হচ্ছে না|পছন্দ হয়নি|একটাও পছন্দ|পাচ্ছি না|আর্জেন্ট|জরুরি|somoy nei|somoy kom|khuje pachi na|kosto|birokto|jhamela|urgent)/i.test(normalized);
-
-  if (prevStage === 'TEAM_EXPLAINED') {
-    if (isDecline) {
-      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-    if (isObjection) {
-      return { intent: 'team_objection', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-    if (isAffirmative || /(বুক|অর্ডার|নিতে চাই|নিব|চালু|book|order|nibo|confirm)/i.test(normalized)) {
-      return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-  } else if (prevStage === 'TEAM_TEASER') {
-    if (isDecline) {
-      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-    if (isAffirmative || /(কীভাবে|কিভাবে|কত টাকা|চার্জ|বিস্তারিত|খরচ|kivabe|koto taka)/i.test(normalized)) {
-      return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-  } else if (prevStage === 'EMPATHY_PAIN') {
-    if (isDecline) {
-      return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-    if (isAffirmative || isPainSignal) {
-      return { intent: 'pain_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-  }
-
-  if (/(টিম দিয়ে|টিম সার্ভিস|1000|১০০০)/i.test(normalized)) {
-    if (/(নিতে চাই|বুক|অর্ডার|book|order|nibo)/i.test(normalized)) {
-      return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
-    }
-    return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
-  } else if (isPainSignal && !state.teamDeclined) {
-    intent = 'pain_yes';
-  } else if (/^(hi|hello|assalam|আসসালামু|হ্যালো|হাই|kemon achen|কেমন আছেন)/i.test(normalized) && normalized.length < 28) {
-    intent = 'greeting';
-  }
-
-  const asksTodayNew =
-    /(আজকে|আজ|ajke|ajk|today|নতুন|notun|new|latest|সম্প্রতি|এইমাত্র)/i.test(normalized) &&
-    /(আসছে|এসেছে|esece|asche|asece|উঠেছে|uthece|পোস্ট|post|বাসা|basa|রুম|room|সিট|seat|ফ্ল্যাট|flat|টু-লেট|tolet|অপশন)/i.test(normalized) &&
-    !/(কীভাবে পোস্ট|পোস্ট করব|পোস্ট করতে|post korbo)/i.test(normalized);
-
-  if (asksTodayNew && intent !== 'human_help') {
-    intent = 'new_today';
-  }
+  // 3. Extract ALL fresh search signals from the user's LATEST message BEFORE checking old funnel stage!
+  let detectedArea = null;
+  let detectedSubArea = null;
 
   if (/(সব এলাকা|পুরো ঢাকা|সারা ঢাকা|অন্য এলাকা|all area|sob elaka|onno elaka)/i.test(normalized)) {
     state.area = null;
     state.subArea = null;
     hasNewSearchSignal = true;
   }
-
-  // 2. Check specific subArea keywords first (e.g., Mirpur 10, Shekhertek, Kazipara)
-  let detectedArea = null;
-  let detectedSubArea = null;
 
   for (const item of EXTRA_AREA_KEYWORDS) {
     if (item.keywords.some((kw) => normalized.includes(kw.toLowerCase()))) {
@@ -401,7 +353,6 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     }
   }
 
-  // 3. Fallback to BD_AREAS dictionary from locationHelper
   if (!detectedArea && Array.isArray(locationHelper.BD_AREAS)) {
     for (const areaObj of locationHelper.BD_AREAS) {
       const subMatches = Array.isArray(areaObj.subAreas)
@@ -442,7 +393,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     hasNewSearchSignal = true;
   }
 
-  // 4. Tenant type & mess detection
+  // Tenant type & mess detection
   if (/(hindu|হিন্দু)/i.test(normalized)) {
     state.tenantType = 'Hindu Mess';
     state.isMess = true;
@@ -478,7 +429,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     hasNewSearchSignal = true;
   }
 
-  // 5. Budget parsing (avoid treating "100 tk package" / "1000 tk service" as house rent!)
+  // Budget parsing (avoid treating "100 tk package" / "1000 tk service" as house rent!)
   const isPackageQuestion = /(প্যাকেজ|package|সার্ভিস চার্জ|service charge|ফি|fee|বিকাশ|bkash|নগদ|nagad)/i.test(normalized);
   const cleanNumText = normalized.replace(/,/g, '');
   const rangeMatch = cleanNumText.match(/(\d+)\s*(?:to|থেকে|-|–)\s*(\d+)\s*(k|হাজার|hajar|tk|taka|টাকা)?/i);
@@ -512,7 +463,7 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     }
   }
 
-  // 6. Bedrooms count
+  // Bedrooms count
   const bedMatch = cleanNumText.match(/(\d+)\s*(?:bed|bedroom|বেড|বেডরুম|রুম|room)/i);
   if (bedMatch) {
     const beds = Number(bedMatch[1]);
@@ -522,32 +473,91 @@ function parseLocalCriteria(rawMessage = '', prevState = {}, quickAction = null)
     }
   }
 
-  if (/(খুঁজে দাও|খুঁজে দিন|দেখাও|দেখান|আরেকটা|আরও দেখাও|basa lagbe|room lagbe|flat lagbe|seat lagbe|বাসা লাগবে|রুম লাগবে|সিট লাগবে)/i.test(normalized)) {
+  // Detect move month in free text
+  const resolvedTextMonth = resolveMonthTarget(text);
+  if (resolvedTextMonth) {
+    state.moveDate = resolvedTextMonth.canonicalBn;
     hasNewSearchSignal = true;
   }
 
-  // If user didn't give any new search signal, OR asked an advisory/comparative question ("mirpur naki dhanmondi konta valo?") without explicitly asking to fetch listings -> let AI answer as a question
+  // Detect explicit "show more / different houses" intent
+  if (/(আরও দেখাও|আরো দেখাও|আরও বাসা|আরো বাসা|নতুন আর|অন্য বাসা দেখাও|more house|aro basa|onno basa)/i.test(normalized) && state.area) {
+    return {
+      intent: 'more_results',
+      state,
+      hasNewSearchSignal: true,
+      usedAiNeeded: false,
+    };
+  }
+
+  const asksTodayNew =
+    /(আজকে|আজ|ajke|ajk|today|নতুন|notun|new|latest|সম্প্রতি|এইমাত্র)/i.test(normalized) &&
+    /(আসছে|এসেছে|esece|asche|asece|উঠেছে|uthece|পোস্ট|post|বাসা|basa|রুম|room|সিট|seat|ফ্ল্যাট|flat|টু-লেট|tolet|অপশন)/i.test(normalized) &&
+    !/(কীভাবে পোস্ট|পোস্ট করব|পোস্ট করতে|post korbo)/i.test(normalized);
+
+  if (asksTodayNew) {
+    return { intent: 'new_today', state, hasNewSearchSignal: true, usedAiNeeded: false };
+  }
+
+  // 4. ONLY check funnel-stage continuations if the user did NOT provide a brand-new search criterion!
+  const prevStage = state.funnelStage || 'DISCOVERY';
+  const isAffirmative = /^(হ্যাঁ|হ্যা|হাঁ|জ্বী|জি|জী|অবশ্যই|বলুন|বিস্তারিত|জানতে চাই|নিব|নিতে চাই|বুক|অর্ডার|চালু|ঠিক আছে|ওকে|yes|yeah|ok|okay|ha|hea|ji|bolo|bolun|nibo|nite chai|book|order)/i.test(normalized) ||
+    /(বিস্তারিত বলুন|জানতে চাই|সার্ভিসটা নিতে চাই|নিতে চাই|বুক করব|বুক করতে চাই|অর্ডার করব)/i.test(normalized);
+  const isDecline = /(আগে নিজেই|নিজেই দেখব|পরে জানাব|পরে ভাবব|এখন না|লাগবে না|দরকার নেই|দরকার নাই|lagbe na|dorkar nei|nijei dekhbo|pore janabo)/i.test(normalized) ||
+    /^(না|নাহ|no|na|nah)[\s!?.]*$/i.test(normalized);
+  const isObjection = /(টাকা বেশি|বেশি মনে|দাম বেশি|কমানো|বিশ্বাস|সত্যি|ফেক|প্রতারণা|না পেলে|টাকা ফেরত|ফেরত পাব|গ্যারান্টি|রিফান্ড|একটা প্রশ্ন|taka beshi|biswas|ferot|refund|guarantee)/i.test(normalized);
+  const isPainSignal = /(সময় নেই|সময় কম|সময় একদম|অফিসের ব্যস্ততা|ব্যস্ততা|কষ্ট হচ্ছে|অনেক কষ্ট|বিরক্ত|ঝামেলা|খুঁজে পাচ্ছি না|পছন্দ হচ্ছে না|পছন্দ হয়নি|একটাও পছন্দ|পাচ্ছি না|আর্জেন্ট|জরুরি|somoy nei|somoy kom|khuje pachi na|kosto|birokto|jhamela|urgent)/i.test(normalized);
+
+  if (!hasNewSearchSignal) {
+    if (prevStage === 'TEAM_EXPLAINED') {
+      if (isDecline) return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      if (isObjection) return { intent: 'team_objection', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      if (isAffirmative || /(বুক|অর্ডার|নিতে চাই|নিব|চালু|book|order|nibo|confirm)/i.test(normalized)) {
+        return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      }
+    } else if (prevStage === 'TEAM_TEASER') {
+      if (isDecline) return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      if (isAffirmative || /(কীভাবে|কিভাবে|কত টাকা|চার্জ|বিস্তারিত|খরচ|kivabe|koto taka)/i.test(normalized)) {
+        return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      }
+    } else if (prevStage === 'EMPATHY_PAIN') {
+      if (isDecline) return { intent: 'team_decline', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      if (isAffirmative || isPainSignal) {
+        return { intent: 'pain_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      }
+    }
+
+    if (/(টিম দিয়ে|টিম সার্ভিস|1000|১০০০)/i.test(normalized)) {
+      if (/(নিতে চাই|বুক|অর্ডার|book|order|nibo)/i.test(normalized)) {
+        return { intent: 'team_book_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+      }
+      return { intent: 'team_details_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+    if (isPainSignal && !state.teamDeclined) {
+      return { intent: 'pain_yes', state, hasNewSearchSignal: false, usedAiNeeded: false };
+    }
+  }
+
+  if (/(খুঁজে দাও|খুঁজে দিন|দেখাও|দেখান|আরেকটা|basa lagbe|room lagbe|flat lagbe|seat lagbe|বাসা লাগবে|রুম লাগবে|সিট লাগবে)/i.test(normalized)) {
+    hasNewSearchSignal = true;
+  }
+
   const isAdvisoryOrComparative =
     /(নাকি|naki|কোনটা|konta|ভালো হবে|valo hobe|bhalo hobe|কি করব|কী করব|ki korbo|kivabe|কীভাবে|কিভাবে|কেন|kno|keno|মানুষের মত|মানুষের মতো|manuser moto)/i.test(
       normalized
     ) && !/(বাজেট|budget|খুঁজে দাও|খুঁজে দিন|দেখাও|দেখান|basa lagbe|room lagbe|বাসা লাগবে|সিট লাগবে)/i.test(normalized);
 
-  const looksLikeQuestionOrChat =
-    isAdvisoryOrComparative ||
-    /(কত|koto|কোথায়|kothay|\?|প্যাকেজ|package|নাম্বার|নম্বর|number|কল|call|পেমেন্ট|payment|বিকাশ|bkash|নগদ|nagad|পোস্ট করব|পোস্ট করতে|post korbo|ধন্যবাদ|thanks|thank you|ওকে|ok|আচ্ছা|accha|ভালো|valo|তুমি কে|tumi ke|নাম কি|সাহায্য)/i.test(
-      normalized
-    );
-
   if (isAdvisoryOrComparative) {
     intent = 'question';
     hasNewSearchSignal = false;
-  } else if (intent === 'search' && !hasNewSearchSignal && (looksLikeQuestionOrChat || text.length > 0)) {
+  } else if (hasNewSearchSignal) {
+    intent = 'search';
+  } else {
     intent = 'question';
   }
 
-  // Decide if Gemini should analyze the message
-  const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10);
-  const usedAiNeeded = hasKey && text.length >= 2 && intent !== 'greeting' && intent !== 'reset';
+  // Always let Gemini understand free-text user messages so replies match EXACTLY what the user just wrote!
+  const usedAiNeeded = hasKey && text.length >= 2 && intent !== 'reset';
 
   return { intent, state, hasNewSearchSignal, usedAiNeeded };
 }
@@ -625,20 +635,23 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
   const systemPrompt = [
     'You are a warm, genuinely caring real human representative from "বাসাবন্ধু" (BasaBondhu) helping Bangladeshi renters find homes.',
     'NEVER sound like a robot or AI. NEVER say "আমি একটি AI" or "চ্যাটবট". Talk naturally like a friendly, helpful Bangladeshi brother/sister in simple, polite Bengali ("আপনি").',
-    'CONVERSATION RULES (VERY IMPORTANT):',
-    '- Our users are ordinary people who may not know how to ask — ALWAYS guide the chat warmly by ending with 1 simple, easy-to-answer question!',
-    '- Give the feeling: "এই ডিজিটাল যুগে আর রোদে ঘুরে দেয়ালে দেয়ালে টু-লেট খুঁজতে হবে না, আমরা আপনার বাসা খুঁজে দেওয়ার সর্বোচ্চ চেষ্টা করছি!"',
-    '- NEVER mention "১,০০০ টাকা" or push any paid service unless the user specifically asks about our team service or price! Build trust and interest FIRST.',
-    '- NEVER mention "ফ্রি এলার্ট বাটন" — simply assure them warmly that you noted their requirement and will inform them as new houses arrive.',
-    '- Keep replyText SHORT (2–3 warm, crystal-clear sentences) so ordinary users read it effortlessly.',
+    '### #1 PRIORITY RULE (MOST IMPORTANT) ###',
+    'ALWAYS prioritize the user\'s LATEST message 100% FIRST! Directly understand, acknowledge, and answer EXACTLY what they just wrote.',
+    '- Do NOT ignore what they just said or blindly repeat an old answer from previous session history!',
+    '- Use "Current session state" ONLY as secondary background memory. If the user says Hi, asks a question, switches topic, or mentions a new area/budget/room/month, follow their LATEST message immediately.',
+    'CONVERSATION RULES:',
+    '- Guide the chat warmly by ending with 1 simple, relevant follow-up question.',
+    '- NEVER mention "১,০০০ টাকা" or push any paid service unless the user specifically asks about our team service or price.',
+    '- NEVER mention "ফ্রি এলার্ট বাটন".',
+    '- Keep replyText SHORT (2–3 crisp, warm Bengali sentences).',
     `Known area enum names (use exact English name when user asks to search): ${validAreaNames}`,
     'Allowed tenantType values: "Family", "Bachelor (Male)", "Bachelor (Female)", "Sublet", "Hindu Mess", or null.',
-    `Current session state: ${JSON.stringify(currentState)}`,
+    `Background session memory (secondary — latest message ALWAYS overrides!): ${JSON.stringify(currentState)}`,
     'CRITICAL INSTRUCTIONS:',
-    '1. If user asks a general question or shares life context (busy, new in Dhaka, comparing areas), set intent="question", shouldSearchDatabase=false, and write a warm 2-3 sentence human reply ending with a gentle follow-up question.',
-    '2. If user asks whether new houses came today ("ajke ki new basa esece?"), set intent="new_today", shouldSearchDatabase=true.',
-    '3. If user asks to see another area without naming one, set clearArea=true, intent="clarify", shouldSearchDatabase=false, and ask which area they prefer.',
-    '4. Only set intent="search" and shouldSearchDatabase=true when user asks to find/show listings or gives area/budget/room criteria to search.',
+    '1. If user greets you ("Hi", "Assalamu Alaikum", "Kemon achen"), set intent="greeting", shouldSearchDatabase=false, and greet them warmly back!',
+    '2. If user asks a question, shares thoughts, or chats without asking for listings, set intent="question", shouldSearchDatabase=false, and answer their exact message warmly.',
+    '3. If user asks whether new houses came today, set intent="new_today", shouldSearchDatabase=true.',
+    '4. Only set intent="search" and shouldSearchDatabase=true when their LATEST message actually asks for houses or gives new area/room/budget/tenant/month criteria.',
     '5. Never invent fake apartments, prices, or phone numbers; the backend database supplies real listings.',
     'Respond ONLY as valid JSON:',
     '{',
@@ -650,9 +663,9 @@ async function callGeminiExtractor({ message, history = [], currentState = {} })
     '  "budgetMax": number|null,',
     '  "bedrooms": number|null,',
     '  "moveDate": string|null,',
-    '  "intent": "search"|"new_today"|"question"|"clarify"|"pain_yes"|"team_details_yes"|"team_book_yes"|"reset",',
+    '  "intent": "greeting"|"search"|"new_today"|"question"|"clarify"|"pain_yes"|"team_details_yes"|"team_book_yes"|"reset",',
     '  "shouldSearchDatabase": boolean,',
-    '  "replyText": "Warm, short human-like Bengali reply ending with 1 easy question."',
+    '  "replyText": "Warm, short human-like Bengali reply directly answering the LATEST user message."',
     '}',
   ].join('\n');
 
@@ -1242,24 +1255,22 @@ function buildFallbackReply({
     return `আজকে এখনো ${state.area ? `${loc} এলাকায় ` : ''}নতুন বাসা ওঠেনি, তবে চিন্তা করবেন না! আমাদের টিম প্রতিদিন নতুন খালি বাসা যুক্ত করছে — এলেই আমরাই আপনাকে জানাব। আপনার কি বাসাটা খুব জরুরি লাগবে?`;
   }
 
-  if (intent === 'greeting' && !state.area && !state.tenantType) {
+  if (intent === 'greeting') {
+    if (state.area) {
+      return `আসসালামু আলাইকুম! কেমন আছেন? বলুন, এখন আপনাকে কীভাবে সাহায্য করতে পারি — নতুন কোনো এলাকায় বাসা খুঁজছেন নাকি ${loc}-এর বাসা নিয়েই কথা বলব?`;
+    }
     return 'আসসালামু আলাইকুম! আমি বাসাবন্ধু থেকে বলছি। এই ডিজিটাল যুগে আর রোদে ঘুরে বাসা খুঁজতে হবে না — আপনার কোন এলাকায় এবং কেমন বাসা (ফ্যামিলি, ব্যাচেলর নাকি সাবলেট) লাগবে বলুন, আমি এখনই দেখে দিচ্ছি!';
-  }
-
-  if (!state.area && state.tenantType) {
-    return `বুঝেছি, আপনার ${tLabel} লাগবে। ঢাকায় কোন এলাকায় বাসা খুঁজছেন? নিচের যেকোনো একটায় চাপ দিন বা এলাকার নাম লিখুন।`;
-  }
-
-  if (state.area && !state.tenantType && state.isMess !== true) {
-    return `${loc} এলাকায় বাসা খুঁজছেন — দারুণ! আপনার কি ফ্যামিলি বাসা, ব্যাচেলর, সাবলেট নাকি মেস সিট লাগবে? নিচে চাপ দিলেই এখনই দেখাচ্ছি।`;
   }
 
   if (properties.length > 0) {
     const budgetText = state.budgetMax && !clearedStaleBudget ? ` (${state.budgetMax.toLocaleString('en-US')}৳ বাজেটে)` : '';
+    const bedText = state.bedrooms ? `${state.bedrooms} রুমের ` : '';
     const staleAsk = clearedStaleBudget
       ? 'আপনার বাজেট কত টাকার মধ্যে হলে ভালো হয় বলবেন? '
       : '';
-    const followUpQ = clearedStaleBudget
+    const followUpQ = !state.tenantType && state.isMess !== true
+      ? 'উপরের বাসাগুলো দেখুন — আপনার কি ফ্যামিলি, ব্যাচেলর নাকি সাবলেট লাগবে বললে আরও নিখুঁতভাবে বাছাই করে দেবো!'
+      : clearedStaleBudget
       ? `${staleAsk}আর কোন মাসের মধ্যে উঠতে চাচ্ছেন?`
       : !state.moveDate
       ? 'উপরের বাসাগুলোর মধ্যে কোনোটা পছন্দ হলো? আর আপনি কোন মাসের মধ্যে উঠবেন?'
@@ -1268,9 +1279,22 @@ function buildFallbackReply({
       : 'উপরের বাসাগুলো দেখে জানান — আরও নতুন বাসা বা অন্য এলাকা দেখতে চাইলে বলবেন!';
 
     if (broadenedFromSubArea) {
-      return `ঠিক ওই ব্লকে এখন খালি নেই, তবে ${AREA_BANGLA_LABELS[state.area] || state.area}-এর আশেপাশে ${monthPrefix}${totalMatched}টি ${tLabel} পেয়েছি (উপরে দেখুন)। ${followUpQ}`;
+      return `ঠিক ওই ব্লকে এখন খালি নেই, তবে ${AREA_BANGLA_LABELS[state.area] || state.area}-এর আশেপাশে ${monthPrefix}${bedText}${tLabel} হিসেবে ${totalMatched}টি বাসা পেয়েছি (উপরে দেখুন)। ${followUpQ}`;
     }
-    return `${loc} এলাকায় ${monthPrefix}${tLabel}${budgetText} হিসেবে ${totalMatched}টি নতুন বাসা পেয়েছি — সেরাগুলো উপরে দিলাম! ${followUpQ}`;
+    return `${loc} এলাকায় ${monthPrefix}${bedText}${tLabel}${budgetText} হিসেবে ${totalMatched}টি নতুন বাসা পেয়েছি — সেরাগুলো উপরে দিলাম! ${followUpQ}`;
+  }
+
+  if (!state.area && state.tenantType) {
+    return `বুঝেছি, আপনার ${tLabel} লাগবে। ঢাকায় কোন এলাকায় বাসা খুঁজছেন? নিচের যেকোনো একটায় চাপ দিন বা এলাকার নাম লিখুন।`;
+  }
+
+  if (state.area && !state.tenantType && state.isMess !== true) {
+    const extraInfo = [
+      state.bedrooms ? `${state.bedrooms} রুম` : '',
+      state.budgetMax ? `${state.budgetMax.toLocaleString('en-US')}৳ বাজেট` : '',
+      state.moveDate ? `${state.moveDate} মাস` : '',
+    ].filter(Boolean).join(', ');
+    return `${loc} এলাকায়${extraInfo ? ` (${extraInfo})` : ''} বাসা খুঁজছেন — বুঝতে পেরেছি! আপনার কি ফ্যামিলি বাসা, ব্যাচেলর, সাবলেট নাকি মেস সিট লাগবে? নিচে চাপ দিলেই এখনই ম্যাচিং বাসা দেখাচ্ছি।`;
   }
 
   // Zero match: NEVER push ৳1,000 or Alert CTA! Assure warmly & gently ask pain/urgency!
@@ -1624,7 +1648,7 @@ class ChatService {
           const rm = resolveMonthTarget(aiResult.moveDate);
           finalState.moveDate = rm ? rm.canonicalBn : aiResult.moveDate.trim();
         }
-        if (aiResult.intent && ['search', 'new_today', 'question', 'clarify', 'pain_yes', 'team_details_yes', 'team_book_yes'].includes(aiResult.intent)) {
+        if (aiResult.intent && ['greeting', 'search', 'new_today', 'question', 'clarify', 'pain_yes', 'team_details_yes', 'team_book_yes'].includes(aiResult.intent)) {
           intent = aiResult.intent;
         }
         if (typeof aiResult.shouldSearchDatabase === 'boolean') {
@@ -1743,6 +1767,14 @@ class ChatService {
         clearedStaleBudget: matchResult.clearedStaleBudget,
         allExhausted: matchResult.allExhausted,
         totalMatched: matchResult.totalMatched,
+      });
+    } else if (intent === 'greeting') {
+      replyText = aiReply || buildFallbackReply({
+        intent: 'greeting',
+        state: finalState,
+        properties: [],
+        broadenedFromSubArea: false,
+        totalMatched: 0,
       });
     } else if (intent === 'question' || intent === 'clarify') {
       replyText = aiReply || buildSmartQuestionReply(message, finalState);
